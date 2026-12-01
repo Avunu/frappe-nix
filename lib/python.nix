@@ -253,10 +253,10 @@ let
     # set — the dev shell and builtBench's build phase — and a deployed host
     # never builds, so there it does nothing.
     ++ lib.optional (nodebuild != null) nodebuild
-    # frappe_benchcli is DEVELOPMENT ONLY: it hands `bench update` and `bench
-    # build` to the dev shell's bench-update and bench-build, which a deployed
-    # host does not have, and whose units call this venv's bench for workers
-    # and the scheduler.
+    # frappe_benchcli is DEVELOPMENT ONLY: it hands the commands the dev shell's
+    # `bench` wrapper redirects (`update`, `build`, `remove-app`, …) to its
+    # bench-* scripts, which a deployed host does not have, and whose units call
+    # this venv's bench for workers and the scheduler.
     ++ lib.optional (kind == "dev" && benchcli != null) benchcli;
 
   withGrafts =
