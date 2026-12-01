@@ -107,6 +107,40 @@ def requirement_name(requirement):
 	return normalize(re.split(r"[<>=!~\[ ;@]", str(requirement).strip(), maxsplit=1)[0])
 
 
+# The oldest frappe-bench a frappe-nix bench runs, as the template requires it.
+# A root that names frappe-bench with no lower bound is given this one: without
+# it, when frappe-bench's own pins conflict with an app's (a GitPython or a
+# setuptools pin, say), uv does not fail but settles on the newest release that
+# pins nothing, frappe-bench 4.1.2 from 2017, whose `bench` dies at import.
+FRAPPE_BENCH_FLOOR = "5.29.0"
+
+# The PEP 440 operators that bound a version from below.
+_LOWER_BOUND = re.compile(r"^(===|==|~=|>=|>)")
+
+
+def with_floor(requirement, floor):
+	"""``requirement`` with ``>=floor`` added when it has no lower bound, else None.
+
+	A bare name and an upper bound alone (``<6``, ``!=5.30``) get the floor; a
+	lower bound of any height is the root's own choice and stays, and so does a
+	direct reference (``name @ url``), which names its source and not a version.
+	Extras and an environment marker are kept.
+	"""
+	text = str(requirement).strip()
+	head, semicolon, marker = text.partition(";")
+	if "@" in head:
+		return None
+	match = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?\s*(.*)$", head)
+	if match is None:
+		return None
+	name, extras, specifier = match.groups()
+	clauses = [c.strip() for c in specifier.strip().strip("()").split(",") if c.strip()]
+	if any(_LOWER_BOUND.match(c) for c in clauses):
+		return None
+	floored = f"{name}{extras or ''}{','.join([f'>={floor}', *clauses])}"
+	return f"{floored}; {marker.strip()}" if semicolon else floored
+
+
 def app_tools(path):
 	"""The normalized names an app's tools/pyproject.toml lists, or an empty set when there is none.
 
@@ -371,7 +405,9 @@ def cmd_ensure_root(args):
 	lib/python.nix does `fromTOML` on this file and indexes [project].name and
 	[dependency-groups]; lib/bench.nix and uv2nix need [tool.uv.workspace]. A
 	pyproject.toml that predates frappe-nix (a user's own project file) is
-	reconciled rather than overwritten, so only absent keys are filled.
+	reconciled rather than overwritten, so only absent keys are filled. The one
+	value already there that it changes is a frappe-bench requirement with no
+	lower bound, which gets FRAPPE_BENCH_FLOOR (with_floor).
 
 	Three callers. `frappe-init` passes every value, since the file may be a
 	user's own with none of them. The dev shell's root sync (lib/root-sync.nix)
@@ -424,10 +460,20 @@ def cmd_ensure_root(args):
 	# by default, and a bench that turns it off merely carries an unused package.
 	# Reconciling it here rather than asking for a hand edit is what lets an
 	# existing bench pick it up by re-running frappe-init.
-	for required in ("frappe-bench>=5.29.0", "frappe-runtime", "setuptools"):
+	for required in (f"frappe-bench>={FRAPPE_BENCH_FLOOR}", "frappe-runtime", "setuptools"):
 		if normalize(re.split(r"[<>=!~\[ ]", required)[0]) not in have:
 			deps.append(required)
 			changed.append(f"[project].dependencies += {required}")
+	# The one requirement already there that this changes: frappe-bench with no
+	# lower bound, which lets a conflict resolve to a bench that cannot start
+	# (FRAPPE_BENCH_FLOOR). If the floor then makes the lock fail, the root sync
+	# puts both files back and uv's message names the conflict to override.
+	for index, dep in enumerate(deps):
+		if requirement_name(dep) == "frappe-bench":
+			floored = with_floor(dep, FRAPPE_BENCH_FLOOR)
+			if floored is not None:
+				deps[index] = floored
+				changed.append(f"[project].dependencies: {str(dep).strip()} -> {floored}")
 
 	groups = table_at(doc, "dependency-groups")
 	if "dev" not in groups:
