@@ -132,13 +132,13 @@ The app is importable but not installed on the site. With `defaultSite` set, `de
 
 A bench root whose `patches.txt` has no record of the patches that frappe-bench ships fails this way, and stays failed, because the failed run rewrites the file as one empty byte. The shell reconciles `patches.txt` on every entry, so entering the shell repairs it. See the note in [Everyday commands](../development/commands.md#what-the-wrapper-redirects).
 
-### `bench update` prints `frappe_benchcli:` and runs `bench-update`
+### `bench <command>` prints `frappe_benchcli:` and runs `bench-<command>`
 
 ```text
 frappe_benchcli: `bench update` is bench-update here. This shell reached the virtualenv's bench ahead of the devenv's, which activating ./env does. Running bench-update.
 ```
 
-The virtualenv's own `bench` ran, not the wrapper, because something put `env/bin` ahead of it on `PATH`: `source env/bin/activate`, or an editor that activates `./env` in its terminals. frappe-nix handed the command to `bench-update` (and `bench build` to `bench-build`) for you. Without that, the stock `bench update` exits 1 within a second: it runs `git show upstream/<branch>:<app>/__init__.py`, and the apps here are submodules with an `origin` remote and no `upstream`. The notice stops when the shell no longer activates `./env`. See [Everyday commands](../development/commands.md#what-the-wrapper-redirects).
+The virtualenv's own `bench` ran, not the wrapper, because something put `env/bin` ahead of it on `PATH`: `source env/bin/activate`, or an editor that activates `./env` in its terminals (VS Code's Python extension does, when `python.defaultInterpreterPath` is `env/bin/python` or `.venv/bin/python`). frappe-nix handed the command to the script the wrapper would have run (`bench build` to `bench-build`, `bench remove-app` to `bench-remove-app`, and so on) for you. Without that, the stock command runs, and several of them do damage rather than fail. The stock `bench update` exits 1 within a second: it runs `git show upstream/<branch>:<app>/__init__.py`, and the apps here are submodules with an `origin` remote and no `upstream`. The stock `bench remove-app` is worse, because it half works: it archives `apps/<app>` to `archived/apps/` and leaves the git submodule, its `.gitmodules` section and the uv workspace entry behind. The notice stops when the shell no longer activates `./env`. If a bench was already hit by the stock `remove-app` (an app directory under `archived/apps/`, and the submodule and `pyproject.toml` entries still there), move the directory back with `mv archived/apps/<app>-<date> apps/<app>`, then run `bench remove-app <app>` again from a shell that reaches the wrapper. See [Everyday commands](../development/commands.md#what-the-wrapper-redirects).
 
 ### `bench build` fails in one app, and the log ends with `✗ N app build(s) failed`
 

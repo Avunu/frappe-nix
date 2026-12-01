@@ -3,7 +3,7 @@ title: Repository layout
 description: Where things live in the frappe-nix repository, the flake checks that CI runs, and how to build these documentation pages locally.
 order: 5
 tags: [reference, contributing, layout, tests]
-updated: 2026-11-17
+updated: 2026-12-01
 ---
 
 This page is for people who read or change frappe-nix itself.
@@ -33,7 +33,7 @@ frappe-nix/
 │   ├── unixsock/             # frappe_unixsock: unix-socket transport fixes (dev and prod)
 │   ├── journald/             # frappe_journald: journald priorities, no log files (dev and prod, acts only under systemd)
 │   ├── nodebuild/            # frappe_nodebuild: hands Frappe's asset builds the esbuild preload (dev and prod builds)
-│   ├── benchcli/             # frappe_benchcli: the virtualenv's `bench update` / `bench build` hand over to bench-update / bench-build (dev only)
+│   ├── benchcli/             # frappe_benchcli: the virtualenv's `bench` hands every command the wrapper redirects to a script (`update`, `build`, `remove-app`, …) to that script (dev only)
 │   ├── init.nix              # `nix run` entry point: builds frappe-init from sh/*
 │   ├── sh/                   # the scaffolder and migrator, concatenated into one script
 │   │   ├── common.sh         #   presets, naming, output helpers
