@@ -116,17 +116,21 @@ nix_calls() { cat "$ROOT/nix.log" 2> /dev/null || true; }
 pinned_ran() { [ -s "$ROOT/sources.log" ]; }
 
 # direnv's way with an .envrc, near enough: sourced by bash, here in strict
-# mode (direnv's strict_env), with `use` standing in for its stdlib.
+# mode (direnv's strict_env), with `use` and `watch_file` standing in for its
+# stdlib. watch_file records what it was given in watches.log, one per line.
 load() { # <dir> -- sets OUT (stderr and stdout) and RC
   : > "$ROOT/nix.log"
   : > "$ROOT/sources.log"
-  OUT="$(cd "$1" && bash -c '
+  : > "$ROOT/watches.log"
+  OUT="$(cd "$1" && WATCHES="$ROOT/watches.log" bash -c '
     set -euo pipefail
     use() { echo "use $*"; }
+    watch_file() { printf "%s\n" "$@" >> "$WATCHES"; }
     source "$0"
     echo loaded
   ' "$ENVRC" 2>&1)" && RC=0 || RC=$?
 }
+watched() { grep -qx "$1" "$ROOT/watches.log"; }
 
 # ── the fixture: a project with its submodules on file:// remotes ─────────
 seed_remote() { # <name>
@@ -197,6 +201,9 @@ check_eq "…leaving the local edit" " M flake.nix" "$(git status --porcelain)"
 load .
 check_eq "the next load runs no nix at all" "" "$(nix_calls)"
 check_eq "…and says only what direnv says" "$(printf 'use flake . --no-pure-eval\nloaded')" "$OUT"
+# nix-direnv watches flake.nix and flake.lock; the Python env is built from these.
+check "…and watches uv.lock, so a re-lock rebuilds direnv's cached shell" watched uv.lock
+check "…and pyproject.toml" watched pyproject.toml
 OUT="$("$BOOTSTRAP" "$ROOT/clone" 2>&1)" && RC=0 || RC=$?
 check_eq "the bootstrap on its own: exits 0 with nothing to do" 0 "$RC"
 check_eq "…silently" "" "$OUT"
@@ -251,6 +258,7 @@ ln -s "$ROOT/bin/nix" "$ROOT/nogit/nix"
 OUT="$(cd "$ROOT/clone-offline" && PATH="$ROOT/nogit" "$BASH_BIN" -c '
   set -euo pipefail
   use() { echo "use $*"; }
+  watch_file() { :; }
   source "$0"
   echo loaded
 ' "$ENVRC" 2>&1)" && RC=0 || RC=$?

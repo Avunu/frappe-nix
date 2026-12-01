@@ -236,6 +236,32 @@ check_eq "its entry wins over the template's (by normalized name), and its other
   "[('pypika_stubs', ['pypika>=0.48']), ('other', [])]" \
   "$(toml_get "$OWNMETA/pyproject.toml" "[(e['name'], e['requires-dist']) for e in d['tool']['uv']['dependency-metadata']]")"
 
+echo "── a bench whose frappe-bench has no floor gets it, and re-locks ──"
+# With no lower bound, a conflict between frappe-bench's pins and an app's does
+# not fail the lock: uv settles on frappe-bench 4.1.2, whose bench dies at import.
+FLOOR="$ROOT/floor"
+mkdir -p "$FLOOR/apps/frappe"
+cp "$BENCH/apps/frappe/pyproject.toml" "$FLOOR/apps/frappe/pyproject.toml"
+sed 's|"frappe-bench>=5.29.0",|"frappe-bench",|' "$BENCH/pyproject.toml" > "$FLOOR/pyproject.toml"
+cp "$BENCH/uv.lock" "$FLOOR/uv.lock"
+cp "$FLOOR/pyproject.toml" "$ROOT/pyproject.floorless"
+check "fixture: synced but for a frappe-bench with no floor" grep -q '"frappe-bench",' "$FLOOR/pyproject.toml"
+: > "$UV_CALLS"
+out="$("$TOOL" "$FLOOR" 2>&1)" && rc=0 || rc=$?
+check_eq "exits 0" 0 "$rc"
+check_eq "frappe-bench has the floor, in place of the bare name" "['frappe-bench>=5.29.0']" \
+  "$(toml_get "$FLOOR/pyproject.toml" "[x for x in d['project']['dependencies'] if x.startswith('frappe-bench')]")"
+check "it says so" grep -q 'frappe-bench -> frappe-bench>=5.29.0' <<< "$out"
+check_eq "the lock was regenerated, once" 1 "$(uv_calls)"
+# The case it is for: the floor makes the lock fail, and the shell keeps opening.
+cp "$ROOT/pyproject.floorless" "$FLOOR/pyproject.toml"
+stamp "$FLOOR/pyproject.toml"
+out="$(UV_FAIL=1 "$TOOL" "$FLOOR" 2>&1)" && rc=0 || rc=$?
+check_eq "when the floor cannot lock, it exits non-zero" 1 "$rc"
+check "…puts pyproject.toml back as it was" cmp -s "$FLOOR/pyproject.toml" "$ROOT/pyproject.floorless"
+check_eq "…mtime included" "$EPOCH" "$(mtime "$FLOOR/pyproject.toml")"
+check "…and passes uv's diagnosis through, naming the conflict to override" grep -q 'No solution found' <<< "$out"
+
 echo "── a failed lock restores both files ──"
 FAIL="$ROOT/fail"
 mkdir -p "$FAIL"

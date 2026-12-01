@@ -3,7 +3,7 @@ title: FAQ and troubleshooting
 description: Answers to common questions about frappe-nix and the errors you are most likely to meet in the dev shell, in builds and on a deployed host, with their fixes.
 order: 6
 tags: [faq, troubleshooting, errors]
-updated: 2026-11-17
+updated: 2026-12-01
 ---
 
 Each entry starts with what you see, then what it means and what to do. Where a page explains the cause in depth, the entry links to it.
@@ -143,6 +143,28 @@ The virtualenv's own `bench` ran, not the wrapper, because something put `env/bi
 ### `bench build` fails in one app, and the log ends with `✗ N app build(s) failed`
 
 Frappe ends a build by running `yarn build` in every app that has one, and stops at the first that fails, so every app after it is left unbuilt. In the dev shell frappe-nix carries on: each failure is named where it happens, the other apps are built, and `bench build` still exits 1. Fix the error from the app named, then rebuild it with `bench build --app <APP>`. `builtBench` does not carry on; an image build stops at the first failure. On the `develop` preset Frappe's own build no longer runs the apps one after another, and its failure output differs: the builds already running finish, none is started after the failure, and each failure is listed as `yarn build failed for <app>`. See [Resolution the way apps assume](../development/assets.md#resolution-the-way-apps-assume).
+
+### Every `bench` command dies with `PackageLoader could not find a 'templates' directory in the 'bench.config' package`
+
+```text
+  File ".../site-packages/bench/__init__.py", line 8, in <module>
+    env = Environment(loader=PackageLoader('bench.config'))
+ValueError: PackageLoader could not find a 'templates' directory in the 'bench.config' package.
+```
+
+This is not a setting Frappe wants. The env has **frappe-bench 4.1.2**, a release from 2017 that ships without the templates and cannot run here. Check with `ls env/lib/python*/site-packages/ | grep frappe_bench`. uv locks that release when `[project].dependencies` names `frappe-bench` with no lower bound and frappe-bench's own pins conflict with an app's: rather than failing, the resolver settles on the newest release that pins nothing. A GitPython or setuptools pin from Frappe or another app is the usual cause.
+
+The shell puts the floor back on entry (`frappe-bench>=5.29.0`) and re-locks. If that lock fails, it puts both files back and prints uv's message, which names the conflicting package. Add that package to `[tool.uv] override-dependencies` in `pyproject.toml`, at the version the app asks for (`"gitpython~=3.2.1"`, say), run `uv lock`, and reload the shell. Do not take the floor off to make the lock pass: that is what produced the broken env. See [What the shell reconciles on entry](../development/upgrading.md#what-the-shell-reconciles-on-entry).
+
+### The shell keeps the old Python env after `uv lock`
+
+`./env` and the packages in the shell stay as they were after a re-lock, so a version `uv.lock` moved is not what runs. direnv caches the dev shell, and nix-direnv rebuilds it only when a file it watches is newer than the cache. It watches `flake.nix` and `flake.lock`, and the Python env is built from `uv.lock` and `pyproject.toml`. The bench template's `.envrc` watches both. The scaffolder never overwrites an existing `.envrc`, so a bench scaffolded from an older template lacks the line; add it above `use flake`:
+
+```bash
+watch_file uv.lock pyproject.toml
+```
+
+Until then, `touch .envrc` makes the next load rebuild. `nix-direnv-reload` on its own does not: it reuses the cache unless a watched file changed. `nix develop --no-pure-eval` always builds from the files as they are.
 
 ### `bench provision` asks for the MariaDB root password
 

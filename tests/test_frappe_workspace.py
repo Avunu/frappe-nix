@@ -7,7 +7,8 @@ bench reads it, two apps naming one package both kept to theirs, the dev
 group's own pins left alone, an app's removal taking its entries with it, a
 root whose apps declare nothing rendered byte for byte as before, and an app
 that has not opted in to the app standards (S35) keeping the root its
-committed lock was resolved for.
+committed lock was resolved for. Also the floor ensure-root keeps on the
+root's frappe-bench requirement.
 
 Run directly (``python test_frappe_workspace.py <path-to-frappe-workspace.py>``,
 with tomlkit importable) or via ``nix flake check``.
@@ -404,6 +405,73 @@ check(
 check(
 	"and a second ensure-root leaves it byte for byte",
 	(root / "pyproject.toml").read_text() == after_first,
+)
+
+
+# ── frappe-bench keeps its floor ───────────────────────────────────────────
+# A root that names frappe-bench with no lower bound lets uv settle a conflict
+# between frappe-bench's pins and an app's on frappe-bench 4.1.2 (2017), whose
+# `bench` dies at import, instead of failing the lock.
+
+floor = fw.FRAPPE_BENCH_FLOOR
+for given, expected in (
+	("frappe-bench", f"frappe-bench>={floor}"),
+	("  frappe-bench  ", f"frappe-bench>={floor}"),
+	("frappe-bench<6", f"frappe-bench>={floor},<6"),
+	("frappe_bench (<6)", f"frappe_bench>={floor},<6"),
+	("frappe-bench!=5.30.0", f"frappe-bench>={floor},!=5.30.0"),
+	("frappe-bench[extra]", f"frappe-bench[extra]>={floor}"),
+	("frappe-bench ; python_version >= '3.10'", f"frappe-bench>={floor}; python_version >= '3.10'"),
+	("frappe-bench>=5.0", None),
+	("frappe-bench>5.30", None),
+	("frappe-bench==5.31.0", None),
+	("frappe-bench~=5.31", None),
+	(f"frappe-bench>={floor},<6", None),
+	("frappe-bench @ git+https://example.com/bench", None),
+):
+	got = fw.with_floor(given, floor)
+	check(f"with_floor({given!r}) is {expected!r}", got == expected, f"got {got!r}")
+
+check(
+	"the template's own frappe-bench requirement carries the floor",
+	f"frappe-bench>={floor}" in tomllib.loads(RENDERED)["project"]["dependencies"],
+	tomllib.loads(RENDERED)["project"]["dependencies"],
+)
+
+root = bench({})
+pyproject = root / "pyproject.toml"
+pyproject.write_text(
+	RENDERED.replace(f'    "frappe-bench>={floor}",\n', '    # the bench CLI\n    "frappe-bench",\n', 1)
+)
+check("fixture: a root whose frappe-bench has no floor", '    "frappe-bench",\n' in pyproject.read_text())
+status, out = run("ensure-root", "--pyproject", str(pyproject))
+deps = tomllib.loads(pyproject.read_text())["project"]["dependencies"]
+check(
+	"ensure-root gives it the floor, in place",
+	status == 0 and deps.count(f"frappe-bench>={floor}") == 1 and "frappe-bench" not in deps,
+	deps,
+)
+check("…and keeps the comment above it", "# the bench CLI" in pyproject.read_text())
+check(
+	"…and says what it changed",
+	f"+ [project].dependencies: frappe-bench -> frappe-bench>={floor}" in out,
+	out,
+)
+after_floor = pyproject.read_text()
+status, out = run("ensure-root", "--pyproject", str(pyproject))
+check(
+	"a second ensure-root changes nothing and says nothing",
+	status == 0 and pyproject.read_text() == after_floor and out == "",
+	out,
+)
+
+pyproject.write_text(RENDERED.replace(f'"frappe-bench>={floor}"', '"frappe-bench>=5.0"', 1))
+before = pyproject.read_text()
+status, out = run("ensure-root", "--pyproject", str(pyproject))
+check(
+	"a lower bound of the root's own, however low, is left as it is",
+	status == 0 and pyproject.read_text() == before and out == "",
+	out,
 )
 
 
