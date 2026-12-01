@@ -486,6 +486,12 @@ class TestDiscovery(AppCase):
 		self.assertIn("demo_app/public/js/web/form.js", web_files)
 		self.assertIn("demo_app/www/page.js", web_files)
 
+	def test_oxlint_ignores_the_dev_virtualenv(self):
+		"""ide.enable links ./.venv into the app, and oxlint follows that link into the store. oxlint
+		does not read .gitignore or .git/info/exclude, so the ignore list is what keeps it out."""
+		self.synced()
+		self.assertIn(".venv/**", json.loads(self.read(".oxlintrc.json"))["ignorePatterns"])
+
 	def test_js_globals_come_from_frappe_types_lint_json(self):
 		self.table('js.oxlint.globals = { app_thing = "readonly" }\n')
 		self.write("demo_app/demo_app/doctype/thing/thing.js", "frappe.ui.form.on('Thing', {});\n")

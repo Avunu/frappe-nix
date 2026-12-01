@@ -134,6 +134,9 @@ def oxlintrc(ctx: Any) -> dict:
 				f"{app}/public/dist/**",
 				".frappe-nix/**",
 				".dev-dist/**",
+				# ide.enable links ./.venv to the dev virtualenv, a symlink into the store. oxlint walks
+				# it and ignores .gitignore and .git/info/exclude, so only this list keeps it out.
+				".venv/**",
 				"nix/**",
 				"docs-site/**",
 				"types/doctypes.d.ts",
