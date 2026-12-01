@@ -3,7 +3,7 @@ title: Upgrading frappe-nix
 description: Move a bench or an app repository to a newer frappe-nix, what the shell reconciles for you on entry, what to commit afterwards, and how to move a 1.x bench to 2.0.
 order: 9
 tags: [upgrade, flake-update, reconcile, release]
-updated: 2026-11-17
+updated: 2026-12-01
 ---
 
 To pick up a newer frappe-nix, update the pin and reload the shell:
@@ -157,9 +157,10 @@ A frappe-nix bump can ask something new of a bench's **workspace root**. The cas
 So `enterShell` reconciles `pyproject.toml` on every entry, with the same `ensure-root` step `frappe-init` runs:
 
 - It **adds what is missing** and changes nothing that is already there. Your name, your `requires-python`, your override list and your comments stay, because the file is edited with tomlkit and not rewritten. The one group it rewrites is `bench-dev`, which it keeps in step with the apps' `[tool.bench.dev-dependencies]` (see [Apps' dev dependencies](locks.md#apps-dev-dependencies)). The first entry after the upgrade adds it, with frappe's entries, and re-locks.
+- The one requirement already there that it changes is a `frappe-bench` with no lower bound, which gets `>=5.29.0`. With no floor, a conflict between frappe-bench's own pins and an app's does not fail the lock: uv settles on frappe-bench 4.1.2, from 2017, and every `bench` command dies at import. A lower bound of your own stays as you wrote it. If the floor makes the lock fail, override the package uv names, as below; see [the troubleshooting entry](../reference/troubleshooting.md#every-bench-command-dies-with-packageloader-could-not-find-a-templates-directory-in-the-benchconfig-package).
 - It runs `uv lock` only when that changed the file. On the common path it is one TOML parse and says nothing.
 
-When it does change something, it says so, lists what it added, and tells you to **commit `pyproject.toml` and `uv.lock` and re-enter the shell**, because the shell you are in was built from the previous lock. Until you do, `devenv up` runs whatever shape the old lock supports. A bench whose lock predates the runtime gets the split `web`, `socketio`, `worker` and `scheduler` processes for that session, and the banner says so. Nothing about that shape is degraded: it is `runtime.enable = false`, which `checks.socket` covers.
+When it does change something, it says so, lists what it added, and tells you to **commit `pyproject.toml` and `uv.lock` and re-enter the shell**, because the shell you are in was built from the previous lock. Under direnv, a bench whose `.envrc` watches `uv.lock` and `pyproject.toml` (the template's does) rebuilds at the next prompt; one scaffolded from an older template needs the line, see [The shell keeps the old Python env after `uv lock`](../reference/troubleshooting.md#the-shell-keeps-the-old-python-env-after-uv-lock). Until the shell is rebuilt, `devenv up` runs whatever shape the old lock supports. A bench whose lock predates the runtime gets the split `web`, `socketio`, `worker` and `scheduler` processes for that session, and the banner says so. Nothing about that shape is degraded: it is `runtime.enable = false`, which `checks.socket` covers.
 
 If `uv lock` fails, because there is no network or because the new requirement genuinely conflicts with an app's pins, both files are put back exactly as they were, mtimes included, and the shell opens anyway. A `pyproject.toml` that declares what `uv.lock` does not carry would fail the _next_ evaluation (see [Dependencies and locks](locks.md#a-stale-uvlock-is-an-evaluation-error)), which is the one outcome this hook exists to avoid: you would be back to fixing the shell from outside it. The next entry retries. To resolve a conflict by hand, make the listed additions in `pyproject.toml`, add the override `uv` asks for, and run `uv lock` in the shell.
 
