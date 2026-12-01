@@ -3,7 +3,7 @@ title: Everyday commands
 description: The bench wrapper that redirects the commands needing frappe-nix handling, and the scripts behind it, from bench provision to bench-update.
 order: 1
 tags: [bench, scripts, cli]
-updated: 2026-11-24
+updated: 2026-12-01
 ---
 
 The shell ships an umbrella **`bench` wrapper**. It shadows the virtualenv's `bench` (devenv wraps scripts with `lib.hiPrioSet`, so it wins on `PATH`) and transparently redirects the subcommands that need frappe-nix handling. You run normal `bench` commands and the right thing happens on a read-only Nix store, in a uv workspace, with git submodules. `bench ui` opens the [menu](menu.md).
