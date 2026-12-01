@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-23",
+ "generated": "2026-11-30",
  "sources": [
   "github.com/frappe/marketplace",
   "github.com/frappe"
@@ -643,9 +643,7 @@
      "version": "0.8.0",
      "branch": "version-16",
      "frappe_core": ">=16.0.0,<17.0.0",
-     "dependencies": {
-      "payments": ">=0.0.1,<1.0.0"
-     },
+     "dependencies": {},
      "channel": "stable"
     }
    ],
@@ -654,6 +652,35 @@
     "version-16",
     "version-15"
    ]
+  },
+  {
+   "name": "closeout",
+   "repo": "s1dharthpv/closeout",
+   "title": "Closeout",
+   "description": "Pre-close checklist for ERPNext v16: unposted depreciation, stale exchange rates, drafts and open jobs",
+   "category": "Extensions",
+   "categories": [
+    "Accounting",
+    "Extension"
+   ],
+   "stars": 0,
+   "website": "https://github.com/s1dharthpv/closeout",
+   "documentation": "https://github.com/s1dharthpv/closeout#readme",
+   "logo": "https://raw.githubusercontent.com/s1dharthpv/closeout/main/closeout/public/images/logo.png",
+   "listed": true,
+   "releases": [
+    {
+     "version": "0.2.1",
+     "branch": "main",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "develop",
+   "branches": []
   },
   {
    "name": "crm",
@@ -673,6 +700,20 @@
    "logo": "https://cloud.frappe.io/files/FrappeCRM.png",
    "listed": true,
    "releases": [
+    {
+     "version": "16.5.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "16.4.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "16.3.0",
      "branch": "version-16",
@@ -1201,6 +1242,13 @@
      "frappe_core": ">=17.0.0-dev,<18.0.0",
      "dependencies": {},
      "channel": "nightly"
+    },
+    {
+     "version": "16.61.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.60.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
     },
     {
      "version": "16.60.0",
@@ -2035,7 +2083,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 81,
+   "stars": 86,
    "website": "",
    "documentation": "",
    "logo": "",
@@ -2045,6 +2093,32 @@
    "branches": [
     "version-16"
    ]
+  },
+  {
+   "name": "frappe_config_pack",
+   "repo": "abdo-host/frappe_config_pack",
+   "title": "Frappe Config Pack",
+   "description": "Safely package, review, and deploy Frappe configuration changes.",
+   "category": "Developer Tools",
+   "categories": [
+    "Developer"
+   ],
+   "stars": 0,
+   "website": "https://github.com/abdo-host/frappe_config_pack",
+   "documentation": "https://github.com/abdo-host/frappe_config_pack#readme",
+   "logo": "https://raw.githubusercontent.com/abdo-host/frappe_config_pack/58552edbebbbb4fb0cf97b7b50a269c2a3f26c8f/frappe_config_pack/public/images/marketplace-logo.png",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.0.1",
+     "branch": "main",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "main",
+   "branches": []
   },
   {
    "name": "frappe_file_merge",
@@ -2243,6 +2317,66 @@
    ]
   },
   {
+   "name": "frappe_psak_id",
+   "repo": "thinkspedia/frappe_psak_id",
+   "title": "PSAK ID",
+   "description": "Indonesian PSAK 118 (IFRS 18) statement of profit or loss from the ERPNext ledger, with account mapping, review and approval",
+   "category": "Compliance",
+   "categories": [
+    "Accounting",
+    "Localization",
+    "Compliance"
+   ],
+   "stars": 0,
+   "website": "https://thinkspedia.id",
+   "documentation": "https://github.com/thinkspedia/frappe_psak_id#readme",
+   "logo": "https://raw.githubusercontent.com/thinkspedia/frappe_psak_id/version-16/frappe_psak_id/public/images/psak-id-marketplace.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.15.3",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.7.2",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.0.3",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.0.0",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "develop",
+   "branches": [
+    "version-16",
+    "version-15"
+   ]
+  },
+  {
    "name": "frappe_slack_connector",
    "repo": "rtCamp/frappe-slack-connector",
    "title": "Frappe Slack Connector",
@@ -2416,6 +2550,41 @@
    "logo": "https://cloud.frappe.io/files/tg_image_1025626910.jpeg",
    "listed": true,
    "releases": [
+    {
+     "version": "0.1.41",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.40",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.39",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.38",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.37",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "0.1.36",
      "branch": "develop",
@@ -2781,6 +2950,15 @@
      "channel": "nightly"
     },
     {
+     "version": "16.2.2",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "telephony": ">=0.0.1,<1.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "16.2.1",
      "branch": "version-16",
      "frappe_core": ">=16.0.0,<17.0.0",
@@ -2991,7 +3169,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 31,
+   "stars": 32,
    "website": "",
    "documentation": "",
    "logo": "",
@@ -3084,6 +3262,15 @@
    "logo": "https://raw.githubusercontent.com/Kamra-PMS/kamra-pms/main/branding/png/kamra-mark-512.png",
    "listed": true,
    "releases": [
+    {
+     "version": "2.8.2",
+     "branch": "main",
+     "frappe_core": ">=16.0.0-dev,<17.0.0",
+     "dependencies": {
+      "payments": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
     {
      "version": "2.6.11",
      "branch": "main",
@@ -3286,6 +3473,15 @@
    "logo": "https://cloud.frappe.io/files/learning.png",
    "listed": true,
    "releases": [
+    {
+     "version": "16.5.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "payments": ">=0.0.1,<17.0.0"
+     },
+     "channel": "stable"
+    },
     {
      "version": "16.4.0",
      "branch": "version-16",
@@ -3784,6 +3980,20 @@
    "listed": true,
    "releases": [
     {
+     "version": "16.0.10",
+     "branch": "version-16",
+     "frappe_core": ">=16.18.3,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "16.0.9",
+     "branch": "version-16",
+     "frappe_core": ">=16.18.3,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
      "version": "16.0.8",
      "branch": "version-16",
      "frappe_core": ">=16.18.3,<17.0.0",
@@ -3885,6 +4095,13 @@
    "logo": "https://avatars.githubusercontent.com/u/836974?v=4",
    "listed": true,
    "releases": [
+    {
+     "version": "16.0.2",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "16.0.1",
      "branch": "version-16",
@@ -5079,7 +5296,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 214,
+   "stars": 216,
    "website": "",
    "documentation": "",
    "logo": "",
