@@ -998,7 +998,7 @@ Module `js` with `js.tool = "oxc"` (`"none"` renders neither file and no `format
 		"unicorn/consistent-function-scoping": "off",
 		"unicorn/no-array-sort": "off"
 	},
-	"ignorePatterns": ["<app>/public/dist/**", ".frappe-nix/**", ".dev-dist/**", "nix/**", "docs-site/**", "types/doctypes.d.ts"
+	"ignorePatterns": ["<app>/public/dist/**", ".frappe-nix/**", ".dev-dist/**", ".venv/**", "nix/**", "docs-site/**", "types/doctypes.d.ts"
 	                   /* + cfg.generated + [tool.frappe-nix.js.oxlint].ignore */],
 	"overrides": [
 		{ "files": ["scripts/**", "marketplace/**", "ci/**", "test/**"], "env": { "node": true },
