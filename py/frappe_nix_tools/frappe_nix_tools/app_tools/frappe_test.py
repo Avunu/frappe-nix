@@ -672,7 +672,15 @@ class Run:
 			if built is not None:
 				return self.build_on_pinned(built)
 			if os.environ.get(PINNED_ASSETS_DRV):
-				warn("frappe-test: could not realize the pinned apps' assets; building them all here")
+				# A pin's node lock that does not cover its package.json is the usual
+				# cause, and Nix's error above names its fix. Still a run rather than a
+				# failure, but one that installs node_modules, so said where CI shows it.
+				warn(
+					"::warning::frappe-test: could not realize the pinned apps' assets (Nix's error is above; "
+					"for a node lock that does not cover its package.json it names the fix, "
+					"nix run .#relock -- --node-locks <target>); building them here with bench-build, "
+					"which installs node_modules"
+				)
 		say("frappe-test: no sites/assets/assets.json; building the bench's assets (bench-build)")
 		return call(["bench-build"], cwd=self.bench, env=self.test_env) == 0
 

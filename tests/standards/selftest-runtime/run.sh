@@ -81,6 +81,13 @@ lock() {
   fi
   (cd "$dir" && nix flake lock "${pins[@]}")
   (cd "$dir" && nix run "${NIXFLAGS[@]}" .#relock)
+  # frappe's ui/ frontend ships a yarn.lock that does not cover its own
+  # package.json at this revision (an offline install misses dompurify); a
+  # forced fallback lock fills the gap with upstream's pins kept, the remedy
+  # frappe-nix's own error names, as selftest-assets' builtbench does. CI mode's
+  # frappe-test builds the pinned apps' assets with Nix's offline node_modules.
+  # Nothing here is about frappe's frontend.
+  (cd "$dir" && nix run "${NIXFLAGS[@]}" .#relock -- --node-locks frappe/ui)
   commit "$dir" locks
 }
 
