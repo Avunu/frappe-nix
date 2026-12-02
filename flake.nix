@@ -676,6 +676,12 @@
           inherit pkgs checks inputs;
           inherit (inputs) python-devops-nix;
         }
+        # On a Mac, a wheel for a newer macOS than nixpkgs' SDK rather than an
+        # sdist (lib/python.nix, newerMacosWheels), over a fixture lock.
+        // import ./tests/newer-macos-wheels.nix {
+          inherit pkgs checks inputs;
+          inherit (inputs) python-devops-nix;
+        }
         # [tool.uv.extra-build-dependencies] from uv.lock: frappe-nix's always,
         # the template, the after-lock sync, a bench's own entries.
         // import ./tests/build-deps.nix {

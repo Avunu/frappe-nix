@@ -179,6 +179,15 @@ let
         lib.composeManyExtensions [
           pyproject-build-systems.overlays.default
           overlay
+          # On a Mac, a package whose only macOS wheels need a newer macOS than
+          # nixpkgs' SDK, from one of those wheels rather than its sdist
+          # (docs/development/locks.md). Before the package fixes below, which
+          # then apply to the wheel.
+          (python-devops-nix.lib.python.newerMacosWheels {
+            inherit pkgs python;
+            inherit (pyproject-nix.lib) pypa;
+            lockFile = workspaceRoot + "/uv.lock";
+          })
           # The fixes for packages that need a system library (psycopg2,
           # python-ldap, lxml, pycups, python-magic, pyvips, cairocffi), shared
           # with odoo-nix: right after uv2nix's overlay, so frappe-nix's own

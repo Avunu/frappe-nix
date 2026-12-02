@@ -1,0 +1,12 @@
+# Fixture for tests/newer-macos-wheels.nix: a lock with a package whose only
+# macOS wheel needs a newer macOS than nixpkgs' SDK (late-mac), one whose macOS
+# wheel the SDK takes (early-mac), and one with no macOS wheel at all (no-mac).
+# The lock is written by hand and only evaluated; nothing in it is fetched.
+[project]
+name = "newer-macos-wheels-fixture"
+version = "0.0.0"
+requires-python = ">=3.14"
+dependencies = ["early-mac==1.0", "late-mac==1.0", "no-mac==1.0"]
+
+[tool.uv]
+package = false
