@@ -150,68 +150,6 @@ let
       ) lockPackages
     );
 
-  # A wheel's `macosx_<major>_<minor>` tag is the oldest macOS it runs on, and
-  # pyproject-nix takes a macOS wheel only up to nixpkgs' darwinSdkVersion (14.4
-  # in 2026-12's nixpkgs). A package that publishes its macOS wheels for newer
-  # releases only (plutoprint 0.23 and opencv-python-headless 5.1 ship
-  # `macosx_15_0_arm64` alone) falls back to its sdist, and those are native
-  # builds the sandbox cannot do (meson-python, a C++ toolchain, a vendored
-  # library), so the whole environment fails to build on every Mac.
-  #
-  # Where the lock has no wheel the SDK accepts but has one for a newer macOS,
-  # for this architecture and this Python, that wheel is used instead: the
-  # same choice pyproject-nix makes (`selectWheels`) with no macOS floor. A Mac
-  # older than the wheel's tag then fails when it imports the package, where it
-  # failed to build before; every Mac at least as new works. Nothing here names
-  # a package: it is the lock's tags. The attribute names depend on the lock
-  # alone, never on `prev`, which this overlay is part of.
-  newerMacosWheelsOverlay =
-    final: prev:
-    let
-      platform = pkgs.stdenv.targetPlatform;
-      pypa = pyproject-nix.lib.pypa;
-      # Any macOS release at all: only the floor changes, not the architecture.
-      anyMacos = platform // {
-        darwinSdkVersion = "999.0";
-      };
-      newerWheelOf =
-        pkg:
-        let
-          wheels = map (w: w // { file' = pypa.parseWheelFileName (baseNameOf w.url); }) (
-            lib.filter (w: w ? url && w ? hash) (pkg.wheels or [ ])
-          );
-          files = map (w: w.file') wheels;
-          loose = pypa.selectWheels anyMacos python files;
-        in
-        if wheels == [ ] || pypa.selectWheels platform python files != [ ] || loose == [ ] then
-          null
-        else
-          lib.findFirst (w: w.file'.filename == (builtins.head loose).filename) null wheels;
-      chosen = lib.filter (c: c.wheel != null) (
-        map (pkg: {
-          inherit (pkg) name;
-          wheel = newerWheelOf pkg;
-        }) lockPackages
-      );
-    in
-    lib.optionalAttrs platform.isDarwin (
-      lib.listToAttrs (
-        map (
-          c:
-          lib.nameValuePair c.name (
-            prev.${c.name}.overrideAttrs (_: {
-              src = pkgs.fetchurl {
-                inherit (c.wheel) url hash;
-              };
-              # The wheel is installed, not built: no build system, as uv2nix
-              # gives a package it picked a wheel for.
-              nativeBuildInputs = [ final.pyprojectWheelHook ];
-            })
-          )
-        ) chosen
-      )
-    );
-
   # Last, so it wins over uv2nix's own src and over anything extraOverrides did.
   # Applied to the editable set as well, below.
   #
@@ -241,8 +179,15 @@ let
         lib.composeManyExtensions [
           pyproject-build-systems.overlays.default
           overlay
-          # Before the package fixes below, which then apply to the wheel.
-          newerMacosWheelsOverlay
+          # On a Mac, a package whose only macOS wheels need a newer macOS than
+          # nixpkgs' SDK, from one of those wheels rather than its sdist
+          # (docs/development/locks.md). Before the package fixes below, which
+          # then apply to the wheel.
+          (python-devops-nix.lib.python.newerMacosWheels {
+            inherit pkgs python;
+            inherit (pyproject-nix.lib) pypa;
+            lockFile = workspaceRoot + "/uv.lock";
+          })
           # The fixes for packages that need a system library (psycopg2,
           # python-ldap, lxml, pycups, python-magic, pyvips, cairocffi), shared
           # with odoo-nix: right after uv2nix's overlay, so frappe-nix's own
