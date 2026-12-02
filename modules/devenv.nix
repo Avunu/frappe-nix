@@ -1917,7 +1917,23 @@ in
         lockRel = "${cfg.app.lockDir}/uv.lock";
         locksRel = "${cfg.app.lockDir}/node-locks";
         lockPath = cfg.app.src + "/${lockRel}";
-        locksPath = cfg.app.src + "/${locksRel}";
+        # The fallback locks on their own, copied as a directory of just them. A
+        # lock is an input of its target's node_modules, and `cfg.app.src +
+        # "/…"` carries the whole app source as its context: every edit to the app
+        # rebuilt every node_modules installed from a fallback lock (frappe/ui,
+        # erpnext/banking, …), and with them benchRoot, builtBench and CI mode's
+        # pinned assets, which are otherwise the pins' alone.
+        locksPath =
+          let
+            dir = cfg.app.src + "/${locksRel}";
+          in
+          if builtins.pathExists dir then
+            builtins.path {
+              path = dir;
+              name = "frappe-nix-node-locks";
+            }
+          else
+            dir;
         lockPresent = appMode && builtins.pathExists lockPath;
 
         missingLockMessage = ''
@@ -2437,6 +2453,56 @@ in
               if appMode then lib.listToAttrs (map (a: lib.nameValuePair a.name a.src) appList) else null;
             provenance = appProvenance;
           };
+
+        # ── CI mode's prebuilt assets (app mode) ─────────────────────────────
+        #
+        # A test bench needs compiled assets: frappe reads sites/assets/assets.json
+        # for every island check and every boot, and a bench refreshed from the
+        # pins has none. Every app but the one under development is a pin, so its
+        # assets are a pure function of the pins and can be built once, in Nix, and
+        # reused until a pin moves. That is this bench: builtBench over the pinned
+        # apps alone. Nothing in it reaches the app under development (not its
+        # source, not its distribution in the virtualenv, not its provenance), so an
+        # edit to the app leaves it built. CI mode's frappe-test realizes it on
+        # demand, copies it in and builds only the app under test on top
+        # (py/frappe_nix_tools/frappe_nix_tools/app_tools/frappe_test.py). The shell
+        # never builds it: see FRAPPE_NIX_PINNED_ASSETS_DRV below.
+        pinnedApps = lib.filter (a: a.name != cfg.app.name) appList;
+        pinnedDists = map (
+          a: normalizeDist (builtins.fromTOML (builtins.readFile (a.src + "/pyproject.toml"))).project.name
+        ) (lib.filter (a: builtins.pathExists (a.src + "/pyproject.toml")) pinnedApps);
+        pinnedBenchInfra = import ../lib/bench.nix {
+          inherit pkgs lib;
+          base = inputs.python-devops-nix.lib;
+          inherit (inputs) pnpm2nix;
+          inherit (cfg)
+            python
+            nodejs
+            nodeOverrides
+            extraPackages
+            esbuildTarget
+            ;
+          nodeNestedFrontendExcludes = nodeExcludes;
+          # The root's own dependencies (frappe-bench, which `bench build` is) and
+          # the pinned apps' distributions; not the app under development.
+          prodPythonEnv = pythonEnvs.mkProdEnv "${normalizeDist cfg.app.name}-pinned-assets-env" (
+            lib.genAttrs (pythonEnvs.rootDepNames ++ pinnedDists) (_: [ ])
+          );
+          # A workspace of the pinned apps only, for the registry benchRoot writes:
+          # the full one takes in the app's source and would rebuild with it.
+          workspaceRoot = import ../lib/app-workspace.nix {
+            inherit pkgs lib;
+            apps = pinnedApps;
+            projectName = "${normalizeDist cfg.app.name}-pinned-bench";
+            preset = presets.${cfg.app.frappeVersion};
+          };
+          nodeLocksDir = locksPath;
+          nodeLocksLabel = locksRel;
+          nodeLocksCommand = "nix run .#relock -- --node-locks";
+          appNames = map (a: a.name) pinnedApps;
+          appSrcs = lib.listToAttrs (map (a: lib.nameValuePair a.name a.src) pinnedApps);
+          provenance = lib.filterAttrs (name: _: name != cfg.app.name) appProvenance;
+        };
 
         # The "how to re-lock" half of the stale-lock message. Bench mode's
         # points at `uv lock` in a bench root the user owns; there is no such
@@ -3563,6 +3629,23 @@ in
               )
               // (lib.optionalAttrs (cfg.defaultSite != "") {
                 FRAPPE_SITE = cfg.defaultSite;
+              })
+              // (lib.optionalAttrs appMode {
+                # What CI mode's frappe-test realizes when a bench has no assets
+                # yet (pinnedBenchInfra above): the pinned apps' built bench, and the
+                # command that links the app under test's node_modules from the
+                # store. Their .drv paths without their string context, so the
+                # shell does not depend on them and never builds them: a
+                # developer's shell does not pay for assets it builds itself.
+                FRAPPE_NIX_PINNED_ASSETS_DRV = builtins.unsafeDiscardStringContext pinnedBenchInfra.builtBench.drvPath;
+                FRAPPE_NIX_APP_NODE_MODULES_DRV =
+                  builtins.unsafeDiscardStringContext
+                    (benchInfra.nodeModulesLinker [
+                      cfg.app.name
+                    ]).drvPath;
+                # The flag builtBench builds with, for the same node_modules: the
+                # pinned apps' and the app under test's, so the whole bench's.
+                FRAPPE_NIX_YARN_IGNORE_SCRIPTS = if benchInfra.yarnIgnoreScripts then "1" else "";
               })
               // cfg.extraEnv;
 

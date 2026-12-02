@@ -867,6 +867,10 @@ in
         echo "bench provision created $FRAPPE_SITE" >> "$STATE/log"
         [ -z "''${STUB_PROVISION_FAILS:-}" ] || exit 1; mkdir -p "$FRAPPE_BENCH_ROOT/sites/$FRAPPE_SITE"'
         stub stubs/uv 'echo "error[x]: something"; echo "Found 3 diagnostics"; exit 1'
+        # The dev shell's bench-build, which frappe-test runs for a bench without compiled
+        # assets outside CI mode: it writes sites/assets/assets.json, as `bench build` does.
+        stub stubs/bench-build '[ -z "''${STUB_BUILD_FAILS:-}" ] || exit 1
+        mkdir -p "$FRAPPE_BENCH_ROOT/sites/assets"; echo "{}" > "$FRAPPE_BENCH_ROOT/sites/assets/assets.json"'
         stub bench/env/bin/bench 'exit 0'
         # The tests exit STUB_TESTS_RC; `coverage run` leaves its data file, `coverage
         # report` exits STUB_COV_REPORT_RC.
@@ -928,6 +932,57 @@ in
         grep -q 'bench --site other.localhost set-config allow_tests true' "$STATE/log" || fail "--site: allow_tests on the wrong site"
         grep -q 'bench --site other.localhost execute fixture.setup' "$STATE/log" || fail "--site: setup on the wrong site"
         echo "ok   --site S provisions S, not \$FRAPPE_SITE, and runs [tool.frappe-nix.tests] setup"
+
+        # Compiled assets, before the site: frappe reads sites/assets/assets.json for every
+        # island check and every boot, and a bench refreshed from the pins has none. Outside
+        # CI mode bench-build builds them; with them there, nothing is built.
+        rm -rf bench/sites/assets
+        run 0 "no assets: bench-build" --reuse-site --no-coverage --no-composition
+        grep -q 'building the bench.s assets (bench-build)' run.log || fail "no build: $(cat run.log)"
+        [ "$(grep -n -m1 '^bench-build' "$STATE/log" | cut -d: -f1)" -lt "$(grep -n -m1 'execute fixture.setup' "$STATE/log" | cut -d: -f1)" ] \
+          || fail "bench-build after the setup: $(cat "$STATE/log")"
+        run 0 "assets there: no build" --reuse-site --no-coverage --no-composition
+        ! grep -q '^bench-build' "$STATE/log" || fail "rebuilt: $(cat "$STATE/log")"
+        rm -rf bench/sites/assets
+        STUB_BUILD_FAILS=1 run 10 "bench-build fails" --reuse-site --no-coverage --no-composition
+        grep -q 'could not prepare dev.localhost' run.log && [ "$(stage site)" = error ] \
+          && ! grep -q 'execute fixture.setup' "$STATE/log" || fail "a failed build: $(cat run.log) $(cat "$STATE/log")"
+        echo "ok   a bench without assets runs bench-build before the site; with them, nothing; a failed build is exit 10"
+
+        # CI mode installs no node_modules: the pinned apps' assets come from Nix (a stub
+        # nix-store realizes a built bench and the linker), the app under test's node_modules
+        # are linked from the store, and only it is built, past bench-build's yarn refresh.
+        root="$PWD"
+        mkdir -p store/built/bench/apps/frappe/frappe/public/dist store/built/bench/sites/assets
+        echo built > store/built/bench/apps/frappe/frappe/public/dist/x.bundle.js
+        echo '{"frappe.island.js": "/assets/frappe/dist/x.js"}' > store/built/bench/sites/assets/assets.json
+        printf '#!%s\necho "linker $1" >> "$STATE/log"\n' ${lib.getExe pkgs.bash} > store/linker
+        chmod +x store/linker
+        mkdir -p bench/apps/frappe/frappe
+        echo source > bench/apps/frappe/frappe/stale
+        stub stubs/nix-store "case \"\$2\" in
+          pinned.drv) ln -sfn $root/store/built \"\$4\" ;;
+          linker.drv) ln -sfn $root/store/linker \"\$4\" ;;
+          *) echo \"error: no such derivation \$2\" >&2; exit 1 ;;
+        esac"
+        ci_assets() { FRAPPE_NIX_CI=1 FRAPPE_NIX_APP_NODE_MODULES_DRV=linker.drv FRAPPE_NIX_YARN_IGNORE_SCRIPTS=1 "$@"; }
+        rm -rf bench/sites/assets
+        FRAPPE_NIX_PINNED_ASSETS_DRV=pinned.drv ci_assets run 0 "CI mode: the pinned apps' assets from Nix" --reuse-site --no-coverage --no-composition
+        grep -q 'the assets of frappe from' run.log || fail "not from Nix: $(cat run.log)"
+        ! grep -q '^bench-build' "$STATE/log" || fail "CI mode ran bench-build: $(cat "$STATE/log")"
+        grep -qx "linker $root/bench" "$STATE/log" || fail "the app's node_modules were not linked: $(cat "$STATE/log")"
+        grep -qx 'bench build --app fixture' "$STATE/log" || fail "the app under test was not built: $(cat "$STATE/log")"
+        [ "$(grep -n -m1 '^bench build' "$STATE/log" | cut -d: -f1)" -lt "$(grep -n -m1 'execute fixture.setup' "$STATE/log" | cut -d: -f1)" ] \
+          || fail "built after the setup: $(cat "$STATE/log")"
+        [ "$(cat bench/apps/frappe/frappe/public/dist/x.bundle.js)" = built ] && [ ! -e bench/apps/frappe/frappe/stale ] \
+          || fail "frappe's tree is not the built one: $(ls -R bench/apps/frappe)"
+        [ "$(readlink bench/apps/fixture)" = "$root/repo" ] || fail "the checkout's link was touched"
+        jq -e '."frappe.island.js"' bench/sites/assets/assets.json > /dev/null || fail "no assets.json from Nix"
+        [ "$(readlink bench/.frappe-nix-pinned-assets)" = "$root/store/built" ] || fail "no garbage-collector root"
+        rm -rf bench/sites/assets
+        FRAPPE_NIX_PINNED_ASSETS_DRV=gone.drv ci_assets run 0 "CI mode, the derivation gone" --reuse-site --no-coverage --no-composition
+        grep -q 'could not realize the pinned apps' run.log && grep -q '^bench-build' "$STATE/log" || fail "no fallback: $(cat run.log)"
+        echo "ok   CI mode: the pinned apps' assets from Nix, the app's node_modules linked, bench build --app for it alone, before the site; bench-build if Nix cannot"
 
         # A version-15 app that has not opted in: its lock has no coverage.
         STUB_NO_COVERAGE=1 run 10 "no coverage in the bench's environment" --reuse-site --no-composition

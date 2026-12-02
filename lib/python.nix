@@ -346,6 +346,13 @@ let
     )
   );
 
+  # A production virtualenv of only DEPS (`{ <distribution> = [ ]; }`), with the
+  # grafts prodPythonEnv has. For a build that must not take in a member it
+  # leaves out: app mode's pinned-assets bench (modules/devenv.nix) builds every
+  # app but the one under development, and an env holding that one would
+  # rebuild it, and everything after, on every commit.
+  mkProdEnv = envName: deps: withGrafts "prod" (prodPythonSet.mkVirtualEnv envName deps);
+
   # An editable member's source, cut down to what its editable build reads, so
   # an edit to an app's code stops rebuilding the virtualenv. See
   # lib/editable-src.nix.
@@ -421,6 +428,7 @@ in
     pythonSet
     prodPythonSet
     prodPythonEnv
+    mkProdEnv
     devPythonEnv
     editablePythonSet
     workspace
