@@ -133,6 +133,14 @@ class TestFrappeTestBench(unittest.TestCase):
 		self.assertEqual(frappe_test.find_app(self.bench, self.repo), "mine")
 		self.assertEqual(frappe_test.find_app(self.tmp / "nowhere", self.repo), "")
 
+	def test_needs_assets(self) -> None:
+		# a bench refreshed from the flake has no registry until bench build writes it
+		self.assertTrue(frappe_test.needs_assets(self.bench))
+		(self.bench / "sites" / "assets").mkdir()
+		self.assertTrue(frappe_test.needs_assets(self.bench))
+		(self.bench / "sites" / "assets" / "assets.json").write_text("{}")
+		self.assertFalse(frappe_test.needs_assets(self.bench))
+
 	def test_default_setup(self) -> None:
 		wizard = ["execute:frappe.utils.install.complete_setup_wizard"]
 		bootstrap = ["module:erpnext.tests.bootstrap_test_data"]

@@ -8,7 +8,8 @@ FRAPPE_SITE, DEVENV_ROOT, PC_SOCKET_PATH, `devenv`, `process-compose`,
 Stages, in order; every stage after 3 runs even when an earlier one failed:
 
   1 up            devenv up -D unless process-compose is already listening   (exit 10)
-  2 site          bench provision, allow_tests, the [tool.frappe-nix.tests] setup (exit 10)
+  2 site          bench-build if sites/assets/assets.json is missing, bench provision,
+                  allow_tests, the [tool.frappe-nix.tests] setup (exit 10)
   3 tests         coverage run … frappe … run-tests --app A                   verdict 1
   4 coverage      coverage report (fail_under) and the upward ratchet         verdict 2
   5 testmap       frappe-nix testmap                                          verdict 3
@@ -246,6 +247,12 @@ def default_setup(siblings: list[str], bench: Path) -> list[str]:
 	if "erpnext" in siblings or "erpnext" in installed:
 		return ["module:erpnext.tests.bootstrap_test_data"]
 	return ["execute:frappe.utils.install.complete_setup_wizard"]
+
+
+def needs_assets(bench: Path) -> bool:
+	"""Whether the bench has no built assets registry yet (sites/assets/assets.json). `bench build`
+	writes it; frappe-test builds before its site setup when it is missing."""
+	return not (bench / "sites" / "assets" / "assets.json").is_file()
 
 
 def ty_diagnostics(output: str) -> int:
@@ -508,9 +515,14 @@ class Run:
 	def prepare_site(self, plan: dict[str, Any]) -> None:
 		self.group(f"site {self.site}")
 		site_ok = True
-		if self.args.reuse and (self.bench / "sites" / self.site).is_dir():
+		if needs_assets(self.bench):
+			# Frappe reads sites/assets/assets.json for every island check, from custom fields
+			# to the erpnext test bootstrap. A bench refreshed from the flake has none until it is built.
+			say("frappe-test: no sites/assets/assets.json; building the bench's assets")
+			site_ok = call(["bench-build"], cwd=self.bench, env=self.test_env) == 0
+		if site_ok and self.args.reuse and (self.bench / "sites" / self.site).is_dir():
 			say(f"frappe-test: reusing {self.site}")
-		else:
+		elif site_ok:
 			site_ok = devshell.provision(self.site, self.compose)
 		if site_ok:
 			site_ok = self.bench_cmd("--site", self.site, "set-config", "allow_tests", "true") == 0
