@@ -3,7 +3,7 @@ title: Dependencies and locks
 description: How uv.lock and each app's yarn.lock carry the contract from development to production, what a stale lock looks like, and how the node-locks fallback works.
 order: 6
 tags: [uv, yarn, lockfiles, relock]
-updated: 2026-11-17
+updated: 2026-12-02
 ---
 
 Two kinds of lock file carry the contract between the developer's imperative commands and the declarative Nix build. You commit both.
@@ -134,6 +134,12 @@ The apps, and any other package the lock installs from a directory, are built by
 - **A web UI built by a build hook.** The production build has no network, so a hook that runs `npm ci` cannot. frappe-nix builds the flow harness's UI on its own ([`lib/flow-web-ui.nix`](../../lib/flow-web-ui.nix)), offline, from `flow/harness/ui/package-lock.json`, with the same `npm run build -w app` the hook runs, and gives the package the result with a minimal `PKG-INFO` (its name and version), which the hook takes for a source distribution that already carries its UI. It is built from the manifests and the UI's own sources, so an edit to the harness's Python does not rebuild it. The development virtualenv builds no UI. A harness that is not laid out this way is left as the lock has it.
 - **Node and npm.** Node (`frappe-nix.nodejs`) and npm are in the production build of each of these packages, as a fallback for a build hook that works from what the tree already holds. There is still no registry: a hook that installs fails, and the fix is to build what it needs beforehand, as above. Wheels and sdists from an index do not get Node, so their derivations do not change. Changing `frappe-nix.nodejs` rebuilds these packages.
 - **App mode.** A package nested inside an app, such as the flow harness inside Frappe, is taken from the same input as the app (`apps/frappe` is a mirror there, whose links dangle in the sandbox).
+
+### macOS wheels for a newer macOS
+
+A wheel's `macosx_<major>_<minor>` tag is the oldest macOS it runs on, and the Python build takes a macOS wheel only up to nixpkgs' SDK (`stdenv.targetPlatform.darwinSdkVersion`, 14.4 in 2026-12). Some packages publish their macOS wheels for recent releases only: plutoprint 0.23 (which Frappe 16 requires on Apple silicon) and opencv-python-headless 5.1 ship `macosx_15_0_arm64` alone. Without a wheel it accepts, the build falls back to the sdist, and those are native builds the sandbox cannot do, so the dev shell failed to build on every Mac.
+
+So on a Mac, a package whose lock has no wheel the SDK accepts, but has one for a newer macOS on the same architecture and Python, is installed from that wheel ([`lib/python.nix`](../../lib/python.nix), `newerMacosWheels`). It is the same choice the build makes, with no macOS floor, and it comes from the lock's tags alone: no package is named. A package with a wheel the SDK takes, or with no macOS wheel at all, is built as before, and nothing changes on Linux. A Mac older than such a wheel's tag fails when it imports the package rather than when it builds the environment. `frappe-nix.newerMacosWheels = false` turns it off.
 
 ## Node: each app's yarn.lock
 

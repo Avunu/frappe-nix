@@ -3,7 +3,7 @@ title: Dev shell options
 description: Every perSystem.frappe-nix option that configures the development shell, the production package and the container images, with types and defaults.
 order: 1
 tags: [options, reference, devenv]
-updated: 2026-10-28
+updated: 2026-12-02
 ---
 
 These options sit under `perSystem.frappe-nix` in your flake. The types and defaults were checked against the module by evaluating it. The prose describes what each option does. For a guided tour of the options you will touch most, see [Write the flake by hand](../scaffolding/write-the-flake.md). The options under `frappe-nix.secrets` sit at the top level and have [their own page](secrets-options.md), and the production module's options are under [`services.frappe-nix`](nixos-options.md).
@@ -87,6 +87,7 @@ Runs `devenv up` in a systemd scope of its own. See [Memory and disk](../develop
 | --------------------------- | --------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pythonOverrides`           | overlay         | no-op overlay | Extra Python package set overlay, on top of the shared fixes and `mysqlclient` (see `lib.overrides`).                                                                                                             |
 | `pythonBuildDependencies`   | attrs of lists  | `{ }`         | This bench's own `[tool.uv.extra-build-dependencies]` entries, such as `{ fuuid = [ "poetry-core" ]; }`, in place of the ones derived from `uv.lock`. See [Build dependencies](../development/locks.md#build-dependencies). |
+| `newerMacosWheels`          | bool            | `true`        | On a Mac, install a locked package from a wheel for a newer macOS than nixpkgs' SDK when the lock has no wheel the SDK accepts, rather than building its sdist. See [macOS wheels for a newer macOS](../development/locks.md#macos-wheels-for-a-newer-macos). |
 | `extraDevPackages`          | list of package | `[ ]`         | Extra packages on the dev shell.                                                                                                                                                                                  |
 | `extraContainerRuntimeDeps` | list of package | `[ ]`         | Extra runtime packages in production containers.                                                                                                                                                                  |
 | `extraPackages`             | list of package | `[ ]`         | Extra packages installed in both the dev shell and any production deployment of this package. The NixOS module reads them off `builtBench`'s `passthru.extraPackages`, so no server-side configuration is needed. |
