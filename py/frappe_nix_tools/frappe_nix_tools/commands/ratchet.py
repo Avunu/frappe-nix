@@ -92,7 +92,9 @@ def _renamer(old: str | None, new: str | None) -> Callable[[str], str]:
 
 def _ty_lines(root: Path, ref: str | None) -> list[str]:
 	"""Every line with a ``ty: ignore`` in the tracked Python files of ``ref`` (None: the work tree)."""
-	args = ["grep", "-n", "-E", r"#\s*ty:\s*ignore"]
+	# POSIX classes, not \s: git grep's -E regex on macOS (and in the Darwin Nix sandbox) does not
+	# know \s, so the search came back empty and R2 passed without checking anything.
+	args = ["grep", "-n", "-E", r"#[[:space:]]*ty:[[:space:]]*ignore"]
 	if ref:
 		args.append(ref)
 	try:
