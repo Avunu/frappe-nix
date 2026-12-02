@@ -989,21 +989,6 @@ in
           description = "Python package set overlay for system-library overrides.";
         };
 
-        newerMacosWheels = mkOption {
-          type = types.bool;
-          default = true;
-          description = ''
-            On a Mac, install a locked package from a wheel built for a newer
-            macOS than nixpkgs' SDK (`stdenv.targetPlatform.darwinSdkVersion`)
-            when the lock has no wheel for the SDK's, rather than building its
-            sdist. Some packages publish their macOS wheels for recent releases
-            only (`macosx_15_0_arm64`), and their sdists are native builds the
-            sandbox cannot do. A Mac older than the wheel's tag fails when it
-            imports such a package. `false` builds the sdist, as uv2nix does.
-            Other platforms are not affected.
-          '';
-        };
-
         pythonBuildDependencies = mkOption {
           type = types.attrsOf (types.listOf types.str);
           default = { };
@@ -2369,12 +2354,7 @@ in
 
         pythonEnvs = import ../lib/python.nix {
           inherit pkgs lib;
-          inherit (cfg)
-            python
-            name
-            nodejs
-            newerMacosWheels
-            ;
+          inherit (cfg) python name nodejs;
           workspaceRoot = effectiveWorkspaceRoot;
           # The bench's absolute path, not "$FRAPPE_BENCH_ROOT": a process started
           # with a scrubbed environment (Frappe's Flow daemon keeps only its

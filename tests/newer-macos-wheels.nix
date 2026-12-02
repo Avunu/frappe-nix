@@ -1,5 +1,5 @@
 # Which file a locked package is installed from on a Mac (lib/python.nix,
-# newerMacosWheels): a wheel for a newer macOS than nixpkgs' SDK where the lock
+# newerMacosWheelsOverlay): a wheel for a newer macOS than nixpkgs' SDK where the lock
 # has no wheel the SDK takes, rather than the sdist; anything the SDK takes, or
 # anything off a Mac, as uv2nix chose it. Over tests/fixtures/newer-macos-wheels.
 #
@@ -17,13 +17,13 @@ let
   inherit (pkgs) lib;
 
   setFor =
-    system: newerMacosWheels:
+    system:
     let
       sysPkgs = import inputs.nixpkgs { inherit system; };
     in
     (import ../lib/python.nix {
       pkgs = sysPkgs;
-      inherit lib python-devops-nix newerMacosWheels;
+      inherit lib python-devops-nix;
       python = sysPkgs.python314;
       workspaceRoot = ./fixtures/newer-macos-wheels;
       name = "newer-macos-wheels";
@@ -33,9 +33,8 @@ let
   # The file a package's src fetches, by its name.
   fileOf = set: name: baseNameOf (builtins.head set.${name}.src.urls);
 
-  mac = setFor "aarch64-darwin" true;
-  macOff = setFor "aarch64-darwin" false;
-  linux = setFor "x86_64-linux" true;
+  mac = setFor "aarch64-darwin";
+  linux = setFor "x86_64-linux";
 
   cases = [
     {
@@ -52,11 +51,6 @@ let
       what = "a Mac, no macOS wheel at all: the sdist";
       got = fileOf mac "no-mac";
       want = "no_mac-1.0.tar.gz";
-    }
-    {
-      what = "a Mac with newerMacosWheels = false: the sdist";
-      got = fileOf macOff "late-mac";
-      want = "late_mac-1.0.tar.gz";
     }
     {
       what = "Linux: untouched";

@@ -57,10 +57,6 @@
   # expands at startup. A bench's members live at `<bench>/apps/<name>`; frappe-nix's
   # own dev env (dev/env.nix) has its project in dev/ and reaches runtime/ as `../`.
   editableRoot ? "$FRAPPE_BENCH_ROOT",
-  # On a Mac, a locked package whose only macOS wheels need a newer macOS than
-  # nixpkgs' SDK installs from one of those rather than from its sdist (see
-  # `newerMacosWheels` below). false builds the sdist, as uv2nix alone does.
-  newerMacosWheels ? true,
   # The Node that builds what a package builds with Node (see `prodSourceOverlay` below
   # and lib/flow-web-ui.nix). The bench's `frappe-nix.nodejs`.
   nodejs ? pkgs.nodejs,
@@ -198,7 +194,7 @@ let
         }) lockPackages
       );
     in
-    lib.optionalAttrs (newerMacosWheels && platform.isDarwin) (
+    lib.optionalAttrs platform.isDarwin (
       lib.listToAttrs (
         map (
           c:
