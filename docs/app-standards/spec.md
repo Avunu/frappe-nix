@@ -3,7 +3,7 @@ title: Interface spec
 description: "The contract the app standards are built to: managed files, profiles, CI gates, tools, versioning and acceptance tests."
 order: 12
 tags: [app-standards, spec]
-updated: 2026-11-17
+updated: 2026-12-01
 ---
 
 # App Standards and Quality Gates: Interface Spec (frappe-nix v1)
@@ -2715,6 +2715,7 @@ frappe-test [--app APP] [--site SITE] [--reuse-site] [--keep-up | --down] [--ci]
 2. **Site.**
    - Unless `--reuse-site` is given and the site exists: `printf '\n' | bench provision "$ADMIN_PW"`.
    - Then `bench --site S set-config allow_tests true`.
+   - Then, when an app `sites/apps.txt` names has a DocType with a Vue Component field whose `options` (an island) has no `<options>.island.js` key in `sites/assets/assets.json`: `bench build`, because frappe validates such a field against the built islands and a provisioned bench has none. Otherwise nothing is built. A failed build exits 10.
    - Then each `[tool.frappe-nix.tests].setup` step, or the default (§2.1):
      - `module:X` → `bench --site S run-tests --module X`, with no coverage;
      - `execute:X` → `bench --site S execute X`.

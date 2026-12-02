@@ -143,6 +143,55 @@ class TestFrappeTestBench(unittest.TestCase):
 		(self.bench / "sites" / "apps.txt").write_text("frappe\nerpnext\n")
 		self.assertEqual(frappe_test.default_setup([], self.bench), bootstrap)
 
+	def doctype(self, app: str, name: str, *fields: dict) -> None:
+		"""A DocType of APP, as an app keeps it: <app>/<app>/<module>/doctype/<name>/<name>.json."""
+		folder = self.bench / "apps" / app / app / "module" / "doctype" / name
+		folder.mkdir(parents=True)
+		(folder / f"{name}.json").write_text(json.dumps({"name": name, "fields": list(fields)}))
+
+	def test_islands(self) -> None:
+		vue = {"fieldname": "dash", "fieldtype": "Vue Component", "options": "app.dash"}
+		# Nothing installed, or nothing with a Vue Component field, needs no island.
+		self.assertEqual(frappe_test.vue_component_islands(self.bench), set())
+		self.assertEqual(frappe_test.unbuilt_islands(self.bench), set())
+		self.doctype("app", "Plain", {"fieldname": "a", "fieldtype": "Data", "options": "app.no"})
+		self.doctype("app", "Dash", vue, {**vue, "fieldname": "costs", "options": "app.costs"})
+		self.doctype("other", "Dash Too", {**vue, "options": "other.dash"})
+		self.doctype("stray", "Dash Three", {**vue, "options": "stray.dash"})
+		# A field without an island, a DocType that is no JSON, and a folder that is no app's.
+		self.doctype("app", "Unnamed", {"fieldname": "n", "fieldtype": "Vue Component"})
+		(self.bench / "apps" / "app" / "app" / "module" / "doctype" / "Plain" / "Broken.json").write_text(
+			'{"fields": "Vue Component'
+		)
+		(self.bench / "apps" / "app" / "node_modules" / "x" / "doctype" / "y").mkdir(parents=True)
+		(self.bench / "apps" / "app" / "node_modules" / "x" / "doctype" / "y" / "y.json").write_text(
+			json.dumps({"fields": [{**vue, "options": "app.modules"}]})
+		)
+		# Only the apps apps.txt names count.
+		(self.bench / "sites" / "apps.txt").write_text("frappe\napp\n\nother\n")
+		needed = {"app.dash", "app.costs", "other.dash"}
+		self.assertEqual(frappe_test.vue_component_islands(self.bench), needed)
+		# No assets.json, a torn one, or one that is no mapping: none is built.
+		self.assertEqual(frappe_test.unbuilt_islands(self.bench), needed)
+		assets = self.bench / "sites" / "assets" / "assets.json"
+		assets.parent.mkdir()
+		for text in ('{"app.dash.island.js": "/a', "[]"):
+			assets.write_text(text)
+			self.assertEqual(frappe_test.unbuilt_islands(self.bench), needed)
+		# An island is built when its .island.js key is there: not its css, not a bundle of its name.
+		assets.write_text(
+			json.dumps(
+				{
+					"app.dash.island.js": "/assets/app/dist/island/app.dash.js",
+					"app.costs.island.css": "/assets/app/dist/island/app.css",
+					"other.dash.bundle.js": "/assets/other/dist/js/other.dash.js",
+				}
+			)
+		)
+		self.assertEqual(frappe_test.unbuilt_islands(self.bench), {"app.costs", "other.dash"})
+		assets.write_text(json.dumps({f"{name}.island.js": "/x" for name in needed}))
+		self.assertEqual(frappe_test.unbuilt_islands(self.bench), set())
+
 	def test_verdict(self) -> None:
 		run = frappe_test.Run(
 			frappe_test.TestArgs(),

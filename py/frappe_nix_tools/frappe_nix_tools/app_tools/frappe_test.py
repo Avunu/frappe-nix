@@ -248,6 +248,60 @@ def default_setup(siblings: list[str], bench: Path) -> list[str]:
 	return ["execute:frappe.utils.install.complete_setup_wizard"]
 
 
+#: The asset key a built island is registered under: its name, then this suffix
+#: (the registry is frappe.utils.island, which reads sites/assets/assets.json).
+ISLAND_KEY_SUFFIX = ".island.js"
+
+
+def vue_component_islands(bench: Path) -> set[str]:
+	"""The islands that the DocTypes of the bench's apps name in a Vue Component field.
+
+	Frappe checks the island of such a field against the islands the site has
+	whenever a DocType with it is validated outside an install or a patch:
+	creating a Custom Field on erpnext's Project does, which an erpnext company's
+	country setup does. Only a built island is registered.
+	"""
+	try:
+		installed = (bench / "sites" / "apps.txt").read_text().split("\n")
+	except OSError:
+		return set()
+	islands: set[str] = set()
+	for app in (name.strip() for name in installed):
+		if not app:
+			continue
+		# <app>/<app>/<module>/doctype/<doctype>/<doctype>.json: not the app's node_modules
+		for path in (bench / "apps" / app / app).glob("*/doctype/*/*.json"):
+			try:
+				text = path.read_text()
+				if "Vue Component" not in text:
+					continue
+				fields = json.loads(text).get("fields") or []
+			except (OSError, ValueError, AttributeError):
+				continue
+			islands.update(
+				field["options"]
+				for field in fields
+				if isinstance(field, dict)
+				and field.get("fieldtype") == "Vue Component"
+				and field.get("options")
+			)
+	return islands
+
+
+def unbuilt_islands(bench: Path) -> set[str]:
+	"""The islands vue_component_islands finds that no build has registered in assets.json."""
+	needed = vue_component_islands(bench)
+	if not needed:
+		return set()
+	try:
+		assets = json.loads((bench / "sites" / "assets" / "assets.json").read_text())
+	except (OSError, ValueError):
+		assets = {}
+	if not isinstance(assets, dict):
+		assets = {}
+	return {name for name in needed if f"{name}{ISLAND_KEY_SUFFIX}" not in assets}
+
+
 def ty_diagnostics(output: str) -> int:
 	"""The count ty's last `Found N diagnostic(s)` line gives, 0 without one."""
 	found = re.findall(r"Found ([0-9]+) diagnostic", output)
@@ -514,6 +568,8 @@ class Run:
 			site_ok = devshell.provision(self.site, self.compose)
 		if site_ok:
 			site_ok = self.bench_cmd("--site", self.site, "set-config", "allow_tests", "true") == 0
+		if site_ok:
+			site_ok = self.build_islands()
 
 		setup = [str(s) for s in plan.get("setup") or []]
 		if site_ok and not setup:
@@ -538,6 +594,27 @@ class Run:
 		if not site_ok:
 			raise self.environment_failure(f"::error::frappe-test: could not prepare {self.site}", "site")
 		self.stages["site"] = "ok"
+
+	def build_islands(self) -> bool:
+		"""`bench build`, when an installed app's DocType names an island nothing has built.
+
+		A provisioned bench has no assets, and frappe cannot validate a DocType
+		with a Vue Component field without the island it names: erpnext's test
+		setup (a company, whose country's setup makes custom fields) fails on
+		it. A bench without such a field, or with its islands built, is left
+		alone: a build is minutes.
+		"""
+		missing = unbuilt_islands(self.bench)
+		if not missing:
+			return True
+		say(f"frappe-test: building the assets, which lack the islands {', '.join(sorted(missing))}")
+		if call(["bench", "build"], cwd=self.bench) != 0:
+			warn("frappe-test: bench build failed")
+			return False
+		still = unbuilt_islands(self.bench)
+		if still:
+			warn(f"frappe-test: bench build did not register {', '.join(sorted(still))}")
+		return True
 
 	# ── 3. tests ────────────────────────────────────────────────────────────
 	def run_tests(self, coverage: bool) -> None:

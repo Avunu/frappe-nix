@@ -862,10 +862,18 @@ in
           *" down") rm -f "$STATE/pc-up" ;;
         esac'
         stub stubs/mariadb-admin 'exit 0'
-        # The dev shell's bench, for `bench provision` (frappe-test calls nothing else on it).
-        stub stubs/bench '[ "$1" = provision ] || exit 0
-        echo "bench provision created $FRAPPE_SITE" >> "$STATE/log"
-        [ -z "''${STUB_PROVISION_FAILS:-}" ] || exit 1; mkdir -p "$FRAPPE_BENCH_ROOT/sites/$FRAPPE_SITE"'
+        # The dev shell's bench, for `bench provision` and `bench build` (frappe-test calls nothing else
+        # on it). A build leaves the islands STUB_BUILD_ISLANDS names, one per word, in assets.json.
+        stub stubs/bench 'case "$1" in
+          build)
+            [ -z "''${STUB_BUILD_FAILS:-}" ] || exit 1
+            mkdir -p "$FRAPPE_BENCH_ROOT/sites/assets"
+            for i in ''${STUB_BUILD_ISLANDS:-}; do printf "\"%s.island.js\": \"/assets/%s.js\"\n" "$i" "$i"; done \
+              | paste -sd, | sed "s/^/{/; s/\$/}/" > "$FRAPPE_BENCH_ROOT/sites/assets/assets.json" ;;
+          provision)
+            echo "bench provision created $FRAPPE_SITE" >> "$STATE/log"
+            [ -z "''${STUB_PROVISION_FAILS:-}" ] || exit 1; mkdir -p "$FRAPPE_BENCH_ROOT/sites/$FRAPPE_SITE" ;;
+        esac'
         stub stubs/uv 'echo "error[x]: something"; echo "Found 3 diagnostics"; exit 1'
         stub bench/env/bin/bench 'exit 0'
         # The tests exit STUB_TESTS_RC; `coverage run` leaves its data file, `coverage
@@ -1051,6 +1059,29 @@ in
           && grep -q 'bench --site dev.localhost run-tests --module erpnext.tests.bootstrap_test_data' "$STATE/log" || fail "erpnext setup: $(cat "$STATE/log")"
         rm bench/sites/apps.txt
         echo "ok   with erpnext installed, the default setup is erpnext's bootstrap"
+
+        # An installed app whose DocType has a Vue Component field needs its island built before the
+        # setup: frappe validates the field against the registry assets.json is, and a provisioned bench
+        # has none. A bench with the island built is left alone, and a failed build is exit 10.
+        mkdir -p bench/apps/dashapp/dashapp/mod/doctype/dash
+        echo '{"fields": [{"fieldname": "d", "fieldtype": "Vue Component", "options": "dashapp.dash"}]}' \
+          > bench/apps/dashapp/dashapp/mod/doctype/dash/dash.json
+        printf 'frappe\ndashapp\n' > bench/sites/apps.txt
+        STUB_BUILD_ISLANDS="dashapp.dash" run 0 "an island to build" --reuse-site --no-coverage --no-composition
+        grep -q 'frappe-test: building the assets, which lack the islands dashapp.dash' run.log \
+          && grep -qx 'bench build' "$STATE/log" || fail "island build: $(cat run.log) $(cat "$STATE/log")"
+        # in order: the build before the site's setup
+        [ "$(grep -n -m1 '^bench build$' "$STATE/log" | cut -d: -f1)" -lt "$(grep -n -m1 ' execute ' "$STATE/log" | cut -d: -f1)" ] || fail "build after the setup: $(cat "$STATE/log")"
+        run 0 "the island built" --reuse-site --no-coverage --no-composition
+        ! grep -q 'building the assets' run.log && ! grep -qx 'bench build' "$STATE/log" || fail "rebuilt: $(cat run.log) $(cat "$STATE/log")"
+        rm bench/sites/assets/assets.json
+        STUB_BUILD_FAILS=1 run 10 "bench build fails" --reuse-site --no-coverage --no-composition
+        grep -q 'bench build failed' run.log && grep -q 'could not prepare dev.localhost' run.log && [ "$(stage site)" = error ] \
+          && ! grep -q 'run-tests' "$STATE/log" || fail "build fails: $(cat run.log) $(cat "$STATE/log")"
+        run 0 "a build that leaves the island out" --reuse-site --no-coverage --no-composition
+        grep -q 'bench build did not register dashapp.dash' run.log || fail "unregistered: $(cat run.log)"
+        rm -r bench/apps/dashapp bench/sites/apps.txt bench/sites/assets
+        echo "ok   an installed app's Vue Component island is built before the setup, once; a failed build is exit 10, stage site error"
 
         # The tests: filters, JUnit, a failure, the coverage gate.
         pyproject ""
