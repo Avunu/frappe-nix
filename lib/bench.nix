@@ -255,6 +255,20 @@ let
       { };
   isForced = t: hasFallbackLock t && (stampOf t).forced or false;
 
+  # A file of an app's tree as a store path of its own. `t.src + "/x"` carries
+  # the whole tree as its string context, so a derivation that copies one file
+  # out of it would still depend on all of it: for the app under development,
+  # whose tree is the checkout, that is every commit. Applied to what a
+  # node_modules is built from (its manifests and lock), which then rebuild
+  # only when those files change. A store name cannot start with a dot.
+  fileOf =
+    path:
+    builtins.path {
+      inherit path;
+      # The name only: the path keeps its context, and with it the file.
+      name = lib.removePrefix "." (builtins.unsafeDiscardStringContext (baseNameOf path));
+    };
+
   # Which lock builds a target. By rule, not by presence: the app's own wins
   # unless the bench deliberately forced it aside.
   lockOf =
@@ -268,13 +282,13 @@ let
       }
     else if hasUpstreamLock t && !isForced t then
       {
-        file = upstreamLockOf t;
+        file = fileOf (upstreamLockOf t);
         label = "apps/${t.key}/yarn.lock";
         fallback = false;
       }
     else if hasFallbackLock t then
       {
-        file = fallbackLockOf t;
+        file = fileOf (fallbackLockOf t);
         label = "${nodeLocksLabel}/${t.key}/yarn.lock";
         fallback = true;
       }
@@ -378,13 +392,13 @@ let
         # and nothing else of it.
         manifestFiles = dir: ''
           mkdir -p ${dir}
-          cp ${t.src + "/package.json"} ${dir}/package.json
+          cp ${fileOf (t.src + "/package.json")} ${dir}/package.json
           cp ${lock.file} ${dir}/yarn.lock
           ${lib.concatMapStrings
             (
               f:
               lib.optionalString (builtins.pathExists (t.src + "/${f}")) ''
-                cp ${t.src + "/${f}"} ${dir}/${f}
+                cp ${fileOf (t.src + "/${f}")} ${dir}/${f}
               ''
             )
             [
@@ -560,6 +574,124 @@ let
   # deployed tree walks into the same repaired package.json.
   dropNestedFrontendScripts = ./js/drop-nested-frontend-scripts.js;
 
+  # Shell that lays node_modules from the store into a bench, for TARGETS (each
+  # with a lock). ROOT is a shell word for the bench root: $out/bench in
+  # benchRoot, "$PWD" in nodeModulesLinker. With KEEP a target whose node_modules
+  # already exists is left as it is: in a dev bench that one is the developer's
+  # own install, and replacing it with links into the store would undo it.
+  linkNodeModulesFor =
+    {
+      root,
+      targets,
+      keep ? false,
+    }:
+    let
+      keepGuard =
+        t: step:
+        if keep then
+          ''
+            if [ -e ${root}/apps/${t.key}/node_modules ]; then
+              echo "frappe-nix: apps/${t.key}/node_modules is there already; left as it is"
+            else
+            ${step}
+            fi
+          ''
+        else
+          step;
+    in
+    ''
+      # node_modules, for every target with a lock: a real directory of links
+      # to the store's packages, not one link to the store's node_modules. Vite
+      # (8, via rolldown) mkdirs node_modules/.vite-temp while it bundles an ESM
+      # vite.config, and only an EACCES is tolerated — the sandbox's read-only
+      # store answers EROFS and the build dies. Node, esbuild and vite realpath
+      # through the per-entry links; the directory itself is writable wherever
+      # the tree is copied to (builtBench's $TMPDIR).
+      _link_node_modules() { # <store node_modules> <destination>
+        mkdir -p "$2"
+        for entry in "$1"/* "$1"/.[!.]*; do
+          { [ -e "$entry" ] || [ -L "$entry" ]; } || continue
+          ln -s "$entry" "$2/''${entry##*/}"
+        done
+      }
+      ${
+        # Only where a target needs it: a bench without is the derivation it was.
+        lib.optionalString (lib.any (t: linksFor t != [ ] || realEntriesFor t != [ ]) targets) ''
+          # One such link, made a real directory of links to what it held.
+          _real_entry() { # <entry, relative to the current node_modules>
+            local store
+            store=$(readlink "$1")
+            rm "$1"
+            _link_node_modules "$store" "$1"
+          }
+        ''
+      }${
+        lib.concatMapStrings (
+          t:
+          keepGuard t (
+            if isPnpm t then
+              # lib.node's linking: the app's and each workspace member's
+              # node_modules, scoped packages entry by entry, and a link to a
+              # member pointed at the member in this tree (the store holds only
+              # its node_modules).
+              ''
+                (
+                  cd ${root}/apps/${t.key}
+                  modules=${nodeModules.${t.key}}
+                  ${base.node.linkModules (pnpmTargetOf t).members}
+                )
+              ''
+            else
+              ''
+                rm -rf ${root}/apps/${t.key}/node_modules
+                _link_node_modules ${nodeModules.${t.key}}/node_modules ${root}/apps/${t.key}/node_modules
+              ''
+              + lib.optionalString (linksFor t != [ ] || realEntriesFor t != [ ]) ''
+                (
+                  cd ${root}/apps/${t.key}/node_modules
+                  ${lib.concatMapStrings (entry: ''
+                    if [ -L ${lib.escapeShellArg entry} ]; then
+                      _real_entry ${lib.escapeShellArg entry}
+                    fi
+                  '') (realEntriesFor t)}
+                  ${lib.concatMapStrings (l: ''
+                    ${lib.optionalString (l.scope != null) ''
+                      # The scope holds store packages and a link into the tree.
+                      if [ -L ${lib.escapeShellArg l.scope} ]; then
+                        _real_entry ${lib.escapeShellArg l.scope}
+                      else
+                        mkdir -p ${lib.escapeShellArg l.scope}
+                      fi
+                    ''}
+                    ln -s ${lib.escapeShellArg l.treeTarget} ${lib.escapeShellArg l.name}
+                    if [ ! -e ${lib.escapeShellArg "${l.name}/package.json"} ]; then
+                      echo "frappe-nix: apps/${t.key}: the link: dependency ${l.name} does not reach apps/${l.dest} in the bench tree" >&2
+                      exit 1
+                    fi
+                  '') (linksFor t)}
+                )
+              ''
+          )
+        ) targets
+      }
+    '';
+
+  # A command that links the store's node_modules for APPS' targets into the
+  # bench at its first argument, leaving any target that has one already alone.
+  # CI mode's frappe-test runs it for the app under test (its checkout ships no
+  # node_modules) instead of a yarn install, which CI mode does not do.
+  nodeModulesLinker =
+    apps:
+    pkgs.writeShellScript "frappe-nix-link-node-modules" ''
+      set -euo pipefail
+      cd "$1"
+      ${linkNodeModulesFor {
+        root = ''"$PWD"'';
+        targets = lib.filter (t: lib.elem t.app apps) lockedTargets;
+        keep = true;
+      }}
+    '';
+
   benchRoot = warnMissingLocks (
     pkgs.runCommand "bench-root"
       {
@@ -589,78 +721,10 @@ let
           '') names
         )}
 
-        # node_modules, for every target with a lock: a real directory of links
-        # to the store's packages, not one link to the store's node_modules. Vite
-        # (8, via rolldown) mkdirs node_modules/.vite-temp while it bundles an ESM
-        # vite.config, and only an EACCES is tolerated — the sandbox's read-only
-        # store answers EROFS and the build dies. Node, esbuild and vite realpath
-        # through the per-entry links; the directory itself is writable wherever
-        # the tree is copied to (builtBench's $TMPDIR).
-        _link_node_modules() { # <store node_modules> <destination>
-          mkdir -p "$2"
-          for entry in "$1"/* "$1"/.[!.]*; do
-            { [ -e "$entry" ] || [ -L "$entry" ]; } || continue
-            ln -s "$entry" "$2/''${entry##*/}"
-          done
-        }
-        ${
-          # Only where a target needs it: a bench without is the derivation it was.
-          lib.optionalString (lib.any (t: linksFor t != [ ] || realEntriesFor t != [ ]) lockedTargets) ''
-            # One such link, made a real directory of links to what it held.
-            _real_entry() { # <entry, relative to the current node_modules>
-              local store
-              store=$(readlink "$1")
-              rm "$1"
-              _link_node_modules "$store" "$1"
-            }
-          ''
-        }${
-          lib.concatMapStrings (
-            t:
-            if isPnpm t then
-              # lib.node's linking: the app's and each workspace member's
-              # node_modules, scoped packages entry by entry, and a link to a
-              # member pointed at the member in this tree (the store holds only
-              # its node_modules).
-              ''
-                (
-                  cd $out/bench/apps/${t.key}
-                  modules=${nodeModules.${t.key}}
-                  ${base.node.linkModules (pnpmTargetOf t).members}
-                )
-              ''
-            else
-              ''
-                rm -rf $out/bench/apps/${t.key}/node_modules
-                _link_node_modules ${nodeModules.${t.key}}/node_modules $out/bench/apps/${t.key}/node_modules
-              ''
-              + lib.optionalString (linksFor t != [ ] || realEntriesFor t != [ ]) ''
-                (
-                  cd $out/bench/apps/${t.key}/node_modules
-                  ${lib.concatMapStrings (entry: ''
-                    if [ -L ${lib.escapeShellArg entry} ]; then
-                      _real_entry ${lib.escapeShellArg entry}
-                    fi
-                  '') (realEntriesFor t)}
-                  ${lib.concatMapStrings (l: ''
-                    ${lib.optionalString (l.scope != null) ''
-                      # The scope holds store packages and a link into the tree.
-                      if [ -L ${lib.escapeShellArg l.scope} ]; then
-                        _real_entry ${lib.escapeShellArg l.scope}
-                      else
-                        mkdir -p ${lib.escapeShellArg l.scope}
-                      fi
-                    ''}
-                    ln -s ${lib.escapeShellArg l.treeTarget} ${lib.escapeShellArg l.name}
-                    if [ ! -e ${lib.escapeShellArg "${l.name}/package.json"} ]; then
-                      echo "frappe-nix: apps/${t.key}: the link: dependency ${l.name} does not reach apps/${l.dest} in the bench tree" >&2
-                      exit 1
-                    fi
-                  '') (linksFor t)}
-                )
-              ''
-          ) lockedTargets
-        }
+        ${linkNodeModulesFor {
+          root = "$out/bench";
+          targets = lockedTargets;
+        }}
 
         # The registry. The committed apps.json, if any, is only a *seed*: the
         # lowest-ranked source, consulted for a commit hash the sandbox cannot
@@ -883,7 +947,12 @@ in
     appsWithNode
     appsPath
     nodeModules
+    nodeModulesLinker
     benchRoot
     builtBench
     ;
+  # Whether yarn has to be told --ignore-scripts to take these node_modules for
+  # installed (builtBench's YARN_IGNORE_SCRIPTS, below its buildPhase): a build
+  # outside the sandbox over the same node_modules needs the same.
+  yarnIgnoreScripts = linkTargets != [ ];
 }

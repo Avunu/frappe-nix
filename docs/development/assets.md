@@ -3,7 +3,7 @@ title: Asset builds
 description: How frappe-nix makes Frappe's esbuild pipeline resolve packages the way apps assume, which target it compiles for, and how it heals a stale assets.json.
 order: 8
 tags: [esbuild, assets, bench-build, watch]
-updated: 2026-10-07
+updated: 2026-12-02
 ---
 
 Frappe's esbuild pipeline compiles each app's JavaScript and CSS bundles. frappe-nix runs it in the dev shell (`bench build` and `watch`) and in `builtBench`, and corrects three things that break apps that work on a stock bench.
@@ -50,7 +50,7 @@ None of them passes `--offline`, and the package build has no network. They are 
 
 1. **The recorded lock is the tree's.** `node_modules/.yarn-integrity` names every lock entry as the app's own `yarn.lock` does.
 2. **The link is in the tree**, so the build finds `@framework/ui` once yarn has stepped aside.
-3. **`YARN_IGNORE_SCRIPTS=true`.** The install ran with `--ignore-scripts`, yarn records that, and a later yarn without the flag reports "Flags don't match" and reinstalls. `builtBench` exports the variable for a bench that has a target with a `link:` dependency. It does not affect `yarn run` or `yarn build`. It also keeps a `postinstall` from running against the store's packages.
+3. **`YARN_IGNORE_SCRIPTS=true`.** The install ran with `--ignore-scripts`, yarn records that, and a later yarn without the flag reports "Flags don't match" and reinstalls. `builtBench` exports the variable for a bench that has a target with a `link:` dependency, and so does `frappe-test`'s build in CI mode, which runs over the same `node_modules` ([Compiled assets](../app-standards/testing.md#compiled-assets)). It does not affect `yarn run` or `yarn build`. It also keeps a `postinstall` from running against the store's packages.
 
 `NODE_ENV=production` must stay unset around these calls: yarn skips its "already up to date" shortcut under it. `builtBench` does not set it.
 

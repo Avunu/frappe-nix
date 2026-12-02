@@ -8,7 +8,9 @@ FRAPPE_SITE, DEVENV_ROOT, PC_SOCKET_PATH, `devenv`, `process-compose`,
 Stages, in order; every stage after 3 runs even when an earlier one failed:
 
   1 up            devenv up -D unless process-compose is already listening   (exit 10)
-  2 site          bench provision, allow_tests, the [tool.frappe-nix.tests] setup (exit 10)
+  2 site          the assets if sites/assets/assets.json is missing (in CI mode the
+                  pinned apps' from Nix and `bench build --app A`, else bench-build),
+                  bench provision, allow_tests, the [tool.frappe-nix.tests] setup (exit 10)
   3 tests         coverage run … frappe … run-tests --app A                   verdict 1
   4 coverage      coverage report (fail_under) and the upward ratchet         verdict 2
   5 testmap       frappe-nix testmap                                          verdict 3
@@ -45,6 +47,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -246,6 +249,116 @@ def default_setup(siblings: list[str], bench: Path) -> list[str]:
 	if "erpnext" in siblings or "erpnext" in installed:
 		return ["module:erpnext.tests.bootstrap_test_data"]
 	return ["execute:frappe.utils.install.complete_setup_wizard"]
+
+
+def needs_assets(bench: Path) -> bool:
+	"""Whether the bench has no built assets registry yet (sites/assets/assets.json). `bench build`
+	writes it; frappe-test builds before its site setup when it is missing."""
+	return not (bench / "sites" / "assets" / "assets.json").is_file()
+
+
+#: CI mode's prebuilt assets (modules/devenv.nix, pinnedBenchInfra): the .drv of a
+#: bench of every pinned app, built; of the command that links the app under test's
+#: node_modules from the store; and whether yarn needs --ignore-scripts to take those
+#: for installed. Set by an app-mode shell only.
+PINNED_ASSETS_DRV = "FRAPPE_NIX_PINNED_ASSETS_DRV"
+APP_NODE_MODULES_DRV = "FRAPPE_NIX_APP_NODE_MODULES_DRV"
+YARN_IGNORE_SCRIPTS = "FRAPPE_NIX_YARN_IGNORE_SCRIPTS"
+
+#: In the bench: the garbage-collector roots of what frappe-test realized, which the
+#: bench's node_modules link into.
+PINNED_ASSETS_ROOT = ".frappe-nix-pinned-assets"
+APP_NODE_MODULES_ROOT = ".frappe-nix-app-node-modules"
+
+
+def ci_mode(environ: Mapping[str, str]) -> bool:
+	"""Whether the dev shell is in CI mode: FRAPPE_NIX_CI set to anything but "", 0 or
+	false, as python-devops-nix's lib.ciMode reads it."""
+	return environ.get("FRAPPE_NIX_CI", "") not in ("", "0", "false")
+
+
+def realise(drv: str, root: Path) -> Path | None:
+	"""DRV's output, built if it is not, with ROOT as an indirect garbage-collector root
+	(a bench's node_modules link into it); None when DRV is unset, or nix-store is
+	missing or fails (its message streams through)."""
+	if not drv:
+		return None
+	rc, _ = capture(["nix-store", "--realise", drv, "--add-root", str(root), "--indirect"])
+	if rc != 0 or not root.is_symlink():
+		return None
+	return Path(os.path.realpath(root))
+
+
+def _writable(tree: Path) -> None:
+	"""Owner write on every directory and file of TREE, not through its links: the
+	store's are read-only, and a bench gets written to."""
+	for dirpath, dirnames, filenames in os.walk(tree):
+		for name in [*dirnames, *filenames]:
+			path = os.path.join(dirpath, name)
+			if not os.path.islink(path):
+				os.chmod(path, os.stat(path).st_mode | 0o200)
+	os.chmod(tree, os.stat(tree).st_mode | 0o200)
+
+
+def _retarget(tree: Path, old: Path, new: Path) -> None:
+	"""Point TREE's links into OLD at the same place under NEW instead."""
+	prefix = f"{old}/"
+	for dirpath, dirnames, filenames in os.walk(tree):
+		for name in [*dirnames, *filenames]:
+			path = os.path.join(dirpath, name)
+			if os.path.islink(path):
+				target = os.readlink(path)
+				if target.startswith(prefix):
+					os.unlink(path)
+					os.symlink(f"{new}/{target[len(prefix) :]}", path)
+
+
+def seed_assets(bench: Path, built: Path) -> list[str]:
+	"""Copy a built bench BUILT (a builtBench's bench/) into BENCH; the apps copied.
+
+	Each app BUILT has replaces the bench's tree for it, whole: a build writes wherever
+	the app's own configuration says (esbuild's dist/, a nested frontend's output, a page
+	under www/), so nothing short of the tree carries all of it, and no list of paths
+	would stay true. Its node_modules come along as they are, directories of links into
+	the store. An app that is a link in BENCH, the app under test's checkout, is never
+	touched. Of sites/assets, the files (assets.json, assets-rtl.json, the compiled
+	locale): its links are `bench build`'s to make, into this bench. Links inside BUILT
+	that point into it are pointed at BENCH."""
+	seeded: list[str] = []
+	apps = bench / "apps"
+	for src in sorted((built / "apps").iterdir(), key=lambda p: p.name):
+		dest = apps / src.name
+		if not src.is_dir() or dest.is_symlink():
+			continue
+		staged = apps / f".{src.name}.seed"
+		old = apps / f".{src.name}.old"
+		for leftover in (staged, old):
+			if leftover.exists() or leftover.is_symlink():
+				shutil.rmtree(leftover)
+		shutil.copytree(src, staged, symlinks=True)
+		_writable(staged)
+		_retarget(staged, built, bench)
+		if dest.exists():
+			dest.rename(old)
+		staged.rename(dest)
+		if old.exists():
+			shutil.rmtree(old)
+		seeded.append(src.name)
+
+	assets = bench / "sites" / "assets"
+	assets.mkdir(parents=True, exist_ok=True)
+	for src in sorted((built / "sites" / "assets").iterdir(), key=lambda p: p.name):
+		if src.is_symlink():
+			continue
+		dest = assets / src.name
+		if src.is_dir():
+			shutil.copytree(src, dest, symlinks=True, dirs_exist_ok=True)
+		else:
+			if dest.exists() or dest.is_symlink():
+				dest.unlink()
+			shutil.copyfile(src, dest)
+	_writable(assets)
+	return seeded
 
 
 def ty_diagnostics(output: str) -> int:
@@ -508,9 +621,14 @@ class Run:
 	def prepare_site(self, plan: dict[str, Any]) -> None:
 		self.group(f"site {self.site}")
 		site_ok = True
-		if self.args.reuse and (self.bench / "sites" / self.site).is_dir():
+		if needs_assets(self.bench):
+			# Frappe reads sites/assets/assets.json for every island check (a Vue Component
+			# field, on a DocType or a Custom Field) and every boot. A bench refreshed from
+			# the pins has none until it is built. Before the site, so its install sees them.
+			site_ok = self.build_assets()
+		if site_ok and self.args.reuse and (self.bench / "sites" / self.site).is_dir():
 			say(f"frappe-test: reusing {self.site}")
-		else:
+		elif site_ok:
 			site_ok = devshell.provision(self.site, self.compose)
 		if site_ok:
 			site_ok = self.bench_cmd("--site", self.site, "set-config", "allow_tests", "true") == 0
@@ -538,6 +656,54 @@ class Run:
 		if not site_ok:
 			raise self.environment_failure(f"::error::frappe-test: could not prepare {self.site}", "site")
 		self.stages["site"] = "ok"
+
+	def build_assets(self) -> bool:
+		"""Compiled assets for a bench that has none.
+
+		In CI mode, from Nix: the pinned apps' (every app but the one under test, built
+		once per set of pins), copied in, and the app under test's node_modules linked
+		from the store; then `bench build --app` for the app under test alone, past the
+		dev shell's wrapper, whose bench-build would refresh node_modules with yarn,
+		which CI mode does not do. Anywhere else, or without the derivations (a bench
+		repository, or one nix-store cannot build), bench-build: the developer's own
+		node_modules, refreshed, and every app built here."""
+		if ci_mode(os.environ):
+			built = realise(os.environ.get(PINNED_ASSETS_DRV, ""), self.bench / PINNED_ASSETS_ROOT)
+			if built is not None:
+				return self.build_on_pinned(built)
+			if os.environ.get(PINNED_ASSETS_DRV):
+				# A pin's node lock that does not cover its package.json is the usual
+				# cause, and Nix's error above names its fix. Still a run rather than a
+				# failure, but one that installs node_modules, so said where CI shows it.
+				warn(
+					"::warning::frappe-test: could not realize the pinned apps' assets (Nix's error is above; "
+					"for a node lock that does not cover its package.json it names the fix, "
+					"nix run .#relock -- --node-locks <target>); building them here with bench-build, "
+					"which installs node_modules"
+				)
+		say("frappe-test: no sites/assets/assets.json; building the bench's assets (bench-build)")
+		return call(["bench-build"], cwd=self.bench, env=self.test_env) == 0
+
+	def build_on_pinned(self, built: Path) -> bool:
+		"""Stage 2's CI-mode build: BUILT's apps, then the app under test on top."""
+		seeded = seed_assets(self.bench, built / "bench")
+		say(
+			f"frappe-test: no sites/assets/assets.json; the assets of {', '.join(seeded) or 'no app'} from {built}"
+		)
+		linker = realise(os.environ.get(APP_NODE_MODULES_DRV, ""), self.bench / APP_NODE_MODULES_ROOT)
+		if linker is not None and call([str(linker), str(self.bench)]) != 0:
+			warn(f"frappe-test: could not link {self.app}'s node_modules from the store")
+			return False
+		env = {**self.test_env, "_FRAPPE_BENCH_RAW": "1"}
+		if os.environ.get(YARN_IGNORE_SCRIPTS):
+			env["YARN_IGNORE_SCRIPTS"] = "true"
+		say(f"frappe-test: building {self.app}'s assets (bench build --app {self.app})")
+		rc = call(
+			[str(self.bench / "env" / "bin" / "bench"), "build", "--app", self.app], cwd=self.bench, env=env
+		)
+		if rc != 0:
+			warn(f"frappe-test: bench build --app {self.app} failed (exit {rc})")
+		return rc == 0
 
 	# ── 3. tests ────────────────────────────────────────────────────────────
 	def run_tests(self, coverage: bool) -> None:

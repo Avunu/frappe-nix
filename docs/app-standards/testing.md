@@ -3,7 +3,7 @@ title: Testing
 description: "frappe-test: the app's tests with coverage, the whitelist and hook test map, the composition check and CI mode."
 order: 3
 tags: [app-standards, testing, coverage, frappe-test]
-updated: 2026-11-03
+updated: 2026-12-02
 ---
 
 `frappe-test` runs an app's tests the way CI's `ci / test` job does, from the app's dev shell. It brings the bench up, prepares a site, runs the tests with coverage measured on the app alone, and then checks what the coverage cannot: that every whitelisted function and hook target ran, and that the app's controller extensions compose with other apps'. The same command, with `--ci`, is the whole test job.
@@ -31,7 +31,7 @@ Every stage after the tests runs even when an earlier one failed, so one run rep
 | Stage | What | Fails with |
 |---|---|---|
 | up | `devenv up -D` unless the bench is already up (stopped again afterwards unless `--keep-up`). Waits up to 300 s (or `FRAPPE_NIX_UP_TIMEOUT` seconds, for a host that is slow by design) for MariaDB and for the web port to answer as this bench (its `/__frappe_nix/bench` identity, so another bench's nginx on the same port does not count); a failed `devenv up` (a taken port under `ports.strict`, say) fails at once. The leased ports are copied to `ports.json` in the output directory, and a web port that never answers is reported with `frappe-nix-ports who`. | 10 |
-| site | `bench provision` for the `--site`, which recreates an existing one (`bench new-site --force`: its database is dropped), unless `--reuse-site` is given and the site exists; then `allow_tests`, then the `[tool.frappe-nix.tests] setup` steps (without the guards `devguard-disable` names, see [Development guards in a test run](#development-guards-in-a-test-run)). | 10 |
+| site | The bench's compiled assets when it has none yet (see [Compiled assets](#compiled-assets)); then `bench provision` for the `--site`, which recreates an existing one (`bench new-site --force`: its database is dropped), unless `--reuse-site` is given and the site exists; then `allow_tests`, then the `[tool.frappe-nix.tests] setup` steps (without the guards `devguard-disable` names, see [Development guards in a test run](#development-guards-in-a-test-run)). | 10 |
 | tests | `coverage run … frappe … run-tests --app <app>`. | 1 |
 | coverage | `coverage report` against `[tool.coverage.report] fail_under`, and the upward ratchet. | 2 |
 | testmap | Every whitelisted function and hook target ran, or is exempt. | 3 |
@@ -66,6 +66,15 @@ A fresh site sends every desk route to the setup wizard, and erpnext's tests nee
 [tool.frappe-nix.tests]
 setup = ["execute:frappe.utils.install.complete_setup_wizard", "execute:my_app.tests.fixtures.create"]
 ```
+
+### Compiled assets
+
+Frappe reads the bench's asset registry, `sites/assets/assets.json`, more often than a test run might expect: on every boot, on every page it renders, and whenever it validates a Vue Component field, on a DocType or on a Custom Field that an app's setup creates. That check looks the field's island up among the built ones, and a bench that has never run `bench build` has no registry at all, so it fails with `'NoneType' object has no attribute 'items'`. erpnext's Project has such fields, and its test setup creates custom fields on Project (through a country's regional setup), so an erpnext bench without a registry fails before any test runs.
+
+So when the bench has no `assets.json`, the site stage builds the assets first, before the site is created. A bench that has them, such as a `--reuse-site` bench that has built, builds nothing; a build that fails is an environment failure (exit 10).
+
+- **Outside CI mode** it runs `bench-build`: the dev shell's `node_modules`, refreshed, and every app built here. This is what you would run yourself.
+- **In CI mode** ([below](#ci-mode)) nothing is installed with yarn. Every app other than the one under test comes from its flake input, so its compiled assets depend on the pins alone. frappe-nix builds them once, in Nix, as a bench of those apps, and reuses that build until a pin or a lock changes; an edit to the app under test does not rebuild it. `frappe-test` copies those apps' built trees and registry into the bench, links the app under test's `node_modules` from the store (built from its own lock), and runs `bench build --app <app>` for it alone. The output is the same one `bench-build` would make; only where its parts were built differs. When the derivation cannot be built, it falls back to `bench-build`, which installs `node_modules`, and says so as a CI warning. The usual cause is a pinned app's node lock that does not cover its `package.json`: Nix installs offline from the lock, and its error names the fix, `nix run .#relock -- --node-locks <target>`, which forces a repaired lock for that target into `nix/node-locks/`.
 
 ### Development guards in a test run
 
@@ -124,7 +133,7 @@ An `extend_doctype_class` extension has to subclass the DocType's own controller
 
 ## CI mode
 
-`FRAPPE_NIX_CI=1` makes the dev shell fit for a CI job: shell entry skips the `node_modules` verify and install (about two minutes on a cold runner) and prints one line, `frappe-nix: CI mode (<bench>, site <site>)`, instead of the banner, and it exports what `devenv up` needs from a script. It is read when the shell starts, so the same shell serves both. The tests, `ty` and `run-tests` need no `node_modules`; `bench build` and screenshots do, so the jobs that run those leave it unset.
+`FRAPPE_NIX_CI=1` makes the dev shell fit for a CI job: shell entry skips the `node_modules` verify and install (about two minutes on a cold runner) and prints one line, `frappe-nix: CI mode (<bench>, site <site>)`, instead of the banner, and it exports what `devenv up` needs from a script. It is read when the shell starts, so the same shell serves both. `frappe-test` installs nothing with yarn in CI mode either: the compiled assets its site needs come from Nix, with the `node_modules` Nix builds from each lock (see [Compiled assets](#compiled-assets)). `bench build` run by hand and screenshots still use the dev shell's own `node_modules`, so the jobs that run those leave CI mode unset.
 
 ```bash
 FRAPPE_NIX_CI=1 nix develop --no-pure-eval -c frappe-test --ci

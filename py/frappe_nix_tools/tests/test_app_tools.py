@@ -133,6 +133,166 @@ class TestFrappeTestBench(unittest.TestCase):
 		self.assertEqual(frappe_test.find_app(self.bench, self.repo), "mine")
 		self.assertEqual(frappe_test.find_app(self.tmp / "nowhere", self.repo), "")
 
+	def test_needs_assets(self) -> None:
+		# a bench refreshed from the flake has no registry until bench build writes it
+		self.assertTrue(frappe_test.needs_assets(self.bench))
+		(self.bench / "sites" / "assets").mkdir()
+		self.assertTrue(frappe_test.needs_assets(self.bench))
+		(self.bench / "sites" / "assets" / "assets.json").write_text("{}")
+		self.assertFalse(frappe_test.needs_assets(self.bench))
+
+	def test_ci_mode(self) -> None:
+		# as python-devops-nix's lib.ciMode reads FRAPPE_NIX_CI
+		for value, expected in (("", False), ("0", False), ("false", False), ("1", True), ("yes", True)):
+			with self.subTest(value=value):
+				self.assertEqual(frappe_test.ci_mode({"FRAPPE_NIX_CI": value}), expected)
+		self.assertFalse(frappe_test.ci_mode({}))
+
+	def built_bench(self) -> Path:
+		"""A builtBench's bench/, as the store holds it: read-only, with an app
+		that links into itself, node_modules linking out to the store, and
+		sites/assets holding links beside the files."""
+		built = self.tmp / "store" / "bench"
+		store_pkg = self.tmp / "store" / "pkg"
+		store_pkg.mkdir(parents=True)
+		app = built / "apps" / "pinned"
+		(app / "pinned" / "public" / "dist").mkdir(parents=True)
+		(app / "pinned" / "public" / "dist" / "x.bundle.ABC.js").write_text("built")
+		(app / "node_modules").mkdir()
+		(app / "node_modules" / "pkg").symlink_to(store_pkg)
+		(app / "pinned" / "public" / "node_modules").symlink_to(app / "node_modules")
+		(built / "apps" / "mine").mkdir(parents=True)
+		(built / "apps" / "mine" / "nope").write_text("never copied")
+		assets = built / "sites" / "assets"
+		(assets / "locale" / "de").mkdir(parents=True)
+		(assets / "locale" / "de" / "pinned.mo").write_text("mo")
+		(assets / "assets.json").write_text('{"pinned.island.js": "/assets/pinned/dist/x.js"}')
+		(assets / "assets-rtl.json").write_text("{}")
+		(assets / "pinned").symlink_to(app / "pinned" / "public")
+		for dirpath, dirnames, filenames in os.walk(built):
+			for name in [*dirnames, *filenames]:
+				path = os.path.join(dirpath, name)
+				if not os.path.islink(path):
+					os.chmod(path, 0o555 if os.path.isdir(path) else 0o444)
+		self.addCleanup(lambda: frappe_test._writable(built))
+		return built
+
+	def test_seed_assets(self) -> None:
+		built = self.built_bench()
+		(self.bench / "apps" / "pinned" / "stale").mkdir(parents=True)
+		(self.bench / "apps" / "mine").symlink_to(self.repo)
+		(self.bench / "sites" / "assets" / "locale" / "fr").mkdir(parents=True)
+		self.assertEqual(frappe_test.seed_assets(self.bench, built), ["pinned"])
+		app = self.bench / "apps" / "pinned"
+		# The tree is the built one, whole, and writable; the old one is gone.
+		self.assertFalse((app / "stale").exists())
+		dist = app / "pinned" / "public" / "dist" / "x.bundle.ABC.js"
+		self.assertEqual(dist.read_text(), "built")
+		self.assertTrue(os.access(dist, os.W_OK))
+		# Links into the built tree now point into the bench; links to the store stay.
+		self.assertEqual(
+			os.readlink(app / "pinned" / "public" / "node_modules"),
+			str(self.bench / "apps" / "pinned" / "node_modules"),
+		)
+		self.assertEqual(os.readlink(app / "node_modules" / "pkg"), str(self.tmp / "store" / "pkg"))
+		# The app under test's checkout is not touched.
+		self.assertEqual(os.readlink(self.bench / "apps" / "mine"), str(self.repo))
+		self.assertFalse((self.repo / "nope").exists())
+		# sites/assets: the files, merged into what is there; not the links.
+		assets = self.bench / "sites" / "assets"
+		self.assertIn("pinned.island.js", json.loads((assets / "assets.json").read_text()))
+		self.assertTrue((assets / "assets-rtl.json").is_file())
+		self.assertEqual((assets / "locale" / "de" / "pinned.mo").read_text(), "mo")
+		self.assertTrue((assets / "locale" / "fr").is_dir())
+		self.assertFalse((assets / "pinned").exists())
+		self.assertFalse(frappe_test.needs_assets(self.bench))
+		# Again, over its own result: the same.
+		self.assertEqual(frappe_test.seed_assets(self.bench, built), ["pinned"])
+		self.assertEqual(dist.read_text(), "built")
+		self.assertEqual(sorted(p.name for p in (self.bench / "apps").iterdir()), ["mine", "pinned"])
+
+	def test_realise(self) -> None:
+		out = self.tmp / "out"
+		out.mkdir()
+		bin_dir = self.tmp / "bin"
+		bin_dir.mkdir()
+		stub = bin_dir / "nix-store"
+		# nix-store --realise DRV --add-root ROOT --indirect: the root links to the output
+		stub.write_text(f'#!/bin/sh\n[ "$2" = good.drv ] || exit 1\nln -sfn {out} "$4"\necho "$4"\n')
+		stub.chmod(0o755)
+		root = self.bench / ".root"
+		with mock.patch.dict(os.environ, {"PATH": f"{bin_dir}:{os.environ['PATH']}"}), quiet():
+			self.assertIsNone(frappe_test.realise("", root))
+			self.assertIsNone(frappe_test.realise("bad.drv", root))
+			self.assertEqual(frappe_test.realise("good.drv", root), out.resolve())
+		with mock.patch.dict(os.environ, {"PATH": str(self.tmp / "nowhere")}), quiet():
+			self.assertIsNone(frappe_test.realise("good.drv", self.bench / ".other"))
+
+	def test_build_assets(self) -> None:
+		"""CI mode takes the pinned apps' assets from Nix and builds the app under
+		test alone, past bench-build (no yarn); anything else is bench-build."""
+		built = self.tmp / "built"
+		linker = self.tmp / "linker"
+		calls: list[tuple[list[str], dict | None]] = []
+
+		def fake_call(cmd, *, cwd=None, env=None, **_):
+			calls.append((list(cmd), env))
+			return 0
+
+		def fake_realise(drv, root):
+			return {"pinned.drv": built, "linker.drv": linker}.get(drv)
+
+		cases = (
+			({"FRAPPE_NIX_CI": "1", "FRAPPE_NIX_PINNED_ASSETS_DRV": "pinned.drv"}, "nix"),
+			({"FRAPPE_NIX_CI": "1", "FRAPPE_NIX_PINNED_ASSETS_DRV": "broken.drv"}, "bench-build"),
+			({"FRAPPE_NIX_CI": "1"}, "bench-build"),
+			({"FRAPPE_NIX_PINNED_ASSETS_DRV": "pinned.drv"}, "bench-build"),
+		)
+		for env, expected in cases:
+			calls.clear()
+			full = {
+				"FRAPPE_NIX_CI": "",
+				"FRAPPE_NIX_PINNED_ASSETS_DRV": "",
+				"FRAPPE_NIX_APP_NODE_MODULES_DRV": "linker.drv",
+				"FRAPPE_NIX_YARN_IGNORE_SCRIPTS": "1",
+				**env,
+			}
+			with (
+				self.subTest(env=env),
+				mock.patch.dict(os.environ, full),
+				mock.patch.object(frappe_test, "call", side_effect=fake_call),
+				mock.patch.object(frappe_test, "realise", side_effect=fake_realise),
+				mock.patch.object(frappe_test, "seed_assets", return_value=["frappe"]) as seed,
+				quiet(),
+			):
+				run = frappe_test.Run(
+					frappe_test.TestArgs(),
+					bench=self.bench,
+					repo=self.repo,
+					out=self.tmp,
+					junit="",
+					app="a",
+					site="s",
+				)
+				self.assertTrue(run.build_assets())
+				cmds = [cmd for cmd, _ in calls]
+				if expected == "nix":
+					seed.assert_called_once_with(self.bench, built / "bench")
+					self.assertEqual(
+						cmds,
+						[
+							[str(linker), str(self.bench)],
+							[str(self.bench / "env" / "bin" / "bench"), "build", "--app", "a"],
+						],
+					)
+					build_env = calls[1][1]
+					assert build_env is not None
+					self.assertEqual(build_env["_FRAPPE_BENCH_RAW"], "1")
+					self.assertEqual(build_env["YARN_IGNORE_SCRIPTS"], "true")
+				else:
+					seed.assert_not_called()
+					self.assertEqual(cmds, [["bench-build"]])
+
 	def test_default_setup(self) -> None:
 		wizard = ["execute:frappe.utils.install.complete_setup_wizard"]
 		bootstrap = ["module:erpnext.tests.bootstrap_test_data"]

@@ -3,7 +3,7 @@ title: Interface spec
 description: "The contract the app standards are built to: managed files, profiles, CI gates, tools, versioning and acceptance tests."
 order: 12
 tags: [app-standards, spec]
-updated: 2026-11-17
+updated: 2026-12-02
 ---
 
 # App Standards and Quality Gates: Interface Spec (frappe-nix v1)
@@ -2713,6 +2713,9 @@ frappe-test [--app APP] [--site SITE] [--reuse-site] [--keep-up | --down] [--ci]
    - Wait at most 300 s (`FRAPPE_NIX_UP_TIMEOUT` seconds when set) for `mariadb-admin --socket "$FRAPPE_DB_SOCKET" ping`, then for an HTTP answer on `127.0.0.1:$(jq .webserver_port sites/common_site_config.json)`.
    - Failure → exit 10.
 2. **Site.**
+   - When `sites/assets/assets.json` is missing, the compiled assets first, because frappe reads that registry for every island check and every boot:
+     - in CI mode (`FRAPPE_NIX_CI`), with the shell's `FRAPPE_NIX_PINNED_ASSETS_DRV` set (app mode): `nix-store --realise` it (a builtBench of every app but the one under test, rooted at `<bench>/.frappe-nix-pinned-assets`), copy each of its apps' trees and the files of its `sites/assets` into the bench, run the `FRAPPE_NIX_APP_NODE_MODULES_DRV` linker on the bench (the app under test's `node_modules` from the store, where it has none), then `bench build --app A` past the dev shell's wrapper (`_FRAPPE_BENCH_RAW=1`, so no yarn install; `YARN_IGNORE_SCRIPTS=true` when `FRAPPE_NIX_YARN_IGNORE_SCRIPTS` is set);
+     - otherwise, or when that derivation cannot be realized: `bench-build`.
    - Unless `--reuse-site` is given and the site exists: `printf '\n' | bench provision "$ADMIN_PW"`.
    - Then `bench --site S set-config allow_tests true`.
    - Then each `[tool.frappe-nix.tests].setup` step, or the default (§2.1):
