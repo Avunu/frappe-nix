@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.10.2](https://github.com/Avunu/frappe-nix/compare/v2.10.1...v2.10.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** bump https://github.com/astral-sh/uv-pre-commit ([#334](https://github.com/Avunu/frappe-nix/issues/334)) ([972e361](https://github.com/Avunu/frappe-nix/commit/972e361b827171d39271b02be7492a1fe551af6e))
+* **deps:** bump the nix group with 3 updates ([#337](https://github.com/Avunu/frappe-nix/issues/337)) ([3bfb45b](https://github.com/Avunu/frappe-nix/commit/3bfb45b4508125b71978c964afededf69cd92564))
+* **frappe-test:** build missing assets before the site, from Nix in CI mode ([#330](https://github.com/Avunu/frappe-nix/issues/330)) ([9ba1b8b](https://github.com/Avunu/frappe-nix/commit/9ba1b8bdfb395f091601cd326cab3c63b87102b1))
+* **python:** install a newer-macOS wheel on a Mac rather than a failing sdist ([#332](https://github.com/Avunu/frappe-nix/issues/332)) ([640bf2b](https://github.com/Avunu/frappe-nix/commit/640bf2b902f6ba9d1e289a8d60d8c0c1bb350dc7))
+* **ratchet:** match ty: ignore with POSIX classes, not \s ([#328](https://github.com/Avunu/frappe-nix/issues/328)) ([3765873](https://github.com/Avunu/frappe-nix/commit/3765873b4378f4e1fb99d822d19e2b9cfed09184))
+
 ## [2.10.1](https://github.com/Avunu/frappe-nix/compare/v2.10.0...v2.10.1) (2026-12-01)
 
 
