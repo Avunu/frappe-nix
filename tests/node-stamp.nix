@@ -30,26 +30,58 @@ in
     echo "── the value the Python side writes ───────────────────────────"
     eq "the manifest hash of the fixture is the golden value" ${sh golden} ${sh (stamp.ofManifest manifest)}
     eq "the same from the file, read back" ${sh golden} ${sh (stamp.ofFile (pkgs.writeText "package.json" fixture))}
-    eq "a manifest with no resolution fields hashes the empty object" ${sh emptyObject} ${sh (stamp.ofManifest { name = "x"; })}
+    eq "a manifest with no resolution fields hashes the empty object" ${sh emptyObject} ${
+      sh (stamp.ofManifest { name = "x"; })
+    }
 
     echo "── what moves it ─────────────────────────────────────────────"
-    eq "a version, name, description or script bump moves nothing" ${sh golden} ${sh (
-      stamp.ofManifest (
-        manifest
-        // {
-          version = "16.5.2";
-          name = "renamed";
-          description = "other";
-          scripts = { };
-        }
+    eq "a version, name, description or script bump moves nothing" ${sh golden} ${
+      sh (
+        stamp.ofManifest (
+          manifest
+          // {
+            version = "16.5.2";
+            name = "renamed";
+            description = "other";
+            scripts = { };
+          }
+        )
       )
-    )}
-    eq "a resolution field moves it" "moved" ${sh (
-      if stamp.ofManifest (manifest // { resolutions = { react = "18.3.0"; }; }) == golden then "same" else "moved"
-    )}
-    eq "so does a dependency" "moved" ${sh (
-      if stamp.ofManifest (manifest // { dependencies = { left-pad = "^1.3.1"; }; }) == golden then "same" else "moved"
-    )}
+    }
+    eq "a resolution field moves it" "moved" ${
+      sh (
+        if
+          stamp.ofManifest (
+            manifest
+            // {
+              resolutions = {
+                react = "18.3.0";
+              };
+            }
+          ) == golden
+        then
+          "same"
+        else
+          "moved"
+      )
+    }
+    eq "so does a dependency" "moved" ${
+      sh (
+        if
+          stamp.ofManifest (
+            manifest
+            // {
+              dependencies = {
+                left-pad = "^1.3.1";
+              };
+            }
+          ) == golden
+        then
+          "same"
+        else
+          "moved"
+      )
+    }
 
     echo "── the list ──────────────────────────────────────────────────"
     eq "the fields are the ones RESOLUTION_FIELDS names, sorted" \
