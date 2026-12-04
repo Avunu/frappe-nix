@@ -7,7 +7,9 @@ list's reading, remote matching, and the configuration schemas.
 """
 
 import contextlib
+import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -228,6 +230,79 @@ class TestUnbuildable(unittest.TestCase):
 				gen = node_locks.Generator(node_locks.parse(["--exclude=a/skip", ".", "locks"]))
 				self.assertEqual(list(gen.discover()), ["a", "a/desk"])
 				self.assertEqual(gen.label, "locks")
+
+
+# The text tests/node-stamp.nix hashes too, and GOLDEN its value: lib/node-stamp.nix
+# and manifest_hash must agree on both, or a stamp one writes is stale to the other.
+STAMP_FIXTURE = (
+	'{"name":"stamp-fixture","version":"16.5.1","description":"not part of the stamp",'
+	'"scripts":{"build":"vite build"},"dependencies":{"left-pad":"^1.3.0","odd":"a/b \\"q\\" \\\\ é"},'
+	'"devDependencies":{"esbuild":"~0.19.2"},"optionalDependencies":{},"resolutions":{"react":"18.2.0"},'
+	'"workspaces":{"packages":["packages/*"]},"packageManager":"yarn@1.22.22"}'
+)
+GOLDEN = "d39a26c9aa46ac4c7f068e6a9d6628a0bdfad6b20e451368b214e17df0cce698"
+
+
+class TestManifestHash(unittest.TestCase):
+	def write(self, src: str, text: str) -> str:
+		path = os.path.join(src, "package.json")
+		with open(path, "w", encoding="utf-8") as f:
+			f.write(text)
+		return path
+
+	def test_pinned_value(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			self.assertEqual(node_locks.manifest_hash(self.write(tmp, STAMP_FIXTURE)), GOLDEN)
+
+	def test_a_version_a_name_or_a_script_moves_nothing(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			before = node_locks.manifest_hash(self.write(tmp, STAMP_FIXTURE))
+			doc = json.loads(STAMP_FIXTURE)
+			doc.update(version="16.5.2", name="renamed", description="other", scripts={})
+			self.assertEqual(node_locks.manifest_hash(self.write(tmp, json.dumps(doc, indent=2))), before)
+
+	def test_a_resolution_field_moves_it(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			before = node_locks.manifest_hash(self.write(tmp, STAMP_FIXTURE))
+			for field, value in (
+				("dependencies", {"left-pad": "^1.3.1"}),
+				("devDependencies", {}),
+				("overrides", {"x": "1"}),
+				("peerDependencies", {"react": "*"}),
+				("resolutions", {"react": "18.3.0"}),
+				("workspaces", ["packages/*"]),
+			):
+				doc = json.loads(STAMP_FIXTURE)
+				doc[field] = value
+				self.assertNotEqual(node_locks.manifest_hash(self.write(tmp, json.dumps(doc))), before, field)
+
+	def test_key_order_and_spacing_do_not_matter(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			doc = json.loads(STAMP_FIXTURE)
+			shuffled = dict(reversed(list(doc.items())))
+			self.assertEqual(
+				node_locks.manifest_hash(self.write(tmp, json.dumps(shuffled, indent=4))), GOLDEN
+			)
+
+	def test_no_resolution_fields_hash_the_empty_object(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			self.assertEqual(
+				node_locks.manifest_hash(self.write(tmp, '{"name":"x"}')),
+				hashlib.sha256(b"{}").hexdigest(),
+			)
+
+	def test_a_whole_file_stamp_matches_while_the_file_is_unchanged(self):
+		with tempfile.TemporaryDirectory() as src:
+			self.write(src, STAMP_FIXTURE)
+			want = node_locks.stamp(src, False)
+			self.assertEqual(want, {"package.json": GOLDEN})
+			whole = {"package.json": hashlib.sha256(STAMP_FIXTURE.encode("utf-8")).hexdigest()}
+			self.assertTrue(node_locks.stamp_matches(want, want, src))
+			self.assertTrue(node_locks.stamp_matches(whole, want, src))
+			self.assertFalse(node_locks.stamp_matches({"package.json": "0" * 64}, want, src))
+			self.assertFalse(node_locks.stamp_matches(None, want, src))
+			self.write(src, STAMP_FIXTURE.replace('"16.5.1"', '"16.5.2"'))
+			self.assertFalse(node_locks.stamp_matches(whole, node_locks.stamp(src, False), src))
 
 
 class TestBenchPatches(unittest.TestCase):

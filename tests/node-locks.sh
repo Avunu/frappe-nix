@@ -35,6 +35,17 @@ check_not() { # <description> <command...>
 check_eq() { # <description> <expected> <actual>
   if [ "$2" = "$3" ]; then ok "$1"; else no "$1 (expected '$2', got '$3')"; fi
 }
+# A manifest's stamp value, by jq: its resolution fields, keys sorted, compact,
+# then sha256. An independent reading of lib/node-stamp.nix and manifest_hash.
+canon() { # <package.json> -> sha256
+  jq -cS --argjson f '["bundleDependencies","bundledDependencies","dependencies","devDependencies","optionalDependencies","overrides","packageManager","peerDependencies","resolutions","workspaces"]' \
+    'with_entries(select(.key as $k | $f | any(. == $k)))' "$1" | tr -d '\n' | sha256sum | cut -d' ' -f1
+}
+BUMP=0
+bump() { # <package.json> — a change to a resolution field, so its stamp moves
+  BUMP=$((BUMP + 1))
+  jq --arg n "$BUMP" '.resolutions["bump"] = $n' "$1" > "$ROOT/bump.tmp" && cat "$ROOT/bump.tmp" > "$1"
+}
 
 # ── a stub yarn ────────────────────────────────────────────────────────────
 # YARN_CALLS — one line per invocation: "<cwd>\t<args>"
@@ -119,7 +130,7 @@ check_eq "one yarn run" "1" "$(calls)"
 check "the target gets yarn.lock and source.json" test -f "$LOCKS/beta/yarn.lock" -a -f "$LOCKS/beta/source.json"
 check "the write is reported" grep -q '+ node-locks/beta$' "$ROOT/run1.log"
 check "and the mode" grep -q 'beta (from package.json — no yarn.lock upstream)' "$ROOT/run1.log"
-check_eq "the stamp covers the manifest, and is not forced" '{"package.json":"'"$(sha256sum "$BENCH/apps/beta/package.json" | cut -d' ' -f1)"'"}' "$(jq -c . "$LOCKS/beta/source.json")"
+check_eq "the stamp covers the resolution fields, and is not forced" '{"package.json":"'"$(canon "$BENCH/apps/beta/package.json")"'"}' "$(jq -c . "$LOCKS/beta/source.json")"
 check_not "alpha's tracked node_modules/left-pad is not a target" test -e "$LOCKS/alpha/node_modules"
 check_not "gamma, with no package.json of its own, is not a target" test -e "$LOCKS/gamma"
 
@@ -155,7 +166,7 @@ printf '\n' >> "$BENCH/apps/alpha/yarn.lock"
 check_eq "a forced target follows its upstream yarn.lock" "$((before + 1))" "$(calls)"
 check "…seeded from the new one" cmp -s "$YARN_SEEN/$(calls).seed.lock" "$BENCH/apps/alpha/yarn.lock"
 check_eq "…and stays forced" "true" "$(jq -r .forced "$LOCKS/alpha/source.json")"
-printf '\n' >> "$BENCH/apps/beta/package.json"
+bump "$BENCH/apps/beta/package.json"
 "$TOOL" "$BENCH" node-locks > /dev/null 2>&1 || no "run after a manifest change exits 0"
 check_eq "a changed manifest regenerates that target" "$((before + 2))" "$(calls)"
 check_eq "…the right one" "beta" "$(jq -r .name "$YARN_SEEN/$(calls).package.json")"
@@ -165,14 +176,55 @@ rm "$LOCKS/beta/yarn.lock"
 check "a deleted lock is regenerated even though the stamp matched" test -f "$LOCKS/beta/yarn.lock"
 # A stamp that matches is not enough: a lock that no longer covers the manifest is resolved again.
 printf '# yarn lockfile v1\n\n\n' > "$LOCKS/beta/yarn.lock"
-jq -n --arg h "$(sha256sum "$BENCH/apps/beta/package.json" | cut -d' ' -f1)" '{"package.json": $h}' > "$LOCKS/beta/source.json"
+jq -n --arg h "$(canon "$BENCH/apps/beta/package.json")" '{"package.json": $h}' > "$LOCKS/beta/source.json"
 before="$(calls)"
 "$TOOL" "$BENCH" node-locks > "$ROOT/gap.log" 2>&1 || no "run over a lock with a gap exits 0"
 check_eq "a matching stamp over a lock missing a manifest range is resolved again" "$((before + 1))" "$(calls)"
 check "…and the run says what is missing" grep -q 'does not cover onscan.js@^1.5.2' "$ROOT/gap.log"
 check "…and the lock covers it" grep -qF '"onscan.js@^1.5.2":' "$LOCKS/beta/yarn.lock"
 
-echo "── a fallback beside an upstream lock ─────────────────────────"
+echo "── the stamp hashes what yarn resolves from, not the version ──"
+# A bench of its own, so the sections below keep the state they expect.
+FB="$ROOT/fields"
+mkdir -p "$FB"
+cp -r "$FIXTURE" "$FB/apps"
+chmod -R u+w "$FB"
+FL="$FB/node-locks"
+"$TOOL" "$FB" node-locks > "$ROOT/fields.log" 2>&1 || no "a fresh bench resolves"
+check_eq "the stamp is the canonical resolution hash, as jq computes it" \
+  "{\"package.json\":\"$(canon "$FB/apps/beta/package.json")\"}" "$(jq -c . "$FL/beta/source.json")"
+stamp_before="$(cat "$FL/beta/source.json")"
+before="$(calls)"
+jq '.version = "99.0.0" | .description = "moved" | .scripts.build = "vite build"' "$FB/apps/beta/package.json" > "$ROOT/bump.json"
+cat "$ROOT/bump.json" > "$FB/apps/beta/package.json"
+"$TOOL" "$FB" node-locks > "$ROOT/bump.log" 2>&1 || no "a run after a version bump exits 0"
+check_eq "a version, description or script bump costs no yarn run" "$before" "$(calls)"
+check_eq "…and leaves the stamp's bytes alone" "$stamp_before" "$(cat "$FL/beta/source.json")"
+before="$(calls)"
+stamp_before="$(jq -r '."package.json"' "$FL/beta/source.json")"
+jq '.resolutions = {"left-pad": "1.3.0"}' "$FB/apps/beta/package.json" > "$ROOT/res.json"
+cat "$ROOT/res.json" > "$FB/apps/beta/package.json"
+"$TOOL" "$FB" node-locks > "$ROOT/res.log" 2>&1 || no "a run after a resolution change exits 0"
+check_eq "a resolution field regenerates the target, and nothing else" "$((before + 1))" "$(calls)"
+check_eq "…and the stamp is the new canonical hash" "$(canon "$FB/apps/beta/package.json")" "$(jq -r '."package.json"' "$FL/beta/source.json")"
+check_not "…which moved" test "$stamp_before" = "$(jq -r '."package.json"' "$FL/beta/source.json")"
+# A stamp from before the resolution hash holds the whole file's sha256. While the
+# file is unchanged it is current, and it is left as it is.
+jq -n --arg h "$(sha256sum "$FB/apps/beta/package.json" | cut -d' ' -f1)" '{"package.json": $h}' > "$FL/beta/source.json"
+legacy="$(cat "$FL/beta/source.json")"
+before="$(calls)"
+"$TOOL" "$FB" node-locks > "$ROOT/legacy.log" 2>&1 || no "a run over a stamp from before exits 0"
+check_eq "a stamp from before, on the file it hashed, costs no yarn run" "$before" "$(calls)"
+check_eq "…and is not rewritten" "$legacy" "$(cat "$FL/beta/source.json")"
+# Once that file moves, the stamp is rewritten in the canonical form.
+jq '.version = "100.0.0"' "$FB/apps/beta/package.json" > "$ROOT/legacy-bump.json"
+cat "$ROOT/legacy-bump.json" > "$FB/apps/beta/package.json"
+before="$(calls)"
+"$TOOL" "$FB" node-locks > "$ROOT/legacy2.log" 2>&1 || no "a run after the file moved exits 0"
+check_eq "a stamp from before is resolved again once its file has moved" "$((before + 1))" "$(calls)"
+check_eq "…and comes back in the canonical form" "$(canon "$FB/apps/beta/package.json")" "$(jq -r '."package.json"' "$FL/beta/source.json")"
+
+echo "── a fallback beside an upstream lock─────────────────────────"
 mkdir -p "$LOCKS/alpha/desk"
 cp "$LOCKS/beta/yarn.lock" "$LOCKS/alpha/desk/yarn.lock"
 jq -n '{"package.json": "stale"}' > "$LOCKS/alpha/desk/source.json"
@@ -194,7 +246,7 @@ echo '{}' > "$LOCKS/alpha/desk/package.json"
 echo '{}' > "$LOCKS/alpha/desk/source.json"
 echo '{}' > "$LOCKS/beta/package-lock.json"
 echo '{}' > "$LOCKS/beta/package.json"
-printf '\n' >> "$BENCH/apps/beta/package.json"
+bump "$BENCH/apps/beta/package.json"
 "$TOOL" "$BENCH" node-locks > "$ROOT/npm.log" 2>&1 || no "run exits 0"
 check_not "for a target that builds from its own yarn.lock they are removed" test -e "$LOCKS/alpha/desk"
 check "…and said so" grep -q -- '- node-locks/alpha/desk (npm-based lock; apps/alpha/desk builds from its own yarn.lock now)' "$ROOT/npm.log"
@@ -221,15 +273,16 @@ fine@1.0.0:
   resolved "https://registry.yarnpkg.com/fine/-/fine-1.0.0.tgz#0123456789abcdef0123456789abcdef01234567"
 LOCK
 cp "$LOCKS/beta/yarn.lock" "$ROOT/beta-before.lock"
-printf '\n' >> "$BENCH/apps/beta/package.json"
+bump "$BENCH/apps/beta/package.json"
 if YARN_LOCK="$ROOT/bad.lock" "$TOOL" "$BENCH" node-locks beta > "$ROOT/bad.log" 2>&1; then no "an unbuildable lock fails the run"; else ok "an unbuildable lock fails the run"; fi
 check "…naming the registry entry without integrity" grep -q 'nointegrity@1.0.0: no integrity' "$ROOT/bad.log"
 check "…the git entry without a commit" grep -q 'unpinned.*without a commit' "$ROOT/bad.log"
 check "…and the file: entry" grep -q 'linked@file:../linked.*file:/link: dependency, which a generated lock cannot cover' "$ROOT/bad.log"
 check_not "but not the one with a #sha1" grep -q 'fine@1.0.0' "$ROOT/bad.log"
 check "the previous lock is kept" cmp -s "$ROOT/beta-before.lock" "$LOCKS/beta/yarn.lock"
+bad_want="$(canon "$BENCH/apps/beta/package.json")"
 check "and the stamp is not advanced, so it is retried" \
-  bash -c "[ \"\$(jq -r '.[\"package.json\"]' '$LOCKS/beta/source.json')\" != \"\$(sha256sum '$BENCH/apps/beta/package.json' | cut -d' ' -f1)\" ]"
+  bash -c "[ \"\$(jq -r '.[\"package.json\"]' '$LOCKS/beta/source.json')\" != '$bad_want' ]"
 "$TOOL" "$BENCH" node-locks > /dev/null 2>&1 || true   # settle beta again
 
 echo "── pruning ────────────────────────────────────────────────────"
@@ -253,8 +306,8 @@ check_not "an excluded frontend's lock is pruned" test -e "$LOCKS/alpha/desk"
 check "its parent is untouched" test -f "$LOCKS/alpha/yarn.lock"
 
 echo "── failures ───────────────────────────────────────────────────"
-printf '\n' >> "$BENCH/apps/beta/package.json"
-printf '\n' >> "$BENCH/apps/alpha/package.json"
+bump "$BENCH/apps/beta/package.json"
+bump "$BENCH/apps/alpha/package.json"
 if YARN_FAIL=1 "$TOOL" "$BENCH" node-locks alpha beta > "$ROOT/fail.log" 2>&1; then no "a yarn failure fails the run"; else ok "a yarn failure fails the run"; fi
 check "every failed target is named at the end" grep -q 'NOT regenerated for: alpha beta' "$ROOT/fail.log"
 check "with yarn's own words" grep -q "Couldn't find any versions" "$ROOT/fail.log"
@@ -287,18 +340,18 @@ echo "── the stamp's bytes ────────────────�
 # rewrite that changed only the spelling would be a diff in every bench.
 "$TOOL" "$BENCH" node-locks > /dev/null 2>&1 || no "a settling run exits 0"
 printf '%s\n' '{' \
-  "  \"package.json\": \"$(sha256sum "$BENCH/apps/beta/package.json" | cut -d' ' -f1)\"" \
+  "  \"package.json\": \"$(canon "$BENCH/apps/beta/package.json")\"" \
   '}' > "$ROOT/beta-stamp"
 check "an unforced stamp is jq -S's pretty print" cmp -s "$ROOT/beta-stamp" "$LOCKS/beta/source.json"
 printf '%s\n' '{' \
   '  "forced": true,' \
-  "  \"package.json\": \"$(sha256sum "$BENCH/apps/alpha/package.json" | cut -d' ' -f1)\"," \
+  "  \"package.json\": \"$(canon "$BENCH/apps/alpha/package.json")\"," \
   "  \"yarn.lock\": \"$(sha256sum "$BENCH/apps/alpha/yarn.lock" | cut -d' ' -f1)\"" \
   '}' > "$ROOT/alpha-stamp"
 check "and a forced one" cmp -s "$ROOT/alpha-stamp" "$LOCKS/alpha/source.json"
 
 echo "── yarn that writes no lock ───────────────────────────────────"
-printf '\n' >> "$BENCH/apps/beta/package.json"
+bump "$BENCH/apps/beta/package.json"
 rc=0
 YARN_NOLOCK=1 "$TOOL" "$BENCH" node-locks beta > "$ROOT/nolock.log" 2>&1 || rc=$?
 check_eq "fails the run" "1" "$rc"
