@@ -1,0 +1,1 @@
+{"name":"stamp-fixture","version":"16.5.1","description":"not part of the stamp","scripts":{"build":"vite build"},"dependencies":{"left-pad":"^1.3.0","odd":"a/b \"q\" \\ é"},"devDependencies":{"esbuild":"~0.19.2"},"optionalDependencies":{},"resolutions":{"react":"18.2.0"},"workspaces":{"packages":["packages/*"]},"packageManager":"yarn@1.22.22"}

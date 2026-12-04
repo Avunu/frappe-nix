@@ -305,6 +305,7 @@ let
   # link needs is conditional on the target having one: a target without is
   # the derivation it always was.
   nodeLinks = import ./node-links.nix { inherit lib; };
+  nodeStamp = import ./node-stamp.nix { };
   linksFor =
     t:
     if isPnpm t then
@@ -336,8 +337,14 @@ let
     let
       s = stampOf t;
       hashOf = f: builtins.hashFile "sha256" f;
+      # The stamp's manifest hash is over the resolution fields (lib/node-stamp.nix);
+      # a stamp from before that is the whole file's hash, still current while the
+      # file is unchanged.
       manifestMoved =
-        hasFallbackLock t && s ? "package.json" && s."package.json" != hashOf (t.src + "/package.json");
+        hasFallbackLock t
+        && s ? "package.json"
+        && s."package.json" != nodeStamp.ofFile (t.src + "/package.json")
+        && s."package.json" != hashOf (t.src + "/package.json");
       upstreamMoved =
         isForced t && hasUpstreamLock t && s ? "yarn.lock" && s."yarn.lock" != hashOf (upstreamLockOf t);
     in

@@ -191,7 +191,9 @@ An app that ships a `package.json` but no `yarn.lock` has nothing to build from,
 
 Commit it. The target builds from it exactly as it would from its own lock.
 
-- `bench-update` and `bench-update --pull` regenerate the fallbacks whose `package.json` moved during the pull. The stamp makes the others free.
+- `bench-update` and `bench-update --pull` regenerate the fallbacks whose resolution inputs moved during the pull. The stamp makes the others free.
+
+The stamp's `package.json` entry hashes only the fields yarn resolves from (`dependencies`, `devDependencies`, `optionalDependencies`, `peerDependencies`, `bundleDependencies`, `bundledDependencies`, `overrides`, `packageManager`, `resolutions` and `workspaces`), as canonical JSON. A version, name, description or script bump therefore leaves the fallback and its stamp alone. A stamp written before this rule holds the whole file's hash and still counts while the file is unchanged; it is rewritten the next time that target is resolved.
 - `update-deps` refreshes them after its `yarn install` runs.
 - Evaluation warns about a fallback that is older than its manifest.
 - An app that ships a `yarn.lock` gets no fallback. One it once needed is reported as unused when the app grows a lock upstream. Remove it with `git rm -r`.

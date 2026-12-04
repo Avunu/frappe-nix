@@ -18,8 +18,8 @@ over the upstream lock for that target, and only that one.
 
 Committed, because the sandbox has no network and a bench's apps are
 submodules whose trees are pinned. The stamp (source.json) is what keeps
-regeneration cheap and honest: a target whose manifests have not moved costs
-nothing, one whose manifests have is re-resolved, and the previous fallback is
+regeneration cheap and honest: a target whose resolution inputs (RESOLUTION_FIELDS,
+not the version) have not moved costs nothing, one whose have is re-resolved, and the previous fallback is
 the seed so only what has to move does. Its bytes are jq -S's pretty print, as
 the bash wrote it, so a bench's committed stamps do not churn.
 
@@ -197,16 +197,58 @@ def _sha256(path: str) -> str:
 		return hashlib.sha256(f.read()).hexdigest()
 
 
+# The manifest fields a yarn lock is resolved from, sorted. lib/node-stamp.nix
+# keeps the same list: the two must hash the same fields, or a stamp written by
+# one is stale to the other. Nothing else moves a lock, so a version, a name or
+# a script bump leaves a fallback and its stamp as they are.
+RESOLUTION_FIELDS = (
+	"bundleDependencies",
+	"bundledDependencies",
+	"dependencies",
+	"devDependencies",
+	"optionalDependencies",
+	"overrides",
+	"packageManager",
+	"peerDependencies",
+	"resolutions",
+	"workspaces",
+)
+
+
+def manifest_hash(path: str) -> str:
+	"""sha256 of the RESOLUTION_FIELDS of the package.json at PATH, as canonical
+	JSON (keys sorted, no whitespace, a field the manifest lacks left out).
+	lib/node-stamp.nix computes the same string from the same file."""
+	with open(path, "rb") as f:
+		doc = json.loads(f.read().decode("utf-8"))
+	picked = {k: doc[k] for k in RESOLUTION_FIELDS if k in doc}
+	text = json.dumps(picked, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+	return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def stamp(src: str, forced: bool) -> dict[str, object]:
 	"""What a fallback is resolved from, hashed, and whether it was forced over
 	an upstream lock. lib/bench.nix reads the same keys to warn about a fallback
 	older than its manifests."""
-	want: dict[str, object] = {"package.json": _sha256(f"{src}/package.json")}
+	want: dict[str, object] = {"package.json": manifest_hash(f"{src}/package.json")}
 	if os.path.isfile(f"{src}/yarn.lock"):
 		want["yarn.lock"] = _sha256(f"{src}/yarn.lock")
 	if forced:
 		want["forced"] = True
 	return want
+
+
+def stamp_matches(stored: object, want: dict[str, object], src: str) -> bool:
+	"""Whether the stamp on disk still says what WANT says. A stamp written before
+	manifest_hash covered only the resolution fields carries the whole file's
+	sha256 instead; it still matches while the file is the one it was hashed
+	from, and is rewritten the next time the target is resolved."""
+	if not isinstance(stored, dict):
+		return False
+	if stored == want:
+		return True
+	whole = {**want, "package.json": _sha256(f"{src}/package.json")}
+	return stored == whole
 
 
 def stamp_text(want: dict[str, object]) -> str:
@@ -377,7 +419,7 @@ class Generator:
 			return
 
 		want = stamp(src, forced)
-		if os.path.isfile(f"{dst}/yarn.lock") and _read_stamp(f"{dst}/source.json") == want:
+		if os.path.isfile(f"{dst}/yarn.lock") and stamp_matches(_read_stamp(f"{dst}/source.json"), want, src):
 			with open(f"{dst}/yarn.lock", errors="surrogateescape") as f:
 				lock = f.read()
 			with open(f"{src}/package.json", errors="surrogateescape") as f:
