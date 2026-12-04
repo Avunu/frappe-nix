@@ -705,6 +705,8 @@
           inherit pkgs checks;
           base = inputs.python-devops-nix.lib;
         }
+        # The manifest hash of a node lock's stamp, against the Python side's.
+        // import ./tests/node-stamp.nix { inherit pkgs checks; }
         # A pnpm app (lib.node over pnpm2nix): its frontend a workspace member,
         # its node_modules built offline and linked into benchRoot.
         // import ./tests/node-pnpm.nix {
