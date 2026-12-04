@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.10.3](https://github.com/Avunu/frappe-nix/compare/v2.10.2...v2.10.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** hash a node lock's resolution fields, not the whole package.json ([#339](https://github.com/Avunu/frappe-nix/issues/339)) ([3f5f3ee](https://github.com/Avunu/frappe-nix/commit/3f5f3eef7abd118f967c2231253129f69aaa24a1))
+
 ## [2.10.2](https://github.com/Avunu/frappe-nix/compare/v2.10.1...v2.10.2) (2026-12-03)
 
 
