@@ -1,6 +1,7 @@
 # Checks for lib/node-stamp.nix, the manifest hash in a node lock's stamp. Pure
 # evaluation over the one package.json text that tests/test_deps.py also hashes
-# (STAMP_FIXTURE, GOLDEN): the two sides must agree on the value, byte for byte.
+# (STAMP_FIXTURE, GOLDEN), and over the field list itself: the Python side's
+# RESOLUTION_FIELDS must name the same fields, or the two hash different things.
 {
   pkgs,
   checks,
@@ -18,6 +19,17 @@ let
   golden = "d39a26c9aa46ac4c7f068e6a9d6628a0bdfad6b20e451368b214e17df0cce698";
   emptyObject = builtins.hashString "sha256" "{}";
 
+  # "same" when the manifest hashes as the golden value does, else "moved".
+  verdict = changed: if stamp.ofManifest changed == golden then "same" else "moved";
+
+  # The quoted names in the Python side's RESOLUTION_FIELDS tuple, read from its source.
+  pySource = builtins.readFile ../py/frappe_nix_tools/frappe_nix_tools/deps/node_locks.py;
+  pyTuple = builtins.elemAt (builtins.split "RESOLUTION_FIELDS = \\(" pySource) 2;
+  pyBody = builtins.head (builtins.split "\\)" pyTuple);
+  pyFields = map builtins.head (
+    builtins.filter builtins.isList (builtins.split ''"([A-Za-z]+)"'' pyBody)
+  );
+
   sh = lib.escapeShellArg;
 in
 {
@@ -29,15 +41,15 @@ in
 
     echo "── the value the Python side writes ───────────────────────────"
     eq "the manifest hash of the fixture is the golden value" ${sh golden} ${sh (stamp.ofManifest manifest)}
-    eq "the same from the file, read back" ${sh golden} ${sh (stamp.ofFile (pkgs.writeText "package.json" fixture))}
+    eq "the same from the file, read back" ${sh golden} ${sh (stamp.ofFile ./fixtures/node-stamp/package.json)}
     eq "a manifest with no resolution fields hashes the empty object" ${sh emptyObject} ${
       sh (stamp.ofManifest { name = "x"; })
     }
 
     echo "── what moves it ─────────────────────────────────────────────"
-    eq "a version, name, description or script bump moves nothing" ${sh golden} ${
+    eq "a version, name, description or script bump moves nothing" ${sh "same"} ${
       sh (
-        stamp.ofManifest (
+        verdict (
           manifest
           // {
             version = "16.5.2";
@@ -48,58 +60,38 @@ in
         )
       )
     }
-    eq "a resolution field moves it" "moved" ${
+    eq "a resolution field moves it" ${sh "moved"} ${
       sh (
-        if
-          stamp.ofManifest (
-            manifest
-            // {
-              resolutions = {
-                react = "18.3.0";
-              };
-            }
-          ) == golden
-        then
-          "same"
-        else
-          "moved"
+        verdict (
+          manifest
+          // {
+            resolutions = {
+              react = "18.3.0";
+            };
+          }
+        )
       )
     }
-    eq "so does a dependency" "moved" ${
+    eq "so does a dependency" ${sh "moved"} ${
       sh (
-        if
-          stamp.ofManifest (
-            manifest
-            // {
-              dependencies = {
-                left-pad = "^1.3.1";
-              };
-            }
-          ) == golden
-        then
-          "same"
-        else
-          "moved"
+        verdict (
+          manifest
+          // {
+            dependencies = {
+              left-pad = "^1.3.1";
+            };
+          }
+        )
       )
     }
 
-    echo "── the list ──────────────────────────────────────────────────"
-    eq "the fields are the ones RESOLUTION_FIELDS names, sorted" \
-      ${sh (lib.concatStringsSep " " (lib.sort lib.lessThan stamp.fields))} \
-      ${sh (
-        lib.concatStringsSep " " [
-          "bundleDependencies"
-          "bundledDependencies"
-          "dependencies"
-          "devDependencies"
-          "optionalDependencies"
-          "overrides"
-          "packageManager"
-          "peerDependencies"
-          "resolutions"
-          "workspaces"
-        ]
-      )}
+    echo "── the field list ────────────────────────────────────────────"
+    eq "the fields are the Python side's RESOLUTION_FIELDS, in order" ${sh "same"} ${
+      sh (if pyFields == stamp.fields then "same" else "different")
+    }
+    eq "and sorted, as both sides keep them" ${sh "same"} ${
+      sh (if stamp.fields == lib.sort lib.lessThan stamp.fields then "same" else "different")
+    }
 
     if [ "$fails" -gt 0 ]; then echo "$fails check(s) failed"; exit 1; fi
     echo "all node-stamp checks passed" | tee "$out"

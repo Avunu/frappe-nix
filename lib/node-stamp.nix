@@ -7,7 +7,7 @@
 # (manifest_hash); tests/node-stamp.nix holds the two to each other. Change the
 # list only together with RESOLUTION_FIELDS there: every stamp that a manifest
 # with a new field in it would write is stale to the other side.
-{ }:
+_:
 
 let
   fields = [
