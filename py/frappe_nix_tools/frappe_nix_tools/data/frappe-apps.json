@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30",
+ "generated": "2026-12-07",
  "sources": [
   "github.com/frappe/marketplace",
   "github.com/frappe"
@@ -647,7 +647,7 @@
      "channel": "stable"
     }
    ],
-   "default_branch": "version-16",
+   "default_branch": "develop",
    "branches": [
     "version-16",
     "version-15"
@@ -700,6 +700,27 @@
    "logo": "https://cloud.frappe.io/files/FrappeCRM.png",
    "listed": true,
    "releases": [
+    {
+     "version": "16.7.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "16.6.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "16.5.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "16.5.0",
      "branch": "version-16",
@@ -1244,6 +1265,13 @@
      "channel": "nightly"
     },
     {
+     "version": "16.62.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.60.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
      "version": "16.61.0",
      "branch": "version-16",
      "frappe_core": ">=16.60.0,<17.0.0",
@@ -1621,6 +1649,15 @@
    "logo": "https://raw.githubusercontent.com/daniellora7/ERPNext-DR-Compliance/main/erpnext_rd/public/images/erpnext_rd_logo.svg",
    "listed": true,
    "releases": [
+    {
+     "version": "0.7.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
     {
      "version": "0.5.5",
      "branch": "version-16",
@@ -2083,7 +2120,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 86,
+   "stars": 97,
    "website": "",
    "documentation": "",
    "logo": "",
@@ -2119,6 +2156,26 @@
    ],
    "default_branch": "main",
    "branches": []
+  },
+  {
+   "name": "frappe_docker",
+   "repo": "frappe/frappe_docker",
+   "title": "Frappe Docker",
+   "description": "Docker environment for developing, deploying, and running Frappe applications (ERPNext and custom apps) in production and development",
+   "category": "",
+   "categories": [
+    "Official"
+   ],
+   "stars": 2650,
+   "website": "https://frappe.github.io/frappe_docker/",
+   "documentation": "",
+   "logo": "",
+   "listed": false,
+   "releases": [],
+   "default_branch": "main",
+   "branches": [
+    "version-15"
+   ]
   },
   {
    "name": "frappe_file_merge",
@@ -2551,6 +2608,76 @@
    "listed": true,
    "releases": [
     {
+     "version": "0.1.52",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.51",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.50",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.49",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.48",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.47",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.46",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.45",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.43",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.42",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
      "version": "0.1.41",
      "branch": "develop",
      "frappe_core": ">=16.0.0-dev",
@@ -2950,6 +3077,15 @@
      "channel": "nightly"
     },
     {
+     "version": "16.3.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "telephony": ">=0.0.1,<1.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "16.2.2",
      "branch": "version-16",
      "frappe_core": ">=16.0.0,<17.0.0",
@@ -3080,6 +3216,15 @@
      "channel": "nightly"
     },
     {
+     "version": "16.60.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.60.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.50.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "16.60.0",
      "branch": "version-16",
      "frappe_core": ">=16.60.0,<17.0.0",
@@ -3135,8 +3280,19 @@
      "version": "17.0.0-dev",
      "branch": "develop",
      "frappe_core": ">=17.0.0-dev,<18.0.0",
-     "dependencies": {},
+     "dependencies": {
+      "erpnext": ">=17.0.0-dev,<18.0.0"
+     },
      "channel": "nightly"
+    },
+    {
+     "version": "16.11.3",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
     },
     {
      "version": "16.8.1",
@@ -3473,6 +3629,15 @@
    "logo": "https://cloud.frappe.io/files/learning.png",
    "listed": true,
    "releases": [
+    {
+     "version": "16.6.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "payments": ">=0.0.1,<17.0.0"
+     },
+     "channel": "stable"
+    },
     {
      "version": "16.5.0",
      "branch": "version-16",
@@ -3965,6 +4130,48 @@
    ]
   },
   {
+   "name": "orboni_payments",
+   "repo": "orboni/orboni_payments",
+   "title": "Orboni Payments",
+   "description": "Crypto payments for ERPNext Payment Requests: USDT, USDC, BTC, ETH and more, paid straight to your own wallets",
+   "category": "Integrations",
+   "categories": [
+    "Integrations",
+    "Payments"
+   ],
+   "stars": 0,
+   "website": "https://orboni.com",
+   "documentation": "https://orboni.com/docs/erpnext",
+   "logo": "https://orboni.com/favicon.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.0.2",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0",
+      "payments": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.0.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0",
+      "payments": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "passkeys",
    "repo": "Andrometiq/frappe-passkeys",
    "title": "Passkeys",
@@ -3979,6 +4186,13 @@
    "logo": "https://raw.githubusercontent.com/Andrometiq/frappe-passkeys/358a91b8addce1c64aa885d5539231dea51b7e5b/.github/logo-512.png",
    "listed": true,
    "releases": [
+    {
+     "version": "16.0.11",
+     "branch": "version-16",
+     "frappe_core": ">=16.18.3,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "16.0.10",
      "branch": "version-16",
@@ -5296,7 +5510,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 216,
+   "stars": 219,
    "website": "",
    "documentation": "",
    "logo": "",
@@ -5322,7 +5536,7 @@
    "stars": 25,
    "website": "https://github.com/frappe/whatsapp",
    "documentation": "https://github.com/frappe/whatsapp/blob/main/README.md",
-   "logo": null,
+   "logo": "https://raw.githubusercontent.com/frappe/whatsapp/develop/whatsapp/public/images/logo.svg",
    "listed": true,
    "releases": [
     {
@@ -5425,9 +5639,16 @@
    "stars": 408,
    "website": "https://frappe.io/wiki",
    "documentation": "https://docs.frappe.io/wiki-v2",
-   "logo": "https://cloud.frappe.io/files/Group 83713.png",
+   "logo": "https://raw.githubusercontent.com/frappe/wiki/develop/wiki/public/images/frappe-wiki-logo.svg",
    "listed": true,
    "releases": [
+    {
+     "version": "3.6.0",
+     "branch": "develop",
+     "frappe_core": ">=15.0.0,<=17.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "3.3.0",
      "branch": "develop",
