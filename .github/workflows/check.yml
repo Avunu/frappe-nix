@@ -76,7 +76,7 @@ jobs:
 
       # `prek run --all-files --show-diff-on-failure`: a hook that rewrites a file fails the
       # job, so what merges is what the hooks would have left.
-      - uses: j178/prek-action@7b101f8338a08d2bd6fdb3625e4e7692428763a3 # v3.1.1
+      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
 
   flake:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","nixos"]') }}
@@ -167,7 +167,7 @@ jobs:
             | tee -a "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/python-devops-nix/.github/actions/nix-failures@19c28d07fc29d5d9495893eea65251ebad0baba1 # python-devops-nix v1.8.0
+        uses: Avunu/python-devops-nix/.github/actions/nix-failures@6bef34ad38ae9fa2596181d7e83a78079580863c # python-devops-nix v1.9.1
         with:
           log: ${{ runner.temp }}/nix.log
           title: flake
@@ -215,7 +215,7 @@ jobs:
         run: nix build ".#checks.x86_64-linux.$TEST" -L --show-trace 2>&1 | tee "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/python-devops-nix/.github/actions/nix-failures@19c28d07fc29d5d9495893eea65251ebad0baba1 # python-devops-nix v1.8.0
+        uses: Avunu/python-devops-nix/.github/actions/nix-failures@6bef34ad38ae9fa2596181d7e83a78079580863c # python-devops-nix v1.9.1
         with:
           log: ${{ runner.temp }}/nix.log
           title: vm-tests (${{ matrix.test }})
@@ -241,6 +241,6 @@ jobs:
     permissions:
       pull-requests: write # the comment
     steps:
-      - uses: Avunu/python-devops-nix/.github/actions/check-report@19c28d07fc29d5d9495893eea65251ebad0baba1 # python-devops-nix v1.8.0
+      - uses: Avunu/python-devops-nix/.github/actions/check-report@6bef34ad38ae9fa2596181d7e83a78079580863c # python-devops-nix v1.9.1
         with:
           needs: ${{ toJSON(needs) }}
