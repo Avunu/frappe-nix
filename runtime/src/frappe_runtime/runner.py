@@ -43,6 +43,8 @@ SOCKETIO_PATH = "/socket.io"
 HEALTH_CHECK_PATHS = ("/api/method/ping",)
 # A burst of writes (a formatter, a rename across files) leads to one reload.
 SOURCE_QUIET_SECONDS = 1
+# watchdog's inotify thread wakes about once a second to see the stop.
+SOURCE_STOP_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -488,6 +490,7 @@ class SourceWatch:
 	def __init__(self, draining: threading.Event):
 		self.draining = draining
 		self.fired = threading.Event()
+		self.observer = None
 
 	def start(self) -> None:
 		try:
@@ -524,7 +527,22 @@ class SourceWatch:
 				e,
 			)
 			return
+		self.observer = observer
 		logger.info("dev: watching %s", ", ".join(paths))
+
+	def stop(self) -> None:
+		"""Close the inotify instance before a re-exec.
+
+		watchdog opens it with inotify_init() and not inotify_init1(IN_CLOEXEC), thus
+		the fd and its watches live on through execv, in a process that never reads
+		or closes it. Each reload then leaked one full set of watches.
+		2026-12-08: one bench held 517820 of the host's 524288 after five days of
+		reloads, and other dev servers could not start their watchers."""
+		observer, self.observer = self.observer, None
+		if observer is None:
+			return
+		observer.stop()
+		observer.join(SOURCE_STOP_SECONDS)
 
 	def dispatch(self, event) -> None:
 		"""One reload for each change. The process re-execs, thus this fires once."""
@@ -580,6 +598,8 @@ class Runner:
 			# Use orig_argv and not argv: "-m frappe.runner" must come back in the same
 			# form. The path of this file puts the frappe directory on sys.path.
 			logger.info("re-exec")
+			if self.source:
+				self.source.stop()
 			os.execv(sys.executable, sys.orig_argv)
 
 	def drain(self, sig, frame=None) -> None:
