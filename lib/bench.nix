@@ -471,7 +471,20 @@ let
             # For the patches a link: dependency brings (buildPhase below).
             ++ lib.optional (patchDir != null) pkgs.patch;
             yarnOfflineCache = yarnLock.mkOfflineMirror {
-              inherit pkgs;
+              # A git dependency's mirror member is `tar -C <fetchGit checkout>`
+              # (the library's only runCommand). Once the store has been
+              # optimised (nix-store --optimise, nix.optimise, auto-optimise-store)
+              # identical files of that checkout are one inode, and GNU tar
+              # packs them as hard links; yarn 1's extractor rewrites a hard
+              # link's target as if it were a symlink's, links the file to
+              # itself (ENOENT), falls back to the network and, offline, fails
+              # by unlinking the member from the read-only mirror (EACCES). So
+              # the archive would depend on the store's state, not the commit:
+              # pack every file as itself, as prefetch-yarn-deps' fresh clone
+              # does. Upstream: python-devops-nix lib/node/yarn-lock.nix.
+              pkgs = pkgs // {
+                runCommand = name: env: pkgs.runCommand name (env // { TAR_OPTIONS = "--hard-dereference"; });
+              };
               lockFile = lock.file;
               name = pname;
             };
