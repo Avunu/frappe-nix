@@ -1345,7 +1345,7 @@ class TestSourceWatch(unittest.TestCase):
 	observer.start() raised OSError(ENOSPC) and the runtime exited before it
 	served, so frappe-demo saw "connection refused" for 300 s."""
 
-	def start_with(self, error: OSError | None) -> MagicMock:
+	def start_with(self, error: OSError | None, watch: object = None) -> MagicMock:
 		from frappe_runtime import runner
 
 		observer = MagicMock()
@@ -1361,7 +1361,7 @@ class TestSourceWatch(unittest.TestCase):
 			),
 			patch.object(runner, "frappe", fake_frappe),
 		):
-			runner.SourceWatch(threading.Event()).start()
+			(watch or runner.SourceWatch(threading.Event())).start()
 		return observer
 
 	def test_watching_starts(self) -> None:
@@ -1377,6 +1377,25 @@ class TestSourceWatch(unittest.TestCase):
 				observer = self.start_with(OSError(code, "inotify watch limit reached"))
 			observer.stop.assert_called_once()
 			self.assertTrue(any("not reloading on source changes" in r.getMessage() for r in logs.records))
+
+	def test_stop_closes_the_observer_before_a_re_exec(self) -> None:
+		"""2026-12-08: watchdog's inotify fd has no CLOEXEC, so each reload's execv
+		kept the old watches. One bench held 517820 of the host's 524288."""
+		from frappe_runtime import runner
+
+		watch = runner.SourceWatch(threading.Event())
+		with self.assertLogs("frappe.runner", level="INFO"):
+			observer = self.start_with(None, watch)
+		watch.stop()
+		observer.stop.assert_called_once()
+		observer.join.assert_called_once()
+		watch.stop()  # a second stop is a no-op
+		observer.stop.assert_called_once()
+
+	def test_stop_without_a_watch_is_a_no_op(self) -> None:
+		from frappe_runtime import runner
+
+		runner.SourceWatch(threading.Event()).stop()
 
 	def test_another_os_error_still_raises(self) -> None:
 		with self.assertRaises(OSError):
