@@ -36,17 +36,25 @@ remote() { # <name>
 
 remote shallow
 remote removed
+remote renamed
 
 git init -q "$ROOT/bench"
 cd "$ROOT/bench"
 git submodule add -q -b main "file://$ROOT/remotes/shallow.git" apps/shallow
 git submodule add -q -b main "file://$ROOT/remotes/removed.git" apps/removed
+git submodule add -q -b main "file://$ROOT/remotes/renamed.git" apps/renamed
 git commit -q -m bench
 
 git clone -q "$ROOT/bench" "$ROOT/clone"
 cd "$ROOT/clone"
 git submodule update -q --init --depth 1 -- apps/shallow
 git submodule update -q --init -- apps/removed
+# A clone whose real remote is not called origin: `origin` is left with no URL
+# (a promisor setting and nothing else) and the URL sits under "upstream".
+git submodule update -q --init --depth 1 -- apps/renamed
+git -C apps/renamed remote rename origin upstream
+git -C apps/renamed config remote.origin.promisor true
+git -C apps/renamed config remote.origin.partialclonefilter blob:none
 rm -rf apps/removed
 printf 'a change\n' > uncommitted
 [ "$(git -C apps/shallow rev-parse --is-shallow-repository)" = true ] || fail "the fixture is not shallow"
@@ -54,6 +62,7 @@ printf 'a change\n' > uncommitted
 output="$("$TOOL" 2>&1)" || fail "repair failed: $output"
 grep -qF "frappe-nix: the bench's sources are settled" <<< "$output" || fail "repair did not say it settled: $output"
 [ "$(git -C apps/shallow rev-parse --is-shallow-repository)" = false ] || fail "apps/shallow is still shallow"
+[ "$(git -C apps/renamed rev-parse --is-shallow-repository)" = false ] || fail "apps/renamed (no origin URL) is still shallow"
 [ -f apps/removed/f ] || fail "apps/removed was not brought back"
 [ "$(cat uncommitted)" = "a change" ] || fail "repair touched an uncommitted file"
 
