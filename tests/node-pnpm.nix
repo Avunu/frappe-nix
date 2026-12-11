@@ -2,9 +2,16 @@
 # pnpm2nix) on tests/fixtures/node-pnpm: gamma is a pnpm 12 app shaped like
 # frappe/suite (devEngines pins pnpm, a two-document lock, pnpm-workspace.yaml)
 # whose frontend/ is a workspace member with no lock of its own; both carries
-# a pnpm-lock.yaml and a yarn.lock. gamma's node_modules is built for real,
-# offline, from the two registry tarballs its lock names, and linked into
-# benchRoot.
+# a pnpm-lock.yaml and an unmarked yarn.lock, which is refused. gamma's
+# node_modules is built for real, offline, from the two registry tarballs its
+# lock names, and linked into benchRoot.
+#
+# delta, stale and managed exercise the derived pair (python-devops-nix's
+# pnpm-to-yarn): delta's yarn.lock carries the marker of its pnpm lock and is
+# accepted; stale's marker names a lock since changed; managed declares pnpm in
+# packageManager beside a derived yarn.lock. Each refusal's message is lib.node's
+# and names the fix; a builtins.tryEval cannot read it, so it is checked on the
+# shell side (tests/node-modules.sh).
 {
   pkgs,
   checks,
@@ -35,11 +42,19 @@ let
 
   gamma = bench [ "gamma" ];
 
-  refused =
+  # Whether a bench over APP evaluates its node_modules: lib.node.detect's
+  # refusals throw from it, so tryEval tells them apart from an accepted folder.
+  verdictOf =
+    app:
     let
-      r = builtins.tryEval (bench [ "both" ]).nodeModules.both.drvPath;
+      r = builtins.tryEval (bench [ app ]).nodeModules.${app}.drvPath;
     in
     if r.success then "no error" else "error";
+  refused = verdictOf "both";
+
+  # delta: a pnpm lock with the yarn.lock pnpm-to-yarn derived from it, and a
+  # fallback in node-locks/ that is never built from (so never reported).
+  delta = bench [ "delta" ];
 
   sh = lib.escapeShellArg;
 in
@@ -59,6 +74,16 @@ in
     }
     eq "the app is installed in the shell" "gamma" ${sh (lib.concatStringsSep " " gamma.appsWithNode)}
     eq "pnpm-lock.yaml beside yarn.lock is refused" "error" ${sh refused}
+
+    echo "── a derived yarn.lock beside the pnpm lock ───────────────────"
+    eq "a yarn.lock marked as derived from the pnpm lock is accepted" "no error" ${sh (verdictOf "delta")}
+    eq "it builds from its pnpm lock, not the derived yarn.lock" "apps/delta/pnpm-lock.yaml" ${sh delta.nodeLockSources.delta}
+    eq "its node-locks/ fallback is not reported as unused" "0" ${sh (toString (builtins.length delta.nodeLockNotices))}
+    eq "…and the shell gets its pnpm" ${sh pkgs.pnpm_12.name} ${
+      sh (lib.concatMapStringsSep " " (p: p.name) delta.pnpmManagers)
+    }
+    eq "a marker that names an earlier pnpm lock is refused" "error" ${sh (verdictOf "stale")}
+    eq "packageManager naming pnpm beside a derived yarn.lock is refused" "error" ${sh (verdictOf "managed")}
 
     echo "── node_modules, offline ─────────────────────────────────────"
     nm=${gamma.nodeModules.gamma}

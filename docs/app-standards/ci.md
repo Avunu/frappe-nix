@@ -68,7 +68,7 @@ One step: `frappe-nix listing check` (see [Marketplace](marketplace.md)).
 The gate needs the app's tools installed, which is what the reusable workflow does before it. On any other CI, or locally:
 
 ```bash
-yarn install --frozen-lockfile                       # when package.json is live
+yarn install --frozen-lockfile                       # when package.json is live (pnpm install --frozen-lockfile for a pnpm-lock.yaml app)
 uv sync --frozen --project tools                     # when tools/pyproject.toml is live
 rev="$(jq -r '.nodes[.nodes.root.inputs["frappe-nix"]].locked.rev' flake.lock)"
 uv tool install --python 3.14 "frappe-nix-tools @ git+https://github.com/Avunu/frappe-nix@${rev}#subdirectory=py/frappe_nix_tools"

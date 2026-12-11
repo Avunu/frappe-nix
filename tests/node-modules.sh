@@ -462,8 +462,8 @@ check_eq "an unchanged pnpm app is not installed again" "1" "$(wc -l < "$PNPM_CA
 echo '# yarn lockfile v1' > "$BENCH/apps/suite/yarn.lock"
 rc=0
 "$TOOL" "$BENCH" suite > "$ROOT/both.log" 2>&1 || rc=$?
-check_eq "both lockfiles in one app exits 1" "1" "$rc"
-check "…naming the fix" grep -q 'apps/suite has pnpm-lock.yaml and yarn.lock' "$ROOT/both.log"
+check_eq "an unmarked yarn.lock beside pnpm-lock.yaml exits 1" "1" "$rc"
+check "…naming the fix, pnpm-to-yarn convert" grep -q 'apps/suite/yarn.lock beside pnpm-lock.yaml is not generated from it; delete yarn.lock, or run pnpm-to-yarn convert' "$ROOT/both.log"
 check_eq "…and installs nothing" "1" "$(wc -l < "$PNPM_CALLS" | tr -d ' ')"
 rm "$BENCH/apps/suite/yarn.lock"
 printf "lockfileVersion: '9.0'\n# bumped\n" > "$BENCH/apps/suite/pnpm-lock.yaml"
@@ -471,6 +471,37 @@ rc=0
 env PATH="$ROOT/no-such-dir" "$TOOL" "$BENCH" suite > "$ROOT/nopnpm.log" 2>&1 || rc=$?
 check_eq "no pnpm on PATH exits 2" "2" "$rc"
 check "…and says so" grep -q 'pnpm is not on PATH — cannot install suite' "$ROOT/nopnpm.log"
+
+echo "── a derived yarn.lock beside the pnpm lock ─────────────────────"
+# pnpm-to-yarn's marker: the sha256 of the pnpm lock's bytes, on the line after the header.
+marker() {
+  printf '# yarn lockfile v1\n# derived-from: pnpm-lock.yaml sha256=%s\n' \
+    "$(sha256sum "$BENCH/apps/suite/pnpm-lock.yaml" | cut -d' ' -f1)"
+}
+marker > "$BENCH/apps/suite/yarn.lock"
+before=$(calls)
+rc=0
+"$TOOL" "$BENCH" suite > "$ROOT/derived.log" 2>&1 || rc=$?
+check_eq "a derived yarn.lock is accepted (exit 0)" "0" "$rc"
+check_eq "…pnpm installs it, frozen" "$BENCH/apps/suite install --frozen-lockfile pm_on_fail=ignore" "$(tail -1 "$PNPM_CALLS")"
+check_eq "…and yarn is not called" "$before" "$(calls)"
+printf "lockfileVersion: '9.0'\n# bumped again\n" > "$BENCH/apps/suite/pnpm-lock.yaml"
+pn_before=$(wc -l < "$PNPM_CALLS" | tr -d ' ')
+rc=0
+"$TOOL" "$BENCH" suite > "$ROOT/stale.log" 2>&1 || rc=$?
+check_eq "a marker naming an earlier pnpm lock exits 1" "1" "$rc"
+check "…naming the fix, pnpm-to-yarn convert" grep -q 'apps/suite/yarn.lock is stale; run pnpm-to-yarn convert' "$ROOT/stale.log"
+check_eq "…and installs nothing" "$pn_before" "$(wc -l < "$PNPM_CALLS" | tr -d ' ')"
+marker > "$BENCH/apps/suite/yarn.lock"
+printf '{"name":"suite","packageManager":"pnpm@12.10.1"}\n' > "$BENCH/apps/suite/package.json"
+rc=0
+"$TOOL" "$BENCH" suite > "$ROOT/pm.log" 2>&1 || rc=$?
+check_eq "packageManager naming pnpm beside a derived yarn.lock exits 1" "1" "$rc"
+check "…naming devEngines.packageManager as the fix" grep -q 'declare pnpm with devEngines.packageManager instead' "$ROOT/pm.log"
+check_eq "…and installs nothing" "$pn_before" "$(wc -l < "$PNPM_CALLS" | tr -d ' ')"
+echo '{"name":"suite","devEngines":{"packageManager":{"name":"pnpm","version":"12.10.1"}}}' \
+  > "$BENCH/apps/suite/package.json"
+rm "$BENCH/apps/suite/yarn.lock"
 
 echo "── usage ────────────────────────────────────────────────────────"
 check_not "no arguments is an error" "$TOOL"

@@ -32,6 +32,23 @@ package.json, then node-locks/ for the apps without a yarn.lock of their own.
 In app mode: yarn install only; the locks are `nix run .#relock`'s."""
 
 
+def node_installs(apps: Sequence[str], *, app_mode: bool) -> list[str]:
+	"""``yarn install`` in each of APPS, which failed. A pnpm app installs from its pnpm-lock.yaml
+	(deps/node_modules.py), and a yarn.lock beside it is pnpm-to-yarn's derivation: a yarn install
+	here would rewrite that yarn.lock and unmark it, so the app is left to pnpm (the shell refreshes
+	its node_modules with pnpm)."""
+	failed: list[str] = []
+	for app in apps:
+		if os.path.isfile(f"apps/{app}/pnpm-lock.yaml"):
+			say(f"  skipped: {app} (a pnpm app, installed with pnpm)")
+			continue
+		say(f"  yarn install: {app}")
+		flags = [] if app_mode else ["--pure-lockfile"]
+		if proc.attempt(["yarn", "install", *flags], cwd=f"apps/{app}") != 0:
+			failed.append(f"yarn install in apps/{app}")
+	return failed
+
+
 def update_deps(config: "CliConfig") -> int:
 	from frappe_nix_tools.deps.runtime_pin import runtime_at_pin
 	from frappe_nix_tools.deps.update import UV_LOCK, bench_dev_sync, build_deps_sync, node_locks_soft
@@ -56,11 +73,7 @@ def update_deps(config: "CliConfig") -> int:
 			failed.append("uv sync")
 	say("")
 	say("Updating Node dependencies...")
-	for app in deps.apps_with_node:
-		say(f"  yarn install: {app}")
-		flags = [] if deps.app_mode else ["--pure-lockfile"]
-		if proc.attempt(["yarn", "install", *flags], cwd=f"apps/{app}") != 0:
-			failed.append(f"yarn install in apps/{app}")
+	failed.extend(node_installs(deps.apps_with_node, app_mode=deps.app_mode))
 	say("")
 	if deps.app_mode:
 		say("Done! Commit any changed yarn.lock, then: nix run .#relock")

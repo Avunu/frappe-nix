@@ -363,6 +363,26 @@ def yarn_install() -> list[str]:
 	return argv
 
 
+def yarn_lock_step(root: Path, yarn_item: Item | None, touched: list[str], runner: bootstrap.Runner) -> None:
+	"""Step 9: the yarn install that writes yarn.lock, when the plan wants it or a changed
+	package.json needs it. Not in a root with a pnpm lock: the shell installs it with pnpm
+	(deps/node_modules.py), and a yarn.lock beside it is pnpm-to-yarn's derivation of that
+	lock, which sync does not write; a non-frozen yarn install here would re-resolve it."""
+	if not (yarn_item and (yarn_item.command or "package.json" in touched)):
+		return
+	if (root / "pnpm-lock.yaml").is_file():
+		print(
+			"frappe-nix sync: notice: pnpm-lock.yaml is the lock here, so no yarn install writes "
+			"yarn.lock (pnpm-to-yarn convert writes a derived one)",
+			file=sys.stderr,
+		)
+		return
+	runner.run(yarn_install())
+	touched.append("yarn.lock")
+	if (root / "yarn.lock").is_file():
+		_stage(root, ["yarn.lock"], runner)
+
+
 def phase_b(root: Path, args: argparse.Namespace, runner: bootstrap.Runner, lock_changed: bool) -> int:
 	"""Steps 5 to 13."""
 	lock_changed = lock_changed or bootstrap.inherited_lock_change()
@@ -398,12 +418,7 @@ def phase_b(root: Path, args: argparse.Namespace, runner: bootstrap.Runner, lock
 		touched.append("tools/uv.lock")
 		if (root / "tools/uv.lock").is_file():
 			_stage(root, ["tools/uv.lock"], runner)  # now, so a failure below leaves it staged
-	yarn_item = by_path.get("yarn.lock")
-	if yarn_item and (yarn_item.command or "package.json" in touched):
-		runner.run(yarn_install())
-		touched.append("yarn.lock")
-		if (root / "yarn.lock").is_file():
-			_stage(root, ["yarn.lock"], runner)
+	yarn_lock_step(root, by_path.get("yarn.lock"), touched, runner)
 
 	# Formatting (§3.2): whole files are already in oxfmt's form; this settles the merged ones.
 	oxfmt = root / "node_modules" / ".bin" / "oxfmt"
