@@ -31,7 +31,7 @@ class AppsConfig:
 	# frappe-nix-workspace (lib/workspace-tool.nix): the apps/ ⇄ pyproject.toml ⇄
 	# sites/apps.{txt,json} contract.
 	workspace: str
-	# frappe-nix-sources (python-devops-nix's lib.sources): an app's first clone.
+	# frappe-nix-sources (devops-nix's lib.sources): an app's first clone.
 	sources: str
 	# lib/build-deps.nix's sync, after a `uv lock` or `uv sync`; null runs nothing.
 	build_deps_sync: str | None

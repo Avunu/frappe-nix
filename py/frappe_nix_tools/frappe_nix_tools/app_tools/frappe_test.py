@@ -273,7 +273,7 @@ APP_NODE_MODULES_ROOT = ".frappe-nix-app-node-modules"
 
 def ci_mode(environ: Mapping[str, str]) -> bool:
 	"""Whether the dev shell is in CI mode: FRAPPE_NIX_CI set to anything but "", 0 or
-	false, as python-devops-nix's lib.ciMode reads it."""
+	false, as devops-nix's lib.ciMode reads it."""
 	return environ.get("FRAPPE_NIX_CI", "") not in ("", "0", "false")
 
 

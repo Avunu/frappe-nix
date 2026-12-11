@@ -36,7 +36,7 @@ at …/uv2nix/build/lib/resolvers.nix:123:23
 Three things keep that from being a puzzle:
 
 - **`bench-update --pull` re-locks.** It runs `uv lock` when any app's `pyproject.toml` moved, and regenerates the fallback lock of any app without a `yarn.lock` whose `package.json` moved.
-- **The error says so.** Before uv2nix resolves anything, frappe-nix audits every declared requirement against the set the resolver will index ([`lib/python.nix`](../../lib/python.nix), on python-devops-nix's `lib.python.lockAudit`) and names the app, the requirement and the fix. Marker-gated and direct-URL requirements are left alone, because they can sit outside a resolution legitimately and a false alarm would be worse than the raw error it replaces. The production environment is audited without the root's `bench-dev` group, which it does not install (see [Apps' dev dependencies](#apps-dev-dependencies)).
+- **The error says so.** Before uv2nix resolves anything, frappe-nix audits every declared requirement against the set the resolver will index ([`lib/python.nix`](../../lib/python.nix), on devops-nix's `lib.python.lockAudit`) and names the app, the requirement and the fix. Marker-gated and direct-URL requirements are left alone, because they can sit outside a resolution legitimately and a false alarm would be worse than the raw error it replaces. The production environment is audited without the root's `bench-dev` group, which it does not install (see [Apps' dev dependencies](#apps-dev-dependencies)).
 - **`nix run .#relock` works when nothing else does.** This class of failure blocks evaluation, so the dev shell that carries `uv` is exactly what you cannot open. The `relock` app is deliberately outside every other output's dependency graph and takes its `uv` from nixpkgs, so it still runs.
 
 ### relock
@@ -87,7 +87,7 @@ In app mode the generated root has the group when the app has opted in to the [a
 
 ### Build dependencies
 
-A package `uv.lock` has no wheel for is built from its sdist, in the Nix sandbox, with only the build dependencies uv2nix is told about. An old sdist often declares none, so `pyproject.toml` names them under `[tool.uv.extra-build-dependencies]`. That table is derived from `uv.lock` rather than kept by hand (python-devops-nix's `lib.python.buildDeps`, wrapped by [`lib/build-deps.nix`](../../lib/build-deps.nix)):
+A package `uv.lock` has no wheel for is built from its sdist, in the Nix sandbox, with only the build dependencies uv2nix is told about. An old sdist often declares none, so `pyproject.toml` names them under `[tool.uv.extra-build-dependencies]`. That table is derived from `uv.lock` rather than kept by hand (devops-nix's `lib.python.buildDeps`, wrapped by [`lib/build-deps.nix`](../../lib/build-deps.nix)):
 
 ```toml
 [tool.uv.extra-build-dependencies]
@@ -139,7 +139,7 @@ The apps, and any other package the lock installs from a directory, are built by
 
 A wheel's `macosx_<major>_<minor>` tag is the oldest macOS it runs on, and the Python build takes a macOS wheel only up to nixpkgs' SDK (`stdenv.targetPlatform.darwinSdkVersion`, 14.4 in 2026-12). Some packages publish their macOS wheels for recent releases only: plutoprint 0.23 (which Frappe 16 requires on Apple silicon) and opencv-python-headless 5.1 ship `macosx_15_0_arm64` alone. Without a wheel it accepts, the build falls back to the sdist, and those are native builds the sandbox cannot do, so the dev shell failed to build on every Mac.
 
-So on a Mac, a package whose lock has no wheel the SDK accepts, but has one for a newer macOS on the same architecture and Python, is installed from that wheel (python-devops-nix's `lib.python.newerMacosWheels`, composed in [`lib/python.nix`](../../lib/python.nix)). It always applies on a Mac and never elsewhere. It is the same choice the build makes, with no macOS floor, and it comes from the lock's tags alone: no package is named. A package with a wheel the SDK takes, or with no macOS wheel at all, is built as before, and nothing changes on Linux. A Mac older than such a wheel's tag fails when it imports the package rather than when it builds the environment; it could not build that environment before either.
+So on a Mac, a package whose lock has no wheel the SDK accepts, but has one for a newer macOS on the same architecture and Python, is installed from that wheel (devops-nix's `lib.python.newerMacosWheels`, composed in [`lib/python.nix`](../../lib/python.nix)). It always applies on a Mac and never elsewhere. It is the same choice the build makes, with no macOS floor, and it comes from the lock's tags alone: no package is named. A package with a wheel the SDK takes, or with no macOS wheel at all, is built as before, and nothing changes on Linux. A Mac older than such a wheel's tag fails when it imports the package rather than when it builds the environment; it could not build that environment before either.
 
 ## Node: each app's yarn.lock
 
@@ -147,7 +147,7 @@ Each app with a `package.json`, and each nested frontend under it, is a **node t
 
 Each target gets a `node_modules` in the bench package, built from the target's own **`yarn.lock`**, or its **`pnpm-lock.yaml`** for an app that has moved to pnpm ([below](#pnpm-apps)). Nothing about it is committed to the bench or computed by hand.
 
-1. python-devops-nix's `lib.node.yarnLock` (it was `lib/yarn-lock.nix` here) reads the lock at evaluation time and turns every tarball in it into one `fetchurl`, by the URL and the `integrity` the lock already states, or the `#sha1` on the URL in an older lock. A git dependency is fetched by its commit with `builtins.fetchGit` at evaluation time, so a cold cache needs the repository reachable the first time anything forces the package, `nix flake check --no-build` included. It is then packed the way nixpkgs' `prefetch-yarn-deps` packs it.
+1. devops-nix's `lib.node.yarnLock` (it was `lib/yarn-lock.nix` here) reads the lock at evaluation time and turns every tarball in it into one `fetchurl`, by the URL and the `integrity` the lock already states, or the `#sha1` on the URL in an older lock. A git dependency is fetched by its commit with `builtins.fetchGit` at evaluation time, so a cold cache needs the repository reachable the first time anything forces the package, `nix flake check --no-build` included. It is then packed the way nixpkgs' `prefetch-yarn-deps` packs it.
 2. The fetched tarballs are linked into an offline mirror under the names nixpkgs' `fixup-yarn-lock` rewrites the lock to, and nixpkgs' own `yarnConfigHook` installs from it: `yarn install --offline --frozen-lockfile --ignore-scripts --ignore-engines --ignore-platform`. This is what nixpkgs does for any yarn 1 project, minus `fetchYarnDeps`, the one fixed-output derivation over the whole mirror whose hash had to be mined out of a failing build.
 3. The derivation sees only the target's `package.json`, `yarn.lock`, `.yarnrc` and `.npmrc`. A change to anything else in the app does not rebuild its `node_modules`, and an upstream `yarn.lock` bump refetches only what moved.
 
@@ -173,7 +173,7 @@ A target with a `link:` dependency cannot take a generated lock from `node-locks
 
 ### pnpm apps
 
-An app whose lockfile is `pnpm-lock.yaml` is installed with pnpm, by python-devops-nix's `lib.node` (its [JavaScript conventions](https://github.com/Avunu/python-devops-nix/blob/main/docs/conventions.md#javascript), the rules odoo-nix follows too). frappe/pilot's deploys follow the same rules (frappe/pilot#617).
+An app whose lockfile is `pnpm-lock.yaml` is installed with pnpm, by devops-nix's `lib.node` (its [JavaScript conventions](https://github.com/Avunu/devops-nix/blob/main/docs/conventions.md#javascript), the rules odoo-nix follows too). frappe/pilot's deploys follow the same rules (frappe/pilot#617).
 
 - **The pnpm version.** `package.json`'s `packageManager`, or `devEngines.packageManager` (the form a pnpm app uses, since yarn 1 refuses `packageManager`), names the major, and nixpkgs provides that `pnpm_<major>`. Without either, the current `pnpm` is used. The same pnpm is on the dev shell's PATH. pnpm never switches itself to the exact version `devEngines` names, in the sandbox or in the shell (`pnpm_config_pm_on_fail=ignore`).
 - **The install.** It is offline and frozen. [pnpm2nix-nzbr](https://github.com/FliegendeWurst/pnpm2nix-nzbr) turns the lock into one fetch per package, by the integrity the lock records. pnpm 11+ writes two YAML documents into the lock when `devEngines` pins pnpm; only the project's document, the last one, is read. The derivation sees only the manifests: `package.json`, the lock, `pnpm-workspace.yaml` (its `overrides` and `allowBuilds` included), `.npmrc` and each workspace member's `package.json`.

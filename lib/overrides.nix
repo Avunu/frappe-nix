@@ -2,7 +2,7 @@
 # bench builds, and semgrep, which only a Frappe bench's dev group carries.
 #
 # The fixes both frappe-nix and odoo-nix need (psycopg2, python-ldap, lxml,
-# pycups, python-magic, pyvips, cairocffi) are python-devops-nix's
+# pycups, python-magic, pyvips, cairocffi) are devops-nix's
 # lib.python.overrides, which lib/python.nix applies to every bench right after
 # uv2nix's overlay. These, and a bench's own `pythonOverrides`, layer on top.
 #
@@ -19,7 +19,7 @@ let
   # pythonOverrides is refused, naming the fix.
   removed =
     name: _:
-    throw "frappe-nix: lib.overrides.${name} was removed in 2.0.0. python-devops-nix's lib.python.overrides applies it to every bench already; remove it from pythonOverrides.";
+    throw "frappe-nix: lib.overrides.${name} was removed in 2.0.0. devops-nix's lib.python.overrides applies it to every bench already; remove it from pythonOverrides.";
 in
 rec {
   # mysqlclient needs MariaDB/MySQL headers and client libraries.

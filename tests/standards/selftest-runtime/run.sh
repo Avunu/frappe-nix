@@ -331,7 +331,7 @@ cmd_ports() {
   local app="$WORK/app" wt="$WORK/app-worktree" p1 primary moved
   # The primary checkout's preferred web port: 8000 + the offset in force, this
   # job's (job_port_offset) or else sha256(name)[0:4] mod 900, the offset every
-  # bench has had since ports were hashed (python-devops-nix's lib.ports). It is
+  # bench has had since ports were hashed (devops-nix's lib.ports). It is
   # the port unless another bench holds it.
   primary="$((8000 + ${FRAPPE_NIX_PORT_OFFSET:-$(python3 -c 'import hashlib; print(int(hashlib.sha256(b"standards-fixture").hexdigest()[:4], 16) % 900)')}))"
   p1="$(jq -r .webserver_port "$app/.frappe-nix/bench/sites/common_site_config.json")"

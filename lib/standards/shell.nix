@@ -44,7 +44,7 @@
   pyproject ? null,
   # For frappe-nix-tools' rich (lib/standards/outputs.nix) and frappe-init's
   # first clone of an app (lib/init.nix).
-  python-devops-nix,
+  devops-nix,
 }:
 
 let
@@ -52,9 +52,9 @@ let
 
   outputs = import ./outputs.nix {
     inherit pkgs;
-    base = python-devops-nix.lib;
+    base = devops-nix.lib;
   };
-  frappeInit = import ../init.nix { inherit pkgs python-devops-nix; };
+  frappeInit = import ../init.nix { inherit pkgs devops-nix; };
 
   optInLine = line: builtins.match "[[:space:]]*\\[{1,2}tool\\.frappe-nix[].].*" line != null;
   optedInText =

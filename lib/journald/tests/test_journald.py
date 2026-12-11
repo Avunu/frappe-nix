@@ -7,8 +7,8 @@ process's own stderr, which is exactly the check systemd documents. The
 assertions are about the bytes a line leaves with — its ``<N>`` prefix on every
 line — and about which files are *not* created.
 
-The formatter core is python-devops-nix's (``_journald.py``, merged into the
-package at build time; its own suite is python-devops-nix's ``lib-journald``).
+The formatter core is devops-nix's (``_journald.py``, merged into the
+package at build time; its own suite is devops-nix's ``lib-journald``).
 What is tested here is Frappe's half on top of it: the site, the module name,
 the level variable, the patches.
 
@@ -371,9 +371,9 @@ with open(os.path.join(runtime_dir, "_journald.py"), "rb") as f:
 with open(_format.__file__.replace("_format.py", "_journald.py"), "rb") as f:
 	graft_core = f.read()
 check(
-	"the runtime's _journald.py is python-devops-nix's journald core, byte for byte",
+	"the runtime's _journald.py is devops-nix's journald core, byte for byte",
 	runtime_core == graft_core,
-	"copy lib.journald.module (python-devops-nix's python/journald.py) to runtime/src/frappe_runtime/_journald.py",
+	"copy lib.journald.module (devops-nix's python/journald.py) to runtime/src/frappe_runtime/_journald.py",
 )
 
 check(

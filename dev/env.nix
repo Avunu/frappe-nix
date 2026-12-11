@@ -19,7 +19,7 @@ let
       pyproject-nix
       pyproject-build-systems
       uv2nix
-      python-devops-nix
+      devops-nix
       ;
     extraOverrides = (import ../lib/overrides.nix).mysqlclient {
       inherit pkgs;
@@ -34,7 +34,7 @@ let
     '';
     # No grafts: devguard, unixsock, journald and nodebuild are put on the path
     # from the working tree (PYTHONPATH, ty.toml extra-paths), so an edit is live
-    # instead of shadowed by a copy in the store. The files python-devops-nix
+    # instead of shadowed by a copy in the store. The files devops-nix
     # supplies to them are copied in on shell entry (dev/devenv.nix).
   };
 in
@@ -55,7 +55,7 @@ in
   buildDeps =
     (import ../lib/build-deps.nix {
       inherit pkgs;
-      inherit (inputs) python-devops-nix;
+      inherit (inputs) devops-nix;
     }).dev;
 
   # dev/frappe-upstream.py: pin / sync / check.

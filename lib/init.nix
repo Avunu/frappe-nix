@@ -18,7 +18,7 @@
   # [tool.uv.extra-build-dependencies] block from the lock frappe-init writes
   # (lib/build-deps.nix), and frappe-nix-sources, whose `clone` is an app's
   # first clone (lib/shell-tools.nix).
-  python-devops-nix,
+  devops-nix,
 }:
 
 let
@@ -33,7 +33,7 @@ let
   # who never opt in (S35).
   standards = import ./standards/outputs.nix {
     inherit pkgs;
-    base = python-devops-nix.lib;
+    base = devops-nix.lib;
   };
   frappeNixTools = (standards.frappeNixTools.override { checkRich = false; }).overridePythonAttrs {
     doCheck = false;
@@ -82,7 +82,7 @@ let
         lib.getExe
           (import ./shell-tools.nix {
             inherit pkgs;
-            base = python-devops-nix.lib;
+            base = devops-nix.lib;
             python = frappeNixTools.pythonModule;
           }).sources;
     }
@@ -95,7 +95,7 @@ pkgs.writeShellApplication {
     uv
     workspaceTool
     frappeNix
-    (import ./build-deps.nix { inherit pkgs python-devops-nix; }).sync
+    (import ./build-deps.nix { inherit pkgs devops-nix; }).sync
   ];
   text = ''
     FRAPPE_NIX_CLI_CONFIG=${config} exec ${python}/bin/python3 -I -m frappe_nix_tools.frappe_init "$@"

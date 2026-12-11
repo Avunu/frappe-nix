@@ -185,7 +185,7 @@ def truthy(value: Any) -> bool:
 
 
 #: The Administrator password the tools give a site. FRAPPE_TEST_ADMIN_PASSWORD,
-#: its name before the FRAPPE_NIX_* rule (python-devops-nix docs/conventions.md,
+#: its name before the FRAPPE_NIX_* rule (devops-nix docs/conventions.md,
 #: Tool-owned variables), is not read since frappe-nix 2.0.0.
 ENV_ADMIN_PASSWORD = "FRAPPE_NIX_TEST_ADMIN_PASSWORD"
 

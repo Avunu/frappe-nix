@@ -142,7 +142,7 @@ class TestFrappeTestBench(unittest.TestCase):
 		self.assertFalse(frappe_test.needs_assets(self.bench))
 
 	def test_ci_mode(self) -> None:
-		# as python-devops-nix's lib.ciMode reads FRAPPE_NIX_CI
+		# as devops-nix's lib.ciMode reads FRAPPE_NIX_CI
 		for value, expected in (("", False), ("0", False), ("false", False), ("1", True), ("yes", True)):
 			with self.subTest(value=value):
 				self.assertEqual(frappe_test.ci_mode({"FRAPPE_NIX_CI": value}), expected)

@@ -1,5 +1,5 @@
 # How a bench re-locks: the last paragraph of the stale-lock message
-# (python-devops-nix's lib.python.lockAudit, wrapped round every virtualenv in
+# (devops-nix's lib.python.lockAudit, wrapped round every virtualenv in
 # lib/python.nix). App mode, whose workspace root is generated into the store
 # and has no `uv lock` to run, passes its own (modules/devenv.nix).
 ''

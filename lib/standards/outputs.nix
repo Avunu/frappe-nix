@@ -9,7 +9,7 @@
 # Python package's bin/, see tools/frappe-nix.nix); adding a tool is adding a
 # file, and neither flake.nix nor this loader changes. `toolsDir` is a parameter
 # only so that tests/standards/hookpoints.nix can point it at a fixture directory.
-# `base` is python-devops-nix's lib, for the package's rich (./package.nix).
+# `base` is devops-nix's lib, for the package's rich (./package.nix).
 {
   pkgs,
   base,

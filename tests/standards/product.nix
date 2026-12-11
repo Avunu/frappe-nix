@@ -48,7 +48,7 @@ let
   inherit
     (import ../../lib/standards/outputs.nix {
       inherit pkgs;
-      base = inputs.python-devops-nix.lib;
+      base = inputs.devops-nix.lib;
     })
     tools
     ;

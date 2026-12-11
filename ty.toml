@@ -5,7 +5,7 @@ python = "./env"
 python-version = "3.11"
 # The working tree's packages. They reach the dev env through PYTHONPATH and an
 # editable .pth that runs code at startup, which a static checker does not do.
-# Keep in step with sourceRoots in dev/env.nix. The files python-devops-nix
+# Keep in step with sourceRoots in dev/env.nix. The files devops-nix
 # supplies to them (lib/grafts.nix's `vendored`) are copied in by the dev
 # shell and by the ty check.
 extra-paths = [
@@ -20,14 +20,14 @@ extra-paths = [
 [rules]
 # ty 0.0.100 renamed unresolved-import to import-not-found and unresolved-attribute to
 # missing-attribute. This repository's own comments and settings use the new names, but the
-# files python-devops-nix supplies (lib/grafts.nix's `vendored`, devguard's mail_stdlib.py)
+# files devops-nix supplies (lib/grafts.nix's `vendored`, devguard's mail_stdlib.py)
 # still say `# ty: ignore[unresolved-attribute]`, and the ty check treats a warning as a
-# failure. Drop this once python-devops-nix's comments name the new rules.
+# failure. Drop this once devops-nix's comments name the new rules.
 renamed-rule-in-ignore-comment = "ignore"
 
 [src]
 # lib/tui and its test run on the menu's own interpreter (textual, and
-# python-devops-nix's devtui), which the dev env does not have; tests/tui.nix
+# devops-nix's devtui), which the dev env does not have; tests/tui.nix
 # runs them there.
 exclude = ["tests/fixtures", "lib/tui", "tests/test_tui.py"]
 

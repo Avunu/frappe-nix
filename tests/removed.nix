@@ -1,4 +1,4 @@
-# The names 1.x renamed and kept as aliases (python-devops-nix
+# The names 1.x renamed and kept as aliases (devops-nix
 # docs/conventions.md, Renames and the 1.x line), refused since 2.0.0, each
 # naming its replacement; and the names they moved to. At evaluation; nothing
 # is built.
@@ -26,7 +26,7 @@
 
 let
   inherit (pkgs) lib;
-  checks = inputs.python-devops-nix.lib.checks.mk {
+  checks = inputs.devops-nix.lib.checks.mk {
     inherit pkgs;
     product = "frappe-nix";
   };

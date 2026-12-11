@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks for `frappe-nix-sources enter` (python-devops-nix's lib.sources, as
+# Checks for `frappe-nix-sources enter` (devops-nix's lib.sources, as
 # lib/shell-tools.nix configures it) — what the dev shell does about apps/ on
 # entry. On a fresh clone of the bench it checks out every app submodule, once.
 # After that it touches none: entry used to check out any registered submodule

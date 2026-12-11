@@ -22,7 +22,7 @@
 # The UI is an npm workspace (`ui/package.json` lists `core` and `app`; `app`'s
 # vite build writes to `../../src/flow_harness/server/webui`, resolved from
 # `ui/app`, which lands in the harness root). It installs with nixpkgs'
-# importNpmLock through python-devops-nix's lib.node, the one rule set both
+# importNpmLock through devops-nix's lib.node, the one rule set both
 # products follow (frozen, offline, --ignore-scripts), and builds with the same
 # `npm run build -w app` the hook runs, so the harness stays the authority on
 # how its UI is built.
@@ -35,7 +35,7 @@
 {
   pkgs,
   lib,
-  # python-devops-nix's lib.node.
+  # devops-nix's lib.node.
   node,
   nodejs,
   label ? "frappe-nix",

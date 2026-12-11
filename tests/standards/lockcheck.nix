@@ -1,7 +1,7 @@
 # What `frappe-nix ci verify-relock` (py/frappe_nix_tools/frappe_nix_tools/ci/lockcheck.py)
 # assumes about the build, checked against the build's own code.
 #
-#   standards-lockcheck-yarn  lockcheck's nix_yarn copies the line regexes of python-devops-nix
+#   standards-lockcheck-yarn  lockcheck's nix_yarn copies the line regexes of devops-nix
 #                             lib/node/yarn-lock.nix (`parse`, what the offline mirror fetches),
 #                             so that verify-relock refuses a yarn.lock its strict reading and
 #                             the build read differently. Here `parse`, at the revision
@@ -10,7 +10,7 @@
 #                             what yarn writes, and the lines one reader takes and another
 #                             skips) and every yarn.lock seed frappe-nix-tools ships, and
 #                             nix_yarn must find the same entries, keys and fields in each. A
-#                             python-devops-nix bump that changes how `parse` reads a lock
+#                             devops-nix bump that changes how `parse` reads a lock
 #                             fails here, where nothing else would.
 {
   pkgs,
@@ -23,7 +23,7 @@
 
 let
   python = pkgs.python314.withPackages (_: [ frappeNixTools ]);
-  yarnLock = inputs.python-devops-nix.lib.node.yarnLockWith { label = "standards-lockcheck-yarn"; };
+  yarnLock = inputs.devops-nix.lib.node.yarnLockWith { label = "standards-lockcheck-yarn"; };
   corpus = ../../py/frappe_nix_tools/tests/yarn_corpus;
   seeds = ../../py/frappe_nix_tools/frappe_nix_tools/data/node-locks;
   relative = root: path: lib.removePrefix "${toString root}/" (toString path);

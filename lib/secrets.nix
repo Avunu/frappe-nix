@@ -1,5 +1,5 @@
 # The build-time half of the secrets toolkit for a frappe-nix bench:
-# python-devops-nix's lib.secrets.tools (agecheck, the generated agenix rules,
+# devops-nix's lib.secrets.tools (agecheck, the generated agenix rules,
 # edit-secret, rekey-secrets, check-secrets, setup-backup-access and the
 # on-demand decryption snippets), with frappe-nix's names.
 #
@@ -8,11 +8,11 @@
 # perSystem.
 {
   pkgs,
-  python-devops-nix,
+  devops-nix,
   cfg,
 }:
 
-python-devops-nix.lib.secrets.tools {
+devops-nix.lib.secrets.tools {
   inherit pkgs cfg;
   label = "frappe-nix";
   optionPath = "frappe-nix.secrets";

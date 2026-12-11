@@ -4,7 +4,7 @@ or the newest one in the object store.
 Imports no Frappe. Everything that needs Frappe is ``bench …`` run as a
 subprocess, through the dev shell's ``bench`` wrapper, so this runs on
 frappe-nix's tool interpreter rather than the bench's. Fetching is the
-``frappe-nix-backup-fetch`` command (python-devops-nix's backup fetch layer),
+``frappe-nix-backup-fetch`` command (devops-nix's backup fetch layer),
 which prints a JSON manifest.
 
 Process semantics follow the bash it replaces: what bash ``exec``ed is
@@ -32,7 +32,7 @@ from frappe_nix_tools.restore.config import ConfigError, RestoreConfig, load
 PREFIX = "bench restore"
 
 #: The override for an unguarded restore. FRAPPE_RESTORE_ALLOW_UNGUARDED, its
-#: name before (python-devops-nix docs/conventions.md, Tool-owned variables), is
+#: name before (devops-nix docs/conventions.md, Tool-owned variables), is
 #: not read since frappe-nix 2.0.0.
 ALLOW_UNGUARDED = "FRAPPE_NIX_RESTORE_ALLOW_UNGUARDED"
 
@@ -449,7 +449,7 @@ def restore(argv: list[str], cfg: RestoreConfig) -> int:
 def main(argv: list[str]) -> int:
 	try:
 		# Before the configuration is read, so the usage prints outside the dev
-		# shell too: python-devops-nix's command-flags check runs it in the
+		# shell too: devops-nix's command-flags check runs it in the
 		# build sandbox (tests/conventions.nix).
 		if parse_args(argv).help:
 			print(USAGE, end="")

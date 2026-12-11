@@ -10,12 +10,12 @@
 {
   pkgs,
   checks,
-  python-devops-nix,
+  devops-nix,
 }:
 
 let
   inherit (pkgs) lib;
-  base = python-devops-nix.lib;
+  base = devops-nix.lib;
   inherit (import ../lib/standards/outputs.nix { inherit pkgs base; }) frappeNixTools;
 
   scripts = import ../lib/scripts.nix {

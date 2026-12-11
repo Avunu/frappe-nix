@@ -1,6 +1,6 @@
 """frappe-nix's backup layout: one folder per backup, named for its timestamp.
 
-The parser python-devops-nix's backup fetch layer (lib.backups.fetch) is given
+The parser devops-nix's backup fetch layer (lib.backups.fetch) is given
 for frappe-nix: it turns a recursive object listing into backup sets. The
 base's tests/fixtures/backup-layouts/timestamp_folders.py is its reference copy.
 

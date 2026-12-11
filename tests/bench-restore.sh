@@ -262,7 +262,7 @@ else
 fi
 
 # ── 13. the old variable names are not read ──────────────────────────────
-# FRAPPE_BACKUP_SOURCE became FRAPPE_NIX_BACKUP_SOURCE (python-devops-nix docs/conventions.md,
+# FRAPPE_BACKUP_SOURCE became FRAPPE_NIX_BACKUP_SOURCE (devops-nix docs/conventions.md,
 # Tool-owned variables); the old name was read, with a warning, through 1.x, and is not since
 # frappe-nix 2.0.0.
 # With the new name empty and no BACKUPS_* credentials, the run must fail the way
@@ -413,7 +413,7 @@ if [ -n "$UNGUARDED_SCRIPT" ]; then
     no "the unguarded override restores" "rc=$RC out=$OUT"
   fi
 
-  # The name it had before (python-devops-nix docs/conventions.md, Tool-owned
+  # The name it had before (devops-nix docs/conventions.md, Tool-owned
   # variables), read with a warning through 1.x and not since frappe-nix 2.0.0.
   FRAPPE_RESTORE_ALLOW_UNGUARDED=1 run_with "$UNGUARDED_SCRIPT" --at 20260101_010101
   if [ "$RC" -eq 1 ] && said "refusing" && ! logged " restore "; then
@@ -422,7 +422,7 @@ if [ -n "$UNGUARDED_SCRIPT" ]; then
     no "the 1.x unguarded override is not read" "rc=$RC out=$OUT"
   fi
 
-  # Unguarded always refuses now (python-devops-nix docs/conventions.md,
+  # Unguarded always refuses now (devops-nix docs/conventions.md,
   # Unguarded restore): not only when production's key would cross over, and an
   # explicit file too.
   rm -rf "$ROOT/sites/$FRAPPE_SITE"
