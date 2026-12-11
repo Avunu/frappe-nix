@@ -541,7 +541,7 @@
         "lastModified": 1796831094,
         "narHash": "sha256-wy6hU6G+zpOTXla+X6k4LptwP2W3OUkPn56S7+mDs8Q=",
         "owner": "Avunu",
-        "repo": "python-devops-nix",
+        "repo": "devops-nix",
         "rev": "b6ca2e6978ff985d743ab95bfe0c838e2a253eb7",
         "type": "github"
       },
