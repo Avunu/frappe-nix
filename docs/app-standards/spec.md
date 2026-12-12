@@ -849,7 +849,7 @@ Sync creates `package.json` if it's missing, as `{"name": "<App-hyphen>", "versi
 | `scripts.test:unit` | `tests` (`tests.js-unit`) | `"node --test --experimental-test-coverage --test-coverage-include='<app>/public/js/**' --test-coverage-lines=<tests.js-coverage-min> 'test/unit/**/*.test.ts'"`; iff `discover.unit_tests` |
 | `scripts.lint:py` | `python-lint` | `"uv run --frozen --project tools ruff check . && uv run --frozen --project tools ruff format --check ."` |
 | `scripts.typecheck:py` | `python-types` | `"uv run --frozen --project tools ty check --python \"${FRAPPE_BENCH_ROOT:-.frappe-nix/bench}/env\""` |
-| `scripts.check` | `js` (tool `oxc`) | the parts joined by ` && `, in this order: `yarn -s format:check`, `yarn -s lint`, `yarn -s lint:css`, `yarn -s typecheck`, `yarn -s test:unit`, each only if that script is present, whoever owns it. With `js` off, `check` is app-owned, so an adopter's own lint and format steps never fall out of it |
+| `scripts.check` | `js` (tool `oxc`) | the parts joined by ` && `, in this order: `yarn -s format:check`, `yarn -s lint`, `yarn -s lint:css`, `yarn -s typecheck`, `yarn -s test:unit` (`pnpm -s run <name>` in an app whose lock is `pnpm-lock.yaml`), each only if that script is present, whoever owns it. With `js` off, `check` is app-owned, so an adopter's own lint and format steps never fall out of it |
 | `devDependencies.<pkg>` | per package | **floor** (S9). The app's range MUST be a caret or exact range whose minimum is ≥ the floor; otherwise sync sets `^<floor>`. Floors: `oxlint` 1.87.0 and `oxfmt` 0.72.0 (`js`); `typescript` 7.0.2, `frappe-types` 16.5.0 (the minor that ships `tsconfig/*` presets, `frappe-types/web` and `gen-doctypes`; only with `typescript.preset = "frappe-types"`, §2.9) and `@types/node` 26.6.4 (`typescript`, when any TS or desk project exists); the alias `typescript5` at `npm:typescript@^5.9.3` (`typescript`, as `typescript`, when a Vue single-file component is tracked outside a nested frontend and `docs-site/`, §2.8.1: an alias floor holds for an alias of the same package whose range meets it); `stylelint` 17.16.0 and `stylelint-config-standard-scss` 17.0.0 (`stylelint`, when `discover.scss`). |
 
 When a module turns off, sync removes its keys whose values still equal what it would render (a toolchain `devDependencies` entry counts as equal when its range is `^<floor>` or higher), and leaves any other value as app-owned, with a warning (§3.3 step 6).
@@ -1218,23 +1218,24 @@ repos:
         language: system
         entry: uv run --frozen --project tools ruff format
         types: [python]
+{% set pm = "pnpm -s exec" if package_manager == "pnpm" else "yarn -s" %}
       - id: oxfmt
         name: oxfmt
         language: system
-        entry: yarn -s oxfmt
+        entry: {{ pm }} oxfmt
         pass_filenames: false
         always_run: true
       - id: oxlint
         name: oxlint
         language: system
-        entry: yarn -s oxlint
+        entry: {{ pm }} oxlint
         pass_filenames: false
         types_or: [javascript, jsx, ts, tsx, vue]
 {% if discover.scss %}
       - id: stylelint
         name: stylelint
         language: system
-        entry: yarn -s stylelint {{ scss globs, quoted }}
+        entry: {{ pm }} stylelint {{ scss globs, quoted }}
         pass_filenames: false
         types: [scss]
 {% endif %}
