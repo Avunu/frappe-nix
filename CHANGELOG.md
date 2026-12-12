@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.10.4](https://github.com/Avunu/frappe-nix/compare/v2.10.3...v2.10.4) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** bump https://github.com/astral-sh/uv-pre-commit ([#346](https://github.com/Avunu/frappe-nix/issues/346)) ([1f0ede8](https://github.com/Avunu/frappe-nix/commit/1f0ede8feae733c9f7bdefb32c78c388a1707865))
+* **node:** pack a git dependency's mirror tarball without hard links ([#345](https://github.com/Avunu/frappe-nix/issues/345)) ([fbb21ed](https://github.com/Avunu/frappe-nix/commit/fbb21ed91797f1686a475ae39146be5bd22ecc3d))
+* **runtime:** close the source watcher's inotify instance before a re-exec ([#344](https://github.com/Avunu/frappe-nix/issues/344)) ([386b86f](https://github.com/Avunu/frappe-nix/commit/386b86f4f5de2ea27c6215aefba7e0106eef291d))
+
 ## [2.10.3](https://github.com/Avunu/frappe-nix/compare/v2.10.2...v2.10.3) (2026-12-04)
 
 

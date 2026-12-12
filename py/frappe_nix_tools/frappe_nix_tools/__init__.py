@@ -1,5 +1,5 @@
 """frappe-nix-tools: frappe-nix's app standards tools (docs/app-standards/spec.md)."""
 
 # x-release-please-start-version
-__version__ = "2.10.3"
+__version__ = "2.10.4"
 # x-release-please-end
