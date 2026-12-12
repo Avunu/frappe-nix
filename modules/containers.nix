@@ -106,9 +106,7 @@
         ]
         # BLAS and OpenMP pools at one thread, as the NixOS units have them
         # (devops-nix's lib.python.threadCaps).
-        ++ lib.mapAttrsToList (
-          name: value: "${name}=${value}"
-        ) inputs.devops-nix.lib.python.threadCaps;
+        ++ lib.mapAttrsToList (name: value: "${name}=${value}") inputs.devops-nix.lib.python.threadCaps;
 
         # Config-synthesis entrypoint, mirroring frappe-init-<site> from nixos.nix.
         # Reads site params from env vars, merges secrets from /secrets/, writes
