@@ -480,14 +480,24 @@ def typecheck(g: Gate) -> None:
 	if not with_script:
 		g.skip("nested", "", "no nested frontend has a typecheck script")
 	else:
+		# A pnpm app's nested frontends are its workspace's members, which its pnpm install
+		# covers (locks.md), so they are installed and checked with pnpm, as the app is.
+		pnpm = (root / "pnpm-lock.yaml").is_file()
+		pnpm_env = {"pnpm_config_pm_on_fail": "ignore"} if pnpm else None
+
+		def commands(d: str) -> list[list[str]]:
+			if pnpm:
+				return [
+					["pnpm", "--dir", d, "install", "--frozen-lockfile"],
+					["pnpm", "--dir", d, "run", "typecheck"],
+				]
+			return [
+				["yarn", "--cwd", d, "install", "--frozen-lockfile"],
+				["yarn", "--cwd", d, "typecheck"],
+			]
 
 		def nested_step() -> tuple[str, str]:
-			failed = [
-				d
-				for d in with_script
-				if g.run("yarn", "--cwd", d, "install", "--frozen-lockfile") != 0
-				or g.run("yarn", "--cwd", d, "typecheck") != 0
-			]
+			failed = [d for d in with_script if any(g.run(*c, env=pnpm_env) != 0 for c in commands(d))]
 			return ("failed", ", ".join(failed)) if failed else ("ok", "")
 
 		g.step("nested", "", nested_step)

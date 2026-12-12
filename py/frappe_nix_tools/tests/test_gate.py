@@ -269,6 +269,32 @@ class TestTypecheck(GateCase):
 		self.assertEqual(self.steps(report)["js-unit"]["status"], "failed")
 
 
+class TestTypecheckPnpmApp(GateCase):
+	"""A pnpm app's nested frontends are its workspace's members, installed once with the app's pnpm
+	install (locks.md): the gate checks them with pnpm, never with yarn (spec §5, the CI gates install
+	with the manager the app's lock names)."""
+
+	def setUp(self) -> None:
+		super().setUp()
+		bin_dir = self.log.parent / "bin"
+		(bin_dir / "pnpm").write_text(STUB)
+		(bin_dir / "pnpm").chmod(0o755)
+		(self.root / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
+		(self.root / "desk").mkdir()
+		(self.root / "desk" / "package.json").write_text(
+			json.dumps({"name": "desk", "scripts": {"typecheck": "tsc --noEmit"}})
+		)
+		self.commit()
+
+	def test_a_nested_frontend_is_installed_and_checked_with_pnpm(self) -> None:
+		_code, report, out = self.gate("typecheck")
+		self.assertEqual(self.steps(report)["nested"]["status"], "ok", out)
+		calls = self.calls()
+		self.assertIn("pnpm --dir desk install --frozen-lockfile", calls)
+		self.assertIn("pnpm --dir desk run typecheck", calls)
+		self.assertEqual([c for c in calls if c.startswith("yarn --cwd desk")], [], calls)
+
+
 class TestGenRegistry(GateCase):
 	"""The doctypes step's command: frappe-types' ``gen-registry``, with the required siblings."""
 

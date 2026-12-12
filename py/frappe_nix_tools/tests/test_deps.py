@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from frappe_nix_tools import bench_cli
 from frappe_nix_tools.bench_config import parse
@@ -230,6 +231,79 @@ class TestUnbuildable(unittest.TestCase):
 				gen = node_locks.Generator(node_locks.parse(["--exclude=a/skip", ".", "locks"]))
 				self.assertEqual(list(gen.discover()), ["a", "a/desk"])
 				self.assertEqual(gen.label, "locks")
+
+
+class TestPnpmAppsGetNoYarnFallback(unittest.TestCase):
+	"""A pnpm app builds from its pnpm-lock.yaml, with a yarn.lock derived from it beside that or
+	not (lib/bench.nix's lockOf): no yarn fallback is resolved for it, named or forced, and none is
+	reported as unused (the Nix side's `!isPnpm t` rule). Its npm-scheme leftovers still go."""
+
+	def setUp(self):
+		tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(tmp.cleanup)
+		self.root = Path(tmp.name)
+		cwd = os.getcwd()
+		self.addCleanup(os.chdir, cwd)
+		os.chdir(self.root)
+		write(self.root, "apps/pnapp/package.json", "{}")
+		write(self.root, "apps/pnapp/pnpm-lock.yaml", "lockfileVersion: '9.0'\n")
+		write(self.root, "apps/yapp/package.json", "{}")
+		write(self.root, "apps/yapp/yarn.lock", "# yarn lockfile v1\n")
+
+	def run_named(self, *targets: str):
+		gen = node_locks.Generator(node_locks.parse([".", "locks", *targets]))
+		with mock.patch.object(gen, "generate") as generate, contextlib.redirect_stdout(io.StringIO()) as out:
+			gen.named(list(targets))
+		return generate, out.getvalue()
+
+	def run_everything(self):
+		gen = node_locks.Generator(node_locks.parse([".", "locks"]))
+		with mock.patch.object(gen, "generate") as generate, contextlib.redirect_stdout(io.StringIO()) as out:
+			gen.everything()
+		return generate, out.getvalue()
+
+	def test_a_named_pnpm_app_gets_no_yarn_fallback(self):
+		generate, out = self.run_named("pnapp")
+		generate.assert_not_called()
+		self.assertIn("pnapp builds from its pnpm-lock.yaml; no yarn fallback is resolved for it", out)
+
+	def test_a_named_pnpm_app_with_a_derived_yarn_lock_gets_no_yarn_fallback(self):
+		write(
+			self.root, "apps/pnapp/yarn.lock", "# yarn lockfile v1\n# derived-from: pnpm-lock.yaml sha256=x\n"
+		)
+		generate, _ = self.run_named("pnapp")
+		generate.assert_not_called()
+
+	def test_a_named_yarn_app_is_resolved_over_its_own_lock(self):
+		generate, _ = self.run_named("yapp")
+		generate.assert_called_once_with("yapp", True)
+
+	def test_a_pnpm_app_is_neither_resolved_nor_reported_unused(self):
+		write(
+			self.root, "apps/pnapp/yarn.lock", "# yarn lockfile v1\n# derived-from: pnpm-lock.yaml sha256=x\n"
+		)
+		write(self.root, "locks/pnapp/yarn.lock", "# a fallback an earlier run left\n")
+		generate, out = self.run_everything()
+		generate.assert_not_called()
+		self.assertNotIn("pnapp", out)
+		self.assertTrue(os.path.isfile("locks/pnapp/yarn.lock"))
+
+	def test_a_pnpm_app_forced_by_its_stamp_gets_no_yarn_fallback(self):
+		write(self.root, "locks/pnapp/source.json", '{"forced": true}\n')
+		generate, out = self.run_everything()
+		generate.assert_not_called()
+		self.assertNotIn("is unused", out)
+
+	def test_a_pnpm_app_with_no_yarn_lock_gets_no_fallback(self):
+		generate, _ = self.run_everything()
+		generate.assert_not_called()
+
+	def test_a_pnpm_apps_npm_leftovers_still_go(self):
+		write(self.root, "locks/pnapp/package-lock.json", "{}\n")
+		generate, out = self.run_everything()
+		generate.assert_not_called()
+		self.assertFalse(os.path.exists("locks/pnapp/package-lock.json"))
+		self.assertIn("pnapp (npm-based lock", out)
 
 
 # The text tests/node-stamp.nix hashes too, and GOLDEN its value: lib/node-stamp.nix
@@ -451,6 +525,201 @@ class TestUpdateDeps(unittest.TestCase):
 
 	def test_dashes_reach_the_command(self):
 		self.assertTrue({"update", "update-deps", "restore", "provision"} <= bench_cli.KEEP_DASHES)
+
+	def test_a_pnpm_app_is_not_installed_with_yarn(self):
+		"""A yarn install would rewrite a pnpm app's derived yarn.lock and unmark it, so the app
+		gets none, in app mode and in a bench alike."""
+		with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+			write(Path(tmp), "apps/pnapp/pnpm-lock.yaml", "lockfileVersion: '9.0'\n")
+			write(
+				Path(tmp),
+				"apps/pnapp/yarn.lock",
+				"# yarn lockfile v1\n# derived-from: pnpm-lock.yaml sha256=x\n",
+			)
+			write(Path(tmp), "apps/yapp/yarn.lock", "# yarn lockfile v1\n")
+			with (
+				mock.patch.object(update_deps.proc, "attempt", return_value=0) as attempt,
+				contextlib.redirect_stdout(io.StringIO()) as out,
+			):
+				self.assertEqual(update_deps.node_installs(["pnapp", "yapp"], app_mode=True), [])
+				attempt.assert_called_once_with(["yarn", "install"], cwd="apps/yapp")
+				self.assertIn("skipped: pnapp (a pnpm app, installed with pnpm)", out.getvalue())
+				attempt.reset_mock()
+				update_deps.node_installs(["yapp"], app_mode=False)
+				attempt.assert_called_once_with(["yarn", "install", "--pure-lockfile"], cwd="apps/yapp")
+
+	def test_a_failed_yarn_install_is_reported(self):
+		with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+			write(Path(tmp), "apps/yapp/yarn.lock", "# yarn lockfile v1\n")
+			with (
+				mock.patch.object(update_deps.proc, "attempt", return_value=1),
+				contextlib.redirect_stdout(io.StringIO()),
+			):
+				self.assertEqual(
+					update_deps.node_installs(["yapp"], app_mode=True), ["yarn install in apps/yapp"]
+				)
+
+
+PNPM_INSTALL = ["pnpm", "install", "--frozen-lockfile"]
+YARN_INSTALL = ["yarn", "install", "--frozen-lockfile"]
+
+
+class TestInstallCommand(unittest.TestCase):
+	"""node_modules.install_command: the manager an app's lockfiles name. A pnpm-lock.yaml
+	beside a yarn.lock is pnpm's only as python-devops-nix's lib.node reads it: the yarn.lock
+	is pnpm-to-yarn's derivation, its marker names the pnpm lock's sha256 (the first marker
+	line decides), and the package.json declares pnpm in devEngines.packageManager."""
+
+	def setUp(self):
+		tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(tmp.cleanup)
+		cwd = os.getcwd()
+		self.addCleanup(os.chdir, cwd)
+		os.chdir(tmp.name)
+		os.makedirs("apps/suite")
+		self.write("package.json", '{"name": "suite"}')
+
+	def write(self, name: str, text: str) -> None:
+		with open(f"apps/suite/{name}", "w", encoding="utf-8", newline="") as f:
+			f.write(text)
+
+	def remove(self, name: str) -> None:
+		os.remove(f"apps/suite/{name}")
+
+	def pnpm_lock(self, text: str = "lockfileVersion: '9.0'\n") -> None:
+		self.write("pnpm-lock.yaml", text)
+
+	def marker(self, lock: str = "pnpm-lock.yaml") -> str:
+		digest = hashlib.sha256(Path(f"apps/suite/{lock}").read_bytes()).hexdigest()
+		return f"# yarn lockfile v1\n# derived-from: pnpm-lock.yaml sha256={digest}\n"
+
+	def declare(self, doc: dict) -> None:
+		self.write("package.json", json.dumps({"name": "suite", **doc}))
+
+	def assertRefused(self, pattern: str) -> None:
+		with self.assertRaisesRegex(node_modules.Refused, pattern):
+			node_modules.install_command("suite")
+
+	def test_a_yarn_or_a_pnpm_lock_alone_picks_its_manager(self):
+		self.write("yarn.lock", "# yarn lockfile v1\n")
+		self.assertEqual(node_modules.install_command("suite"), YARN_INSTALL)
+		self.remove("yarn.lock")
+		self.pnpm_lock()
+		self.assertEqual(node_modules.install_command("suite"), PNPM_INSTALL)
+
+	def test_a_lockless_app_is_yarns_as_before(self):
+		self.assertEqual(node_modules.install_command("suite"), YARN_INSTALL)
+
+	def test_a_derived_yarn_lock_installs_with_pnpm(self):
+		self.pnpm_lock()
+		self.write("yarn.lock", self.marker())
+		self.declare({"devEngines": {"packageManager": {"name": "pnpm", "version": "12.10.1"}}})
+		self.assertEqual(node_modules.install_command("suite"), PNPM_INSTALL)
+
+	def test_a_derived_pair_with_no_declaration_installs_with_pnpm(self):
+		self.pnpm_lock()
+		self.write("yarn.lock", self.marker())
+		self.assertEqual(node_modules.install_command("suite"), PNPM_INSTALL)
+
+	def test_a_pnpm_lock_alone_declaring_another_manager_is_refused(self):
+		# lib.node refuses a declaration that disagrees with the lock, derived or not.
+		self.pnpm_lock()
+		self.declare({"packageManager": "yarn@1.22.22"})
+		self.assertRefused(r"names yarn .*but its lockfile is pnpm-lock.yaml")
+
+	def test_an_unmarked_yarn_lock_is_refused_with_the_fix(self):
+		self.pnpm_lock()
+		self.write("yarn.lock", "# yarn lockfile v1\n")
+		self.assertRefused(
+			r"yarn\.lock beside pnpm-lock\.yaml is not generated from it.*pnpm-to-yarn convert"
+		)
+
+	def test_a_marker_that_names_an_earlier_pnpm_lock_is_stale(self):
+		self.pnpm_lock("lockfileVersion: '9.0'\n")
+		self.write("yarn.lock", self.marker())
+		self.pnpm_lock("lockfileVersion: '9.0'\n# bumped\n")
+		self.assertRefused(r"yarn\.lock is stale; run pnpm-to-yarn convert")
+
+	def test_the_first_marker_line_decides(self):
+		self.pnpm_lock()
+		stale = self.marker().replace(self.marker().splitlines()[1][-64:], "0" * 64)
+		self.write("yarn.lock", stale + self.marker())
+		self.assertRefused("is stale")
+
+	def test_a_marker_with_a_carriage_return_does_not_match(self):
+		self.pnpm_lock()
+		self.write("yarn.lock", self.marker().replace("\n", "\r\n"))
+		self.assertRefused("not generated from it")
+
+	def test_packagemanager_naming_pnpm_beside_a_derived_yarn_lock_is_refused(self):
+		self.pnpm_lock()
+		self.write("yarn.lock", self.marker())
+		self.declare({"packageManager": "pnpm@12.10.1"})
+		self.assertRefused(r"packageManager, which yarn 1 refuses.*devEngines\.packageManager instead")
+
+	def test_another_declared_manager_beside_a_derived_yarn_lock_is_refused(self):
+		self.pnpm_lock()
+		self.write("yarn.lock", self.marker())
+		self.declare({"packageManager": "yarn@1.22.22"})
+		self.assertRefused("names yarn .*but its lockfile is pnpm-lock.yaml")
+
+	def test_yarn_berry_declared_beside_a_derived_yarn_lock_is_refused(self):
+		self.pnpm_lock()
+		self.write("yarn.lock", self.marker())
+		self.declare({"devEngines": {"packageManager": {"name": "yarn", "version": "4.1.0"}}})
+		self.assertRefused("yarn berry")
+
+	def test_every_other_multi_lockfile_folder_is_refused(self):
+		self.pnpm_lock()
+		self.write("yarn.lock", self.marker())
+		self.write("package-lock.json", "{}\n")
+		self.assertRefused(
+			r"has package-lock\.json and pnpm-lock\.yaml and yarn\.lock; one folder installs with one package manager"
+		)
+
+	def test_a_pnpm_lock_beside_another_lock_is_refused(self):
+		# Not the derived pair, so refused as lib.node refuses it, whatever the other lock is.
+		self.pnpm_lock()
+		self.write("package-lock.json", "{}\n")
+		self.assertRefused("has package-lock.json and pnpm-lock.yaml; one folder installs")
+		self.remove("package-lock.json")
+		self.write("bun.lock", "{}\n")
+		self.assertRefused("has bun.lock and pnpm-lock.yaml; one folder installs")
+
+	def test_a_yarn_lock_beside_an_npm_or_bun_lock_is_refused(self):
+		self.write("yarn.lock", "# yarn lockfile v1\n")
+		self.write("package-lock.json", "{}\n")
+		self.assertRefused("has package-lock.json and yarn.lock; one folder installs")
+		self.remove("package-lock.json")
+		self.write("bun.lockb", "{}\n")
+		self.assertRefused("has bun.lockb and yarn.lock; one folder installs")
+
+	def test_a_bun_or_npm_lock_alone_is_refused(self):
+		# yarn 1 would resolve such an app afresh, and the shell installs from pnpm or yarn locks only.
+		self.write("bun.lock", "{}\n")
+		self.assertRefused(r"apps/suite/bun\.lock is not a lockfile the dev shell installs from")
+		self.remove("bun.lock")
+		self.write("package-lock.json", "{}\n")
+		self.assertRefused(r"apps/suite/package-lock\.json is not a lockfile the dev shell installs from")
+
+	def test_a_lockless_app_with_dependencies_is_refused(self):
+		self.declare({"dependencies": {"left-pad": "1.3.0"}})
+		self.assertRefused("has dependencies and no lockfile, so nothing says which versions")
+		self.declare({"devDependencies": {"typescript": "5.4.5"}})
+		self.assertRefused("has dependencies and no lockfile")
+		self.declare({"optionalDependencies": {"fsevents": "2.3.3"}})
+		self.assertRefused("has dependencies and no lockfile")
+
+	def test_a_lockless_app_with_empty_dependencies_is_yarns_as_before(self):
+		self.declare({"dependencies": {}, "devDependencies": {}})
+		self.assertEqual(node_modules.install_command("suite"), YARN_INSTALL)
+
+	def test_the_derivation_must_be_the_pnpm_lock_as_it_is_now(self):
+		self.pnpm_lock()
+		self.write("yarn.lock", self.marker())
+		self.assertEqual(node_modules.install_command("suite"), PNPM_INSTALL)
+		self.pnpm_lock("lockfileVersion: '9.0'\n# edited\n")
+		self.assertRefused("is stale")
 
 
 if __name__ == "__main__":
