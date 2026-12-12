@@ -1,4 +1,4 @@
-# The dev shell's pieces that come from python-devops-nix,
+# The dev shell's pieces that come from devops-nix,
 # configured for frappe-nix in one place: modules/devenv.nix, the scaffolder
 # (lib/init.nix), the bench commands (lib/bench-cli.nix) and the flake's checks
 # all take them from here.
@@ -31,11 +31,11 @@
 #   frappe-nix-banner    lib.banner.command: the welcome banner, from a JSON
 #                        spec (lib.banner.script).
 #
-#   import ./lib/shell-tools.nix { inherit pkgs; base = inputs.python-devops-nix.lib; python = cfg.python; }
+#   import ./lib/shell-tools.nix { inherit pkgs; base = inputs.devops-nix.lib; python = cfg.python; }
 {
   pkgs,
   base,
-  # The tools' interpreter (python-devops-nix docs/library.md, Python versions:
+  # The tools' interpreter (devops-nix docs/library.md, Python versions:
   # out-of-process tools). The dev shell passes the bench's, so the shell
   # carries no second one; frappe-init and the bench commands, frappe-nix's tool
   # interpreter.

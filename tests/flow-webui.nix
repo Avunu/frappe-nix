@@ -21,7 +21,7 @@
 {
   pkgs,
   checks,
-  python-devops-nix,
+  devops-nix,
   inputs,
 }:
 
@@ -34,7 +34,7 @@ let
       inherit
         pkgs
         lib
-        python-devops-nix
+        devops-nix
         srcOverrides
         ;
       python = pkgs.python314;

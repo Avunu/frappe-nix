@@ -5,7 +5,7 @@ version: 2
 # release; `chore(deps)` for frappe-nix's own dev environment, which releases nothing.
 #
 # Every ecosystem waits seven days after a release before proposing it
-# (python-devops-nix docs/conventions.md, Dependabot), so a version that is
+# (devops-nix docs/conventions.md, Dependabot), so a version that is
 # pulled or patched within the week never reaches a pull request. Security
 # updates are not held back.
 #

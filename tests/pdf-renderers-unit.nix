@@ -35,9 +35,9 @@ let
 
   stubChromium = pkgs.writeShellScriptBin "chromium" "exit 0";
   stubWkhtmltopdf = pkgs.writeShellScriptBin "wkhtmltopdf" "exit 0";
-  # The default wkhtmltopdf: python-devops-nix's pdfkiln for this system. Named
+  # The default wkhtmltopdf: devops-nix's pdfkiln for this system. Named
   # through plain below, so the check does not build it.
-  pdfkiln = self.inputs.python-devops-nix.packages.${pkgs.stdenv.hostPlatform.system}.pdfkiln;
+  pdfkiln = self.inputs.devops-nix.packages.${pkgs.stdenv.hostPlatform.system}.pdfkiln;
 
   eval =
     renderers:
@@ -151,7 +151,7 @@ in
     has "the bench wrapper puts it on PATH too" "${stubWkhtmltopdf}/bin" ${benchOf wkhtmltopdf}
     is "Liberation and Noto are in fonts.packages" "${fontsOf wkhtmltopdf}" true
     lacks "frappe-init makes no Chromium link" "chromium" ${initOf wkhtmltopdf}
-    is "the default package is python-devops-nix's pdfkiln" "${plain "${pdfOnly.services.frappe-nix.wkhtmltopdf.package}"}" "${plain "${pdfkiln}"}"
+    is "the default package is devops-nix's pdfkiln" "${plain "${pdfOnly.services.frappe-nix.wkhtmltopdf.package}"}" "${plain "${pdfkiln}"}"
     is "…and the site's unit has pdfkiln on PATH" "${onPathOf pdfOnly "${pdfkiln}/bin"}" true
     is "…and its Chromium may write its crash reporter under the unit's /tmp" "${envOf wkhtmltopdf "XDG_CONFIG_HOME"}" "/tmp"
 

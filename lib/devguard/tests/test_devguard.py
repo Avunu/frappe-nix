@@ -3,7 +3,7 @@ carries it.
 
 Run: python3 -I test_devguard.py <site-packages>
 
-<site-packages> is a virtualenv's, after python-devops-nix's
+<site-packages> is a virtualenv's, after devops-nix's
 lib.python.withGrafts put frappe_devguard in it: the devguard core
 (python/devguard) merged with lib/devguard/frappe_devguard by
 lib.devguard.mkPackage, with settings baked in. ``site.addsitedir`` runs its
@@ -12,7 +12,7 @@ exactly as in a bench. ``checks.devguard`` runs this on every interpreter
 lib/frappe-presets.json names.
 
 The core (the post-import hook, settings resolution, the patch helpers, the
-egress and mail transport guards) is python-devops-nix's and tested there,
+egress and mail transport guards) is devops-nix's and tested there,
 against a stub product. What is tested here is frappe-nix's: the names a bench
 relies on (the .pth file, the log prefix), _product.py, _frappe.py and the
 Frappe guards, with stub modules standing in for Frappe and botocore. No

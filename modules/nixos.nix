@@ -11,7 +11,7 @@
 # options below.
 #
 # With services.frappe-nix.hardening.enable, every unit it defines runs under
-# python-devops-nix's systemd sandboxing baseline (lib.nixos.hardening;
+# devops-nix's systemd sandboxing baseline (lib.nixos.hardening;
 # docs/conventions.md, Unit hardening): a read-only system but for the site's
 # directory, no capabilities, a syscall filter, no W+X memory unless a unit
 # names a profile for it. See `harden` below. On by default since 2.0.0.
@@ -29,10 +29,10 @@
 #     };
 #   };
 #
-# flake.nix applies this file to python-devops-nix's lib and flake
+# flake.nix applies this file to devops-nix's lib and flake
 # (lib.modules.importApply), so it is nixosModules.default, not this path, that a
 # host imports.
-{ base, pythonDevopsNix }:
+{ base, devopsNix }:
 {
   config,
   lib,
@@ -143,7 +143,7 @@ let
   # systemd unit's `environment=` (via siteEnv) and by the imperative
   # `bench` CLI wrapper, so a var like GIT_PYTHON_REFRESH only needs setting
   # once instead of being kept in sync by hand in two places.
-  # threadCaps: BLAS and OpenMP pools at one thread (python-devops-nix's
+  # threadCaps: BLAS and OpenMP pools at one thread (devops-nix's
   # lib.python.threadCaps). numpy, pandas or scipy, which an app may pull in,
   # otherwise size a pool to the host's CPU count on import in every worker,
   # which a request-serving process gains nothing from and which can fail
@@ -232,7 +232,7 @@ let
     // cfg.extraEnv;
 
   # The journald fields every unit this module defines carries, shared with
-  # odoo-nix and wordpress-nix (python-devops-nix's lib.journald.fields;
+  # odoo-nix and wordpress-nix (devops-nix's lib.journald.fields;
   # docs/conventions.md, Journald vocabulary): a host shipping the journal to a
   # log store labels by these, so they are a contract, not decoration.
   # APP_SERVICE is the unit's role, one of lib.journald.roles; APP_SITE the site
@@ -246,7 +246,7 @@ let
   # over /dev/log is labelled as well as its stderr.
   logFields = args: base.journald.fields ({ prefix = "frappe"; } // args);
 
-  # The sandbox for a unit this module defines: python-devops-nix's
+  # The sandbox for a unit this module defines: devops-nix's
   # lib.nixos.hardening, merged into its serviceConfig. Each key is a
   # mkDefault, so a host can relax one on one unit
   # (`systemd.services.<unit>.serviceConfig.<key> = …;`), and ReadWritePaths is
@@ -277,7 +277,7 @@ let
   ++ lib.optional (cfg.chromium.enable || cfg.wkhtmltopdf.enable) "chromium";
 
   # The system call filter of a unit that renders PDFs: the chromium profile's
-  # (python-devops-nix), with the mount group added. Chromium's namespace
+  # (devops-nix), with the mount group added. Chromium's namespace
   # sandbox chroots to /proc/self/fdinfo to drop its file-system access, and a
   # refused chroot aborts the zygote (ChrootToSelfFdinfo, under
   # Credentials::DropFileSystemAccess). chroot is in @mount, which
@@ -580,7 +580,7 @@ let
 
   # Safe deploy-time migration (ExecStart of frappe-migrate-<site>).
   #
-  # python-devops-nix's migrate flow (lib.nixos.migrate.script;
+  # devops-nix's migrate flow (lib.nixos.migrate.script;
   # docs/conventions.md, Migrate on deploy) with this module's steps:
   #
   #   check      the build marker, then the uninstalled-site guard; exit 100
@@ -839,7 +839,7 @@ let
       extension = ".sql.gz";
       verify = base.nixos.migrate.verifiers.mysqldump { inherit pkgs; };
       # The bench's own interpreter, already in the closure, when the package
-      # names it (python-devops-nix docs/library.md, Python versions); a package
+      # names it (devops-nix docs/library.md, Python versions); a package
       # built by an older frappe-nix does not.
       python = pkg.passthru.python or pkgs.python3;
     };
@@ -1445,7 +1445,7 @@ let
       # Socket mode listens on the unix socket for the proxy or tunnel in front,
       # and takes the client's address from Cloudflare's header, since a unix
       # socket has no peer address; each proxying location sets the socket
-      # header block in place of the recommended one (python-devops-nix's
+      # header block in place of the recommended one (devops-nix's
       # lib.nixos.nginx: vhost, proxy).
       vhost = base.nixos.nginx.vhost { inherit (siteCfg.nginx) socketPath; };
     in
@@ -1615,7 +1615,7 @@ let
   siteModule = types.submodule (
     { name, config, ... }:
     {
-      # python-devops-nix docs/conventions.md, Framework config blocks.
+      # devops-nix docs/conventions.md, Framework config blocks.
       imports = [
         (removedSiteOption "extraConfig" "settings")
         (removedSiteOption "extraConfigFiles" "settingsFiles")
@@ -1892,7 +1892,7 @@ in
 {
   # The module was services.frappe. It matches the devenv and flake-parts roots
   # (frappe-nix.*) now, and cannot collide with a future nixpkgs module
-  # (python-devops-nix docs/conventions.md, NixOS module path). The old name
+  # (devops-nix docs/conventions.md, NixOS module path). The old name
   # was an alias through 1.x, and is refused since 2.0.0.
   imports = [
     (lib.mkRemovedOptionModule
@@ -2061,7 +2061,7 @@ in
     };
 
     # The four options odoo-nix has under the same names and defaults
-    # (python-devops-nix's lib.nixos.migrate.options), and this module's own
+    # (devops-nix's lib.nixos.migrate.options), and this module's own
     # beside them.
     migrate =
       base.nixos.migrate.options {
@@ -2197,8 +2197,8 @@ in
 
       package = mkOption {
         type = types.package;
-        default = pythonDevopsNix.packages.${pkgs.stdenv.hostPlatform.system}.pdfkiln;
-        defaultText = lib.literalMD "`pdfkiln` from python-devops-nix, `packages.<system>.pdfkiln`";
+        default = devopsNix.packages.${pkgs.stdenv.hostPlatform.system}.pdfkiln;
+        defaultText = lib.literalMD "`pdfkiln` from devops-nix, `packages.<system>.pdfkiln`";
         description = ''
           The wkhtmltopdf the sites render PDFs with: pdfkiln, which renders
           with nixpkgs' Chromium. It reports "with patched qt", which Frappe's
@@ -2211,7 +2211,7 @@ in
       type = types.bool;
       default = true;
       description = ''
-        Sandbox every frappe-* unit with python-devops-nix's
+        Sandbox every frappe-* unit with devops-nix's
         lib.nixos.hardening: the file system read-only except the site's
         directory, no capabilities, a system call filter, private /tmp, and no
         writable-and-executable memory except for the units that run Node or a
@@ -2280,7 +2280,7 @@ in
       # Socket paths must sit in their own directory: nginx chmods its unix listen
       # sockets to 0666 and gunicorn's mode follows its umask, so neither socket
       # file gates access. The directory this module creates around it does
-      # (python-devops-nix's lib.nixos.unixSocket; see socketDirs).
+      # (devops-nix's lib.nixos.unixSocket; see socketDirs).
       assertions =
         map (socket: base.nixos.unixSocket.assertion (removeAttrs socket [ "peerCreates" ])) (
           lib.concatLists (mapAttrsToList siteSockets enabledSites)
@@ -2453,7 +2453,7 @@ in
       # elsewhere); and the access log to the journal as one JSON object per
       # request under SYSLOG_IDENTIFIER=nginx_access, the format odoo-nix sends
       # too, or off. Either way nginx no longer writes its compiled-in
-      # /var/log/nginx/access.log (python-devops-nix's lib.nixos.nginx).
+      # /var/log/nginx/access.log (devops-nix's lib.nixos.nginx).
       services.nginx = base.nixos.nginx.serviceDefaults { inherit (cfg.logging) accessLog; } // {
         # One upstream per site process that listens on a unix socket.
         upstreams =

@@ -2,7 +2,7 @@
 the uv workspace ([tool.uv.workspace] members and [tool.uv.sources]) and
 sites/apps.txt. Was bash in lib/scripts.nix.
 
-The clone is python-devops-nix's lib.sources (`frappe-nix-sources clone`), the
+The clone is devops-nix's lib.sources (`frappe-nix-sources clone`), the
 shape shell entry gives every app: a partial clone of the one branch, every
 commit and folder, only the files the checkout needs. It is made before the
 submodule exists, because the directory under apps/ is the Frappe app's name,

@@ -1,4 +1,4 @@
-# Checks for lib/bench.nix's pnpm path (python-devops-nix's lib.node over
+# Checks for lib/bench.nix's pnpm path (devops-nix's lib.node over
 # pnpm2nix) on tests/fixtures/node-pnpm: gamma is a pnpm 12 app shaped like
 # frappe/suite (devEngines pins pnpm, a two-document lock, pnpm-workspace.yaml)
 # whose frontend/ is a workspace member with no lock of its own; both carries

@@ -1,6 +1,6 @@
 """frappe-nix's own patching helpers, the ones that know Frappe.
 
-The core's helpers (python-devops-nix's ``_patch``: warn, announce, block,
+The core's helpers (devops-nix's ``_patch``: warn, announce, block,
 mark, no_op, blocking, require, require_any, user_error) know no framework.
 These do, and so are kept apart from them. Nothing here imports Frappe at
 module scope: guards run from a post-import hook, so Frappe is only ever

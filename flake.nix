@@ -41,16 +41,16 @@
     # The pieces frappe-nix shares with odoo-nix, as its lib: the dev shell's
     # tools, the NixOS module's production pieces, the container image parts,
     # the secrets toolkit, the backup fetch layer and the repository checks
-    # (https://github.com/Avunu/python-devops-nix). Its own inputs are nixpkgs
+    # (https://github.com/Avunu/devops-nix). Its own inputs are nixpkgs
     # and flake-parts, both followed, so it adds one node to the lock.
-    python-devops-nix = {
-      url = "github:Avunu/python-devops-nix/release";
+    devops-nix = {
+      url = "github:Avunu/devops-nix/release";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
     };
 
     # An app's pnpm-lock.yaml as one fetch per package, by the integrity
-    # hashes the lock carries (python-devops-nix's lib.node passes it to
+    # hashes the lock carries (devops-nix's lib.node passes it to
     # pnpm2nix's lockfile.nix). A source tree, not a flake: its own inputs
     # would only add nodes to a consumer's lock.
     pnpm2nix = {
@@ -121,7 +121,7 @@
         pkgs:
         import ./lib/init.nix {
           inherit pkgs;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         };
       # The app standards tools: packages.frappe-nix-tools, and one package and
       # app per lib/standards/tools/*.nix (`frappe-nix`, …).
@@ -129,28 +129,28 @@
         pkgs:
         import ./lib/standards/outputs.nix {
           inherit pkgs;
-          base = inputs.python-devops-nix.lib;
+          base = inputs.devops-nix.lib;
         };
-      # python-devops-nix's development shell pieces, as the dev shell has
+      # devops-nix's development shell pieces, as the dev shell has
       # them (lib/shell-tools.nix).
       shellTools =
         pkgs:
         import ./lib/shell-tools.nix {
           inherit pkgs;
-          base = inputs.python-devops-nix.lib;
+          base = inputs.devops-nix.lib;
         };
     in
     {
       flakeModules.default = ./modules/flake-module.nix;
 
       # importApply keeps the file's own path in the module system's errors.
-      # The module takes python-devops-nix's lib: the thread caps, the unit
+      # The module takes devops-nix's lib: the thread caps, the unit
       # hardening, the migrate flow, the socket and nginx pieces and the journald
-      # vocabulary it shares with odoo-nix. And python-devops-nix itself, for
+      # vocabulary it shares with odoo-nix. And devops-nix itself, for
       # packages.<system>.pdfkiln, the wkhtmltopdf the sites render PDFs with.
       nixosModules.default = nixpkgs.lib.modules.importApply ./modules/nixos.nix {
-        base = inputs.python-devops-nix.lib;
-        pythonDevopsNix = inputs.python-devops-nix;
+        base = inputs.devops-nix.lib;
+        devopsNix = inputs.devops-nix;
       };
 
       lib = {
@@ -190,7 +190,7 @@
           # database, so the deployment keeps its own restore half.
           backup-fetch = import ./lib/backup-fetch.nix {
             inherit pkgs;
-            inherit (inputs) python-devops-nix;
+            inherit (inputs) devops-nix;
           };
         }
       );
@@ -238,21 +238,21 @@
         pkgs:
         let
           inherit (pkgs) lib;
-          # Every check is registered through python-devops-nix's helper, which
-          # names it frappe-nix-<x>-check (python-devops-nix
+          # Every check is registered through devops-nix's helper, which
+          # names it frappe-nix-<x>-check (devops-nix
           # docs/conventions.md, Tests). The files under tests/ take it as
           # `checks`.
-          checks = inputs.python-devops-nix.lib.checks.mk {
+          checks = inputs.devops-nix.lib.checks.mk {
             inherit pkgs;
             product = "frappe-nix";
           };
-          # python-devops-nix's development shell pieces, as the dev shell has
+          # devops-nix's development shell pieces, as the dev shell has
           # them (lib/shell-tools.nix).
           tools = shellTools pkgs;
           inherit (standards pkgs) frappeNixTools;
           grafts = import ./lib/grafts.nix {
             inherit pkgs;
-            inherit (inputs) python-devops-nix;
+            inherit (inputs) devops-nix;
           };
           # lib/<x> with frappe_<x> as lib/grafts.nix builds it (the shared
           # _hook.py merged in), so each suite tests the package that ships.
@@ -282,7 +282,7 @@
           # own stderr, and the assertions are about the <N> prefix on every line
           # and the bench.log that is never created. The runtime's formatter is
           # rendered against the graft's, and its vendored _journald.py compared
-          # with the core the graft merges in (python-devops-nix's
+          # with the core the graft merges in (devops-nix's
           # lib.journald.module), so the two cannot drift.
           journald = checks.script "journald" { } ''
             ${graftTree "journald"}
@@ -335,7 +335,7 @@
 
           # The datadir's btrfs NOCOW attribute: set on a fresh one, reported on
           # one already holding data, and the one-off copy that fixes that.
-          # python-devops-nix's own test (lib.dbNocow), run against frappe-nix's
+          # devops-nix's own test (lib.dbNocow), run against frappe-nix's
           # command in its shape: MariaDB's datadir strategy, a server found by
           # --datadir= on its command line. Branches on the sandbox's own
           # filesystem, so it checks the real attribute on a btrfs builder and
@@ -350,7 +350,7 @@
                 ];
               }
               ''
-                bash ${inputs.python-devops-nix}/tests/db-nocow.sh \
+                bash ${inputs.devops-nix}/tests/db-nocow.sh \
                   ${lib.getExe tools.dbNocow} datadir cmdline frappe-nix \
                   2>&1 | tee "$out"
               '';
@@ -396,7 +396,7 @@
             '';
 
           # What shell entry does about apps/ (`frappe-nix-sources enter`,
-          # python-devops-nix's lib.sources): checks out a fresh clone's apps
+          # devops-nix's lib.sources): checks out a fresh clone's apps
           # once, and past that touches nothing — entry once checked out any
           # submodule it found without a checkout, re-cloning apps that had
           # been removed.
@@ -415,7 +415,7 @@
                   2>&1 | tee "$out"
               '';
 
-          # frappe-nix-repair: python-devops-nix's lib.sources repair, as this
+          # frappe-nix-repair: devops-nix's lib.sources repair, as this
           # flake configures it (tests/repair.sh).
           repair =
             checks.script "repair"
@@ -575,12 +575,12 @@
         }
         # frappe-nix.secrets as a bench declares it: the option tree, the
         # agenix-shell secret set, the rules and flake.lib.secrets that
-        # python-devops-nix's module derives from frappe-nix's names and sites.
+        # devops-nix's module derives from frappe-nix's names and sites.
         # The toolkit's own tests (agecheck, edit-secret, rekey-secrets,
-        # check-secrets, the backup fetch layer) are python-devops-nix's.
+        # check-secrets, the backup fetch layer) are devops-nix's.
         // import ./tests/secrets-module.nix { inherit self pkgs; }
         # frappe_devguard: frappe-nix's guards against the package a bench
-        # grafts, python-devops-nix's core suite on the presets' interpreters,
+        # grafts, devops-nix's core suite on the presets' interpreters,
         # and its absence from the production virtualenv (design rule 7).
         // import ./tests/devguard.nix { inherit self pkgs inputs; }
         # The names 1.x renamed, shared with odoo-nix: each old option name is
@@ -597,7 +597,7 @@
         // import ./tests/port-lease.nix { inherit pkgs checks; }
         // import ./tests/setup-requirements.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # The real mariadbd, started through the dev shell's wrapper the way
         # devenv starts it: argument order, and where its temp files go.
@@ -606,24 +606,24 @@
         # fixture bucket and a stub bench.
         // import ./tests/bench-restore.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # `bench-migrate` and `bench-offline-migrate`: the step in front of the
         # migrate, over stubs.
         // import ./tests/offline-migrate-scripts.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # The `reconcile-apps` script (issue #32, part 1): sites/apps.txt vs.
         # a site's actually-installed apps, driven against a stub bench.
         // import ./tests/reconcile-apps.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # `bench provision`: the site and its apps, over stubs.
         // import ./tests/provision.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # The asset-shadow reassert check (issue #32, part 2): the
         # assets.json invariant and its reassert hooks, standalone.
@@ -631,40 +631,40 @@
         # `bench-update --pull` over a submodule, a local app and a stray repo.
         // import ./tests/bench-update.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # `update-deps`: how it calls yarn in a bench (never writing a lock the
         # app's repository owns) and in app mode.
         // import ./tests/update-deps.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # `nix run .#relock`, in a bench and in app mode, over stubs.
         // import ./tests/relock.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # `bench-get-app` against file:// remotes: what it records.
         // import ./tests/bench-get-app.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # `bench-remove-app`, its inverse: what it tears out — with a dirty
         # .gitmodules too — and what it refuses to touch.
         // import ./tests/bench-remove-app.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # `bench-rename-app`: the bench's half of renaming an app — the checkout
         # and its clone moved, not downloaded again — and what it refuses first.
         // import ./tests/bench-rename-app.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # `bench-new-app` over a stub upstream scaffolder: what it registers.
         // import ./tests/bench-new-app.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # The bench template's dev group, built with the overrides a bench gets
         # and each tool run; the canary workflow builds it against that day's PyPI.
@@ -674,19 +674,19 @@
         # it holds to the bench-dev group.
         // import ./tests/lock-audit.nix {
           inherit pkgs checks inputs;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # On a Mac, a wheel for a newer macOS than nixpkgs' SDK rather than an
         # sdist (lib/python.nix, newerMacosWheels), over a fixture lock.
         // import ./tests/newer-macos-wheels.nix {
           inherit pkgs checks inputs;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # [tool.uv.extra-build-dependencies] from uv.lock: frappe-nix's always,
         # the template, the after-lock sync, a bench's own entries.
         // import ./tests/build-deps.nix {
           inherit pkgs checks;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # What an editable workspace member is built from in the dev shell.
         // import ./tests/editable-src.nix { inherit pkgs checks; }
@@ -694,16 +694,16 @@
         # `editables`, the production build's offline web UI, app mode's input.
         // import ./tests/flow-webui.nix {
           inherit pkgs checks inputs;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         }
         # Which apps/<x> and apps/<x>/<y> get a node lock, over a fixture tree.
         // import ./tests/node-targets.nix { inherit pkgs checks; }
         # Which lock each target builds from — its own, a fallback, a forced
         # fallback — and the notices that go with it. (The yarn.lock reader
-        # itself is python-devops-nix's lib.node, tested there.)
+        # itself is devops-nix's lib.node, tested there.)
         // import ./tests/node-locks-precedence.nix {
           inherit pkgs checks;
-          base = inputs.python-devops-nix.lib;
+          base = inputs.devops-nix.lib;
         }
         # The manifest hash of a node lock's stamp, against the Python side's.
         // import ./tests/node-stamp.nix { inherit pkgs checks; }
@@ -711,7 +711,7 @@
         # its node_modules built offline and linked into benchRoot.
         // import ./tests/node-pnpm.nix {
           inherit pkgs checks;
-          base = inputs.python-devops-nix.lib;
+          base = inputs.devops-nix.lib;
           inherit (inputs) pnpm2nix;
         }
         # link: dependencies and a frontend two levels down with its own lock:
@@ -719,7 +719,7 @@
         # yarn what Frappe's build asks.
         // import ./tests/node-links.nix {
           inherit pkgs checks;
-          base = inputs.python-devops-nix.lib;
+          base = inputs.devops-nix.lib;
         }
         # The bench workspace app mode assembles around a single app.
         // import ./tests/app-workspace.nix { inherit pkgs checks; }
@@ -737,7 +737,7 @@
           # What services.frappe-nix.migrate.offline puts in the migrate unit, on and off,
           # and the migrate flow around it.
           // import ./tests/offline-migrate-unit.nix { inherit self pkgs checks; }
-          # python-devops-nix's production pieces in the units: the sandbox and its
+          # devops-nix's production pieces in the units: the sandbox and its
           # profiles, environmentFiles, the slow query log, the socket directories.
           // import ./tests/production-unit.nix { inherit self pkgs checks; }
           # sites.<site>.settings as an RFC 42 block: the computed keys in it, a
@@ -766,13 +766,13 @@
         # its ruff config on the pinned upstream Frappe's. See dev/.
         // import ./dev/checks.nix { inherit pkgs inputs checks; }
         # The repository checks frappe-nix shares with odoo-nix
-        # (python-devops-nix docs/conventions.md, Formatter and Repository files):
+        # (devops-nix docs/conventions.md, Formatter and Repository files):
         # nixfmt-rs, statix and deadnix over the tree with statix.toml compared
         # to the shared copy, and .editorconfig, .pre-commit-config.yaml,
         # committed.toml and ruff.toml carrying the shared settings
         # (committed.toml's allowed_scopes as a set).
         // {
-          nix-lint = inputs.python-devops-nix.lib.checks.nixLint {
+          nix-lint = inputs.devops-nix.lib.checks.nixLint {
             inherit pkgs;
             src = ./.;
             product = "frappe-nix";
@@ -784,7 +784,7 @@
               "templates"
             ];
           };
-          shared-config = inputs.python-devops-nix.lib.checks.sharedConfig {
+          shared-config = inputs.devops-nix.lib.checks.sharedConfig {
             inherit pkgs;
             src = ./.;
             product = "frappe-nix";
@@ -803,7 +803,7 @@
         # The app standards checks, one file per area, and `standards-all`
         # that builds them all. See tests/standards/default.nix.
         // import ./tests/standards { inherit self pkgs inputs; }
-        # python-devops-nix's conformance checks: ci-pins, dependabot,
+        # devops-nix's conformance checks: ci-pins, dependabot,
         # check-names, env-vars, option-paths, config-blocks and command-flags
         # (its docs/conventions.md, Tests).
         // import ./tests/conventions.nix { inherit self pkgs inputs; }

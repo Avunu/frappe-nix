@@ -5,7 +5,7 @@
 # nginx. A host shipping the journal to a log store selects by these fields, so
 # a unit added without them is a unit whose logs nobody finds.
 #
-# The roles are python-devops-nix's one written list (lib.journald.roles;
+# The roles are devops-nix's one written list (lib.journald.roles;
 # docs/conventions.md, Journald vocabulary), which odoo-nix's
 # tests/module-eval.nix asserts against too: every APP_SERVICE here must be on
 # it.
@@ -93,7 +93,7 @@ let
 
   perSite = "APP_SITE=${site}";
 
-  inherit (self.inputs.python-devops-nix.lib.journald) roles;
+  inherit (self.inputs.devops-nix.lib.journald) roles;
 
   # Every APP_SERVICE the module's units carry, labelled or not by the module.
   servicesOf =

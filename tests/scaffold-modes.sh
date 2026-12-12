@@ -96,7 +96,7 @@ expect_exit "a value flag at the end of the line" 1 "--name needs a value" --ini
 expect_exit "a value flag at the end of the line, under --check" 2 "--format needs a value" --check --format
 
 echo "── renamed flags ────────────────────────────────────────────"
-# python-devops-nix docs/conventions.md, Scaffolder: --version and
+# devops-nix docs/conventions.md, Scaffolder: --version and
 # --default-site. The old names were read, with a warning, through 1.x; since
 # frappe-nix 2.0.0 each is a usage error that names the new flag.
 expect_exit "--frappe-version is refused" 1 "--frappe-version was removed in frappe-nix 2.0.0: use --version" \

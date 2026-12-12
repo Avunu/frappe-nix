@@ -69,7 +69,7 @@ In `perSystem.frappe-nix`:
 
 `devguard.mail.enable`, `devguard.mail.sender` and `devguard.mail.unmute` stay: they are the guard's own. `containers.nonRoot` stays an option, `true` by default now.
 
-The renames follow the development shell's option tree ([python-devops-nix's conventions](https://github.com/Avunu/python-devops-nix/blob/main/docs/conventions.md#the-development-shell-option-tree)): `watch` is what the shell does when a file changes, `mailpit` is the catcher as a service, `devguard` is guard policy only, and `ports` has one attribute per service. Mailpit runs whether or not the mail guard is on (`mailpit.enable`, default `true`), and `watch.python = false` keeps serving `/assets` and `/files`, as it has since the renames landed in 1.x.
+The renames follow the development shell's option tree ([devops-nix's conventions](https://github.com/Avunu/devops-nix/blob/main/docs/conventions.md#the-development-shell-option-tree)): `watch` is what the shell does when a file changes, `mailpit` is the catcher as a service, `devguard` is guard policy only, and `ports` has one attribute per service. Mailpit runs whether or not the mail guard is on (`mailpit.enable`, default `true`), and `watch.python = false` keeps serving `/assets` and `/files`, as it has since the renames landed in 1.x.
 
 ### 3. Rename the `services.frappe-nix` options
 
@@ -127,7 +127,7 @@ Evaluation stops with every removed name the bench still sets and what replaced 
 
 ### 6. Deploy the host with hardening on
 
-`services.frappe-nix.hardening.enable` is `true` by default. Every unit the module defines then runs under python-devops-nix's sandboxing baseline: `ProtectSystem=strict` with only the site's directory writable, no capabilities, a system call filter, and no writable-and-executable memory except for the units that run Node or a PDF renderer (see [The sandbox](../production/nixos-service.md#the-sandbox)). The VM tests run with it on, but a host may do something they do not:
+`services.frappe-nix.hardening.enable` is `true` by default. Every unit the module defines then runs under devops-nix's sandboxing baseline: `ProtectSystem=strict` with only the site's directory writable, no capabilities, a system call filter, and no writable-and-executable memory except for the units that run Node or a PDF renderer (see [The sandbox](../production/nixos-service.md#the-sandbox)). The VM tests run with it on, but a host may do something they do not:
 
 - **Watch the first start**: `systemctl status 'frappe-*'` and `journalctl -b -u 'frappe-*' -p err`. The services order after `frappe-migrate-<SITE>`, so check it first: a migrate that fails leaves the site in maintenance mode.
 - **A NixOS (nspawn) container** may not let a unit set up its mount namespace. The unit then fails with `226/NAMESPACE`.

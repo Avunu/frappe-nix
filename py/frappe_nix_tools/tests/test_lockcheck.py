@@ -315,7 +315,7 @@ class TestCheck(unittest.TestCase):
 		self.assertTrue(any("set a name or uid" in r for r in res.reasons()), res.reasons())
 
 	def test_yarn_corpus(self):
-		"""tests/yarn_corpus: the locks tests/standards/lockcheck.nix reads with python-devops-nix's
+		"""tests/yarn_corpus: the locks tests/standards/lockcheck.nix reads with devops-nix's
 		own lib/node/yarn-lock.nix ``parse``, at the revision flake.lock pins, and compares with
 		``nix_yarn``. Each is a yarn v1 lock to that parser (its header in the first 8 lines); a
 		lock the strict reading takes reads the same both ways, and one it refuses is a reject."""

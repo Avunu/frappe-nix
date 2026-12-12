@@ -56,7 +56,7 @@ let
       description = "attribute set of app names (OLD = NEW), each matching [a-z][a-z0-9_]*";
     };
 
-  # Per-bench port offset, 0..899, hashed from the bench name: python-devops-nix's
+  # Per-bench port offset, 0..899, hashed from the bench name: devops-nix's
   # lib.ports, which every port below comes from.
   #
   # NOT from the project path, though that is the obvious choice and is what
@@ -76,7 +76,7 @@ let
   # refuses (ports.strict). App mode also salts a linked worktree's offset with
   # its path, and FRAPPE_NIX_PORT_OFFSET picks one by hand, so two checkouts
   # rarely want the same ports in the first place; see the `ports.offset` option.
-  ports = inputs.python-devops-nix.lib.ports;
+  ports = inputs.devops-nix.lib.ports;
   portVariable = {
     label = "frappe-nix";
     variable = "FRAPPE_NIX_PORT_OFFSET";
@@ -131,7 +131,7 @@ in
       ...
     }:
     {
-      # The names 1.x renamed (python-devops-nix docs/conventions.md, Identity
+      # The names 1.x renamed (devops-nix docs/conventions.md, Identity
       # options, Restore, devguard and the development shell option tree),
       # kept as aliases until 2.0.0 and refused since.
       imports = [
@@ -173,7 +173,7 @@ in
           type = types.nullOr types.package;
           default = null;
           internal = true;
-          description = "The program `bench ui` runs (python-devops-nix's lib.tui.script), for the checks.";
+          description = "The program `bench ui` runs (devops-nix's lib.tui.script), for the checks.";
         };
 
         name = mkOption {
@@ -693,7 +693,7 @@ in
               write into a new extent — compressed first, on the compressed
               mounts btrfs desktops usually have — and every fsync into a
               filesystem transaction that other programs' saves wait behind.
-              See python-devops-nix's lib.dbNocow.
+              See devops-nix's lib.dbNocow.
 
               The attribute only reaches files created after it is set, so
               shell entry sets it on a datadir that is missing or still empty.
@@ -838,7 +838,7 @@ in
               against this bench rather than landing in a neighbouring bench's
               database. Mailpit's SMTP and UI ports stay on TCP for now: Mailpit
               can listen on unix sockets, but the mail guard's SMTP client
-              (python-devops-nix's devguard) cannot connect to one yet.
+              (devops-nix's devguard) cannot connect to one yet.
 
               Set false to keep every service on TCP, with more ports and no
               nginx. Those ports are fixed: `devenv up` refuses one that is
@@ -852,7 +852,7 @@ in
           };
         };
 
-        # python-devops-nix's lib.ports.options: worktreeSalt, offset, base and
+        # devops-nix's lib.ports.options: worktreeSalt, offset, base and
         # one port per service (`ports.http` and the rest), each derived from
         # the offset in force for the rest of the module to read. Not readOnly:
         # that would refuse the rare fixed port for one service (`lib.mkForce`),
@@ -881,7 +881,7 @@ in
                   config.frappe-nix.app.enable
                   && (import ../lib/standards/shell.nix {
                     inherit pkgs;
-                    inherit (inputs) python-devops-nix;
+                    inherit (inputs) devops-nix;
                     pyproject = config.frappe-nix.app.src + "/pyproject.toml";
                   }).optedIn;
                 saltApplies = config.frappe-nix.app.enable;
@@ -2272,7 +2272,7 @@ in
             google.enable = dg.google.enable;
             webhooks.enable = dg.webhooks.enable;
             plaid.enable = dg.plaid.enable;
-            # The shared job denylist (python-devops-nix docs/conventions.md,
+            # The shared job denylist (devops-nix docs/conventions.md,
             # Job denylist), which guards/scheduler.py enforces.
             jobs = {
               inherit (dg.jobs) enable;
@@ -2285,13 +2285,13 @@ in
         };
 
         # The graft packages (lib/grafts.nix): frappe_devguard from
-        # python-devops-nix's devguard core and lib/devguard, with
+        # devops-nix's devguard core and lib/devguard, with
         # devguardConfig baked in as _baked.json; the others with the shared
         # _hook.py. Each has its own content hash, so unrelated frappe-nix
         # edits don't churn the virtualenvs.
         grafts = import ../lib/grafts.nix {
           inherit pkgs;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         };
         devguardPkg = grafts.devguard devguardConfig;
 
@@ -2338,10 +2338,10 @@ in
           chromeHeadlessShell.link chromeHeadlessShell.package "$FRAPPE_BENCH_ROOT"
         );
 
-        # The wkhtmltopdf Frappe's classic PDF generator runs: python-devops-nix's
+        # The wkhtmltopdf Frappe's classic PDF generator runs: devops-nix's
         # pdfkiln, a drop-in that renders with Chromium (nixpkgs' chromium on Linux,
         # google-chrome on darwin).
-        pdfkiln = inputs.python-devops-nix.packages.${pkgs.stdenv.hostPlatform.system}.pdfkiln;
+        pdfkiln = inputs.devops-nix.packages.${pkgs.stdenv.hostPlatform.system}.pdfkiln;
 
         # The darwin shell's browser. google-chrome is unfree, and the bench's pkgs
         # (flake-parts', from its nixpkgs) allow no unfree package, so it comes from
@@ -2390,7 +2390,7 @@ in
             };
           inherit (inputs) pyproject-nix;
           inherit (inputs) pyproject-build-systems;
-          inherit (inputs) uv2nix python-devops-nix;
+          inherit (inputs) uv2nix devops-nix;
           extraOverrides = lib.composeManyExtensions [
             builtinOverrides
             cfg.pythonOverrides
@@ -2426,7 +2426,7 @@ in
           assert benchInfraChecks;
           import ../lib/bench.nix {
             inherit pkgs lib;
-            base = inputs.python-devops-nix.lib;
+            base = inputs.devops-nix.lib;
             inherit (inputs) pnpm2nix;
             inherit (cfg)
               python
@@ -2473,7 +2473,7 @@ in
         ) (lib.filter (a: builtins.pathExists (a.src + "/pyproject.toml")) pinnedApps);
         pinnedBenchInfra = import ../lib/bench.nix {
           inherit pkgs lib;
-          base = inputs.python-devops-nix.lib;
+          base = inputs.devops-nix.lib;
           inherit (inputs) pnpm2nix;
           inherit (cfg)
             python
@@ -2526,7 +2526,7 @@ in
 
         secretsTools = import ../lib/secrets.nix {
           inherit pkgs;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
           cfg = secretsCfg;
         };
 
@@ -2537,16 +2537,16 @@ in
         # and the rest empty otherwise. See lib/standards/shell.nix.
         standardsShell = import ../lib/standards/shell.nix {
           inherit pkgs;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
           pyproject = cfg.app.src + "/pyproject.toml";
         };
 
-        # python-devops-nix's development shell pieces,
+        # devops-nix's development shell pieces,
         # configured for frappe-nix: see lib/shell-tools.nix. On the bench's
         # own interpreter, so the shell carries no second Python.
         shellTools = import ../lib/shell-tools.nix {
           inherit pkgs;
-          base = inputs.python-devops-nix.lib;
+          base = inputs.devops-nix.lib;
           inherit (cfg) python;
         };
 
@@ -2555,7 +2555,7 @@ in
 
         scripts = import ../lib/scripts.nix {
           inherit lib pkgs;
-          base = inputs.python-devops-nix.lib;
+          base = inputs.devops-nix.lib;
           inherit (benchInfra) appsWithNode;
           benchBin = "${pythonEnvs.devPythonEnv}/bin/bench";
           secrets = secretsTools;
@@ -2577,7 +2577,7 @@ in
           restore = cfg.restore // {
             fetch = lib.getExe backupFetch;
             # Sourced by bench-restore at the moment it needs the credentials,
-            # not by enterShell: see loadSecrets in python-devops-nix's
+            # not by enterShell: see loadSecrets in devops-nix's
             # lib.secrets.tools for why.
             loadSecrets = lib.optionalString secretsTools.enabled (
               secretsTools.loadSecrets config.agenix-shell.installationScript
@@ -2625,14 +2625,14 @@ in
         # Python bench commands ship in.
         standardsOutputs = import ../lib/standards/outputs.nix {
           inherit pkgs;
-          base = inputs.python-devops-nix.lib;
+          base = inputs.devops-nix.lib;
         };
 
-        # The object-store half of `bench restore`: python-devops-nix's backup
+        # The object-store half of `bench restore`: devops-nix's backup
         # fetch layer with frappe-nix's layout. See lib/backup-fetch.nix.
         backupFetch = import ../lib/backup-fetch.nix {
           inherit pkgs;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
         };
 
         # Keeps `bench update` importable — see lib/bench-patches.nix for the
@@ -2657,7 +2657,7 @@ in
         # lib/offline-migrate.py.
         ptOscTool = import ../lib/offline-migrate.nix { inherit pkgs; };
 
-        # Keeps the MariaDB datadir off btrfs copy-on-write: python-devops-nix's
+        # Keeps the MariaDB datadir off btrfs copy-on-write: devops-nix's
         # lib.dbNocow (lib/shell-tools.nix) and the mariadb.noCow option.
         dbNocowTool = shellTools.dbNocow;
 
@@ -2665,7 +2665,7 @@ in
         # relock where the bench has the managed block (lib/build-deps.nix).
         buildDepsTools = import ../lib/build-deps.nix {
           inherit pkgs;
-          inherit (inputs) python-devops-nix;
+          inherit (inputs) devops-nix;
           extra = cfg.pythonBuildDependencies;
         };
         buildDepsSyncBin = "${buildDepsTools.sync}/bin/frappe-nix-build-deps-sync";
@@ -2695,7 +2695,7 @@ in
         runtimeDeclared = builtins.elem "frappe-runtime" pythonEnvs.rootDepNames;
         runtimeActive = cfg.runtime.enable && runtimeDeclared;
 
-        # The dev-shell welcome banner: python-devops-nix's lib.banner, which
+        # The dev-shell welcome banner: devops-nix's lib.banner, which
         # renders this spec with rich (nixpkgs' rich for cfg.python, kept out
         # of the bench's own environment). What is only known when the shell
         # starts is an @name@ placeholder, filled in enterShell (bannerVars).
@@ -2838,12 +2838,12 @@ in
         # while the bench runs, else the preferred one.
         mailpitUi = "Mailpit (http://${mp.host}:@mailUi@)";
 
-        # The menu (`bench ui`): python-devops-nix's lib.tui. It runs on its own
+        # The menu (`bench ui`): devops-nix's lib.tui. It runs on its own
         # interpreter (textual, on the bench's Python), isolated from the
         # bench's environment, and changes nothing itself: every action is a
         # `bench …` command line it shows first. The store, lib/tui's
         # frappe_nix_tui, is a bench's: an app's siblings are flake inputs.
-        tuiBase = inputs.python-devops-nix.lib.tui;
+        tuiBase = inputs.devops-nix.lib.tui;
         tuiCommand = tuiBase.command {
           inherit pkgs;
           inherit (cfg) python;
@@ -3417,7 +3417,7 @@ in
           in
           {
             # devenv's own "Name of the project": the shell and frappe-nix name
-            # the project the same way (python-devops-nix docs/conventions.md,
+            # the project the same way (devops-nix docs/conventions.md,
             # Identity options).
             name = lib.mkDefault cfg.name;
 
@@ -3504,9 +3504,9 @@ in
             };
 
             # BLAS and OpenMP pools at one thread, as production has them
-            # (python-devops-nix's lib.python.threadCaps; modules/nixos.nix).
+            # (devops-nix's lib.python.threadCaps; modules/nixos.nix).
             env =
-              inputs.python-devops-nix.lib.python.threadCaps
+              inputs.devops-nix.lib.python.threadCaps
               // {
                 DEV_SERVER = "1";
                 FRAPPE_ENV_TYPE = "development";
@@ -3539,7 +3539,7 @@ in
                 FRAPPE_NIX_KEEP_GOING = "1";
                 # The shell's statement that devguard is on (devguard.enable),
                 # for frappe-nix's own tools, as odoo-nix's ODOO_NIX_DEVGUARD
-                # (python-devops-nix docs/conventions.md, Tool-owned variables).
+                # (devops-nix docs/conventions.md, Tool-owned variables).
                 # frappe_devguard does not read it; FRAPPE_DEVGUARD_* is its
                 # own.
                 FRAPPE_NIX_DEVGUARD = if dg.enable then "1" else "0";
@@ -3667,7 +3667,7 @@ in
                 # removal, a stray nested repo — and touch none of those. Shell
                 # entry runs on every `nix develop` and direnv reload; past a
                 # clone's first entry, only you, or `bench update --pull`, move
-                # a submodule. python-devops-nix's lib.sources (lib/shell-tools.nix);
+                # a submodule. devops-nix's lib.sources (lib/shell-tools.nix);
                 # it always exits 0.
                 ${ciMode.unlessCi ''${lib.getExe shellTools.sources} enter "$FRAPPE_BENCH_ROOT" || true''}
 
@@ -3781,7 +3781,7 @@ in
                   _port="$(${lib.getExe portLease.command} web 2>/dev/null || true)"
                   _mail_ui="$(${lib.getExe portLease.command} mailpit_ui 2>/dev/null || true)"
 
-                  ${inputs.python-devops-nix.lib.banner.script {
+                  ${inputs.devops-nix.lib.banner.script {
                     inherit pkgs;
                     inherit (shellTools) banner;
                     spec = bannerSpec;
@@ -3879,7 +3879,7 @@ in
 
             # Mailpit keeps its SMTP and UI ports on TCP. It can listen on unix
             # sockets (`unix:<path>:<mode>`), but the mail guard's SMTP client,
-            # python-devops-nix's devguard, cannot connect to one yet; moving
+            # devops-nix's devguard, cannot connect to one yet; moving
             # both there, with the UI behind nginx, is a later step.
             #
             # devenv's module declares the two ports (the CLI's allocator starts

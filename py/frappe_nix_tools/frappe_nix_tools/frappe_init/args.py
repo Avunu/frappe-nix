@@ -12,7 +12,7 @@ documented ones (docs/reference/scaffolder.md) and neither parser can say them:
     is known, outside app mode.
 
 ``--frappe-version`` and ``--site`` are the names ``--version`` and
-``--default-site`` had before python-devops-nix docs/conventions.md (Scaffolder: version flag;
+``--default-site`` had before devops-nix docs/conventions.md (Scaffolder: version flag;
 Identity options). Read, with a warning, through 1.x, they are usage errors that name the
 new flag since frappe-nix 2.0.0. The one exception is a 1.x ``frappe-nix sync`` handing over
 to the ``frappe-init`` a 2.x lock pins (``FRAPPE_NIX_SYNC_REEXEC=1``): that line still has the
@@ -77,7 +77,7 @@ With a terminal and no flags you are prompted for what is missing.
 
 DEFAULT_COMMIT_MSG = "chore: migrate bench to frappe-nix"
 
-#: A flag removed in frappe-nix 2.0.0 → its name now (python-devops-nix
+#: A flag removed in frappe-nix 2.0.0 → its name now (devops-nix
 #: docs/conventions.md, Scaffolder).
 REMOVED = {"--frappe-version": "--version", "--site": "--default-site"}
 

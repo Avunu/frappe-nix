@@ -324,7 +324,7 @@ def _more(items: list[str]) -> str:
 
 
 # A relock's yarn.lock, read strictly. Three programs read it after the push: the offline mirror
-# (python-devops-nix lib/node/yarn-lock.nix: its own line regexes, last field wins), nixpkgs'
+# (devops-nix lib/node/yarn-lock.nix: its own line regexes, last field wins), nixpkgs'
 # fixup-yarn-lock and yarn (@yarnpkg/lockfile's tokenizer). A line one of them reads and the
 # others skip is how a lock can say one thing to this check and another to the build, so a lock
 # that is not exactly the shape yarn writes is refused rather than read the lenient way.
@@ -342,7 +342,7 @@ _STRICT_FIELD = re.compile(
 _STRICT_DEPS = re.compile(r"  (?:dependencies|optionalDependencies):")
 _STRICT_DEP = re.compile(rf'    (?:{_QUOTED}|{_BARE}) (?:"[^"\\\x00-\x1f\x7f]*"|{_BARE})')
 # lib/node/yarn-lock.nix's keyOf and fieldOf, as builtins.match applies them (whole line). Copied,
-# so tests/standards/lockcheck.nix runs that file's `parse`, at the python-devops-nix revision
+# so tests/standards/lockcheck.nix runs that file's `parse`, at the devops-nix revision
 # flake.lock pins, over tests/yarn_corpus and the shipped seeds and compares it with nix_yarn.
 _NIX_KEY = re.compile(r"([^ \t#].*):[ \t]*", re.S)
 _NIX_FIELD = re.compile(r'  (resolved|integrity|version) "?([^"]*)"?[ \t]*', re.S)

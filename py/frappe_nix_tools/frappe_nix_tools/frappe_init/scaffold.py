@@ -52,14 +52,14 @@ def require_version(st: Run) -> None:
 def clone_app(st: Run, url: str, name: str) -> None:
 	"""A partial clone of the preset's branch, or the remote's default when it
 	has none, in the shape shell entry's first checkout makes: every commit and
-	folder, only the files the checkout needs (python-devops-nix's lib.sources,
+	folder, only the files the checkout needs (devops-nix's lib.sources,
 	`frappe-nix-sources clone`). `git clone -b` rather than `submodule add -b`,
 	which honours only the remote's default branch; registration comes later, in
 	the pipeline.
 	"""
 	if st.config.sources is None:
 		ui.die(
-			"this frappe-init was built without python-devops-nix's sources command; run it as `nix run github:Avunu/frappe-nix`"
+			"this frappe-init was built without devops-nix's sources command; run it as `nix run github:Avunu/frappe-nix`"
 		)
 	path = f"apps/{name}"
 	branch = st.p.branch

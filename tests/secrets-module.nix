@@ -2,7 +2,7 @@
 # flake module in a fixture flake built with frappe-nix's own lib.mkFlake.
 #
 # The toolkit itself (the schema, agecheck, the scripts, the module's option
-# tree) is python-devops-nix's and tested there. What is frappe-nix's is the
+# tree) is devops-nix's and tested there. What is frappe-nix's is the
 # call: the option path, the `frappe_` variable names, `sites` as a group with
 # its three roles, host keys on every site secret, and flake.lib.secrets (and
 # not frappeSecrets, its 1.x alias). Those are what a bench's .age paths, its
@@ -11,7 +11,7 @@
 { self, pkgs }:
 let
   inherit (pkgs) lib;
-  checks = self.inputs.python-devops-nix.lib.checks.mk {
+  checks = self.inputs.devops-nix.lib.checks.mk {
     inherit pkgs;
     product = "frappe-nix";
   };
