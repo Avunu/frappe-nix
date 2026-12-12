@@ -9,6 +9,11 @@ off is ``skipped``, with the reason), and exits 1 when any step failed, after ru
 of them. A step that needs a file the app lacks (``.pre-commit-config.yaml``,
 ``tools/pyproject.toml``, a ``package.json`` script) is skipped too.
 
+A script or ``frappe-types`` step runs through the app's package manager: ``yarn -s <name>``, or
+``pnpm -s run <name>`` (``pnpm -s exec frappe-types``) for an app whose lock is ``pnpm-lock.yaml``.
+The step lines below give the yarn form. ``FRAPPE_PATH`` is installed with the manager its own
+lock names.
+
 lint
   sync-check     ``frappe-nix sync --check`` (``--expect-rev`` when given): always
   dependabot-cooldown  [dependabot] every ``.github/dependabot.yml`` entry has a ``cooldown``
@@ -166,6 +171,22 @@ def frappe_nix(*args: str) -> list[str]:
 	return [sys.executable, "-I", "-c", boot, *args]
 
 
+def manager(root: Path) -> str:
+	"""The package manager that installs the app at ``root``: pnpm where its lock is a
+	``pnpm-lock.yaml`` (lib/bench.nix), yarn otherwise."""
+	return "pnpm" if (root / "pnpm-lock.yaml").is_file() else "yarn"
+
+
+def run_script(root: Path, name: str) -> list[str]:
+	"""The command that runs the app's package script ``name`` through its manager."""
+	return ["pnpm", "-s", "run", name] if manager(root) == "pnpm" else ["yarn", "-s", name]
+
+
+def run_bin(root: Path, *args: str) -> list[str]:
+	"""The command that runs a package binary, such as ``frappe-types``, through the app's manager."""
+	return ["pnpm", "-s", "exec", *args] if manager(root) == "pnpm" else ["yarn", "-s", *args]
+
+
 def gen_registry(app: AppConfig, bench: Path, *, check: bool = True) -> list[str]:
 	"""The doctypes step's ``frappe-types gen-registry … --check`` over the mini-bench ``bench``;
 	without ``check``, the same command writes ``types/doctypes.d.ts`` (relock-plan, §4.5).
@@ -178,7 +199,7 @@ def gen_registry(app: AppConfig, bench: Path, *, check: bool = True) -> list[str
 	}
 	major = int(app.cfg["frappe-major"])
 	siblings = [s["name"] for s in context.siblings(app.cfg, major, required) if s["required"]]
-	cmd = ["yarn", "-s", "frappe-types", "gen-registry", "--bench", str(bench), "--app", app.app]
+	cmd = run_bin(app.root, "frappe-types", "gen-registry", "--bench", str(bench), "--app", app.app)
 	if siblings:
 		cmd += ["--include-siblings", ",".join(siblings)]
 	return [*cmd, "--out", DOCTYPES, *(["--check"] if check else [])]
@@ -385,7 +406,7 @@ def lint(g: Gate) -> None:
 		g.step("ratchet", "", lambda: ok(g.run(*frappe_nix("ratchet", "--base", base))))
 
 	if "ci:lint" in scripts(root):
-		g.step("ci-lint", "", lambda: ok(g.run("yarn", "-s", "ci:lint")))
+		g.step("ci-lint", "", lambda: ok(g.run(*run_script(g.root, "ci:lint"))))
 	else:
 		g.skip("ci-lint", "", "package.json has no ci:lint script")
 
@@ -441,9 +462,20 @@ def typecheck(g: Gate) -> None:
 
 		def frappe_node_modules() -> tuple[str, str]:
 			fp, why = writable_frappe(g)
-			code = g.run(
-				"yarn", "--cwd", fp, "install", "--frozen-lockfile", "--ignore-scripts", "--non-interactive"
-			)
+			# The frappe tree is installed with the manager its own lock names.
+			if (Path(fp) / "pnpm-lock.yaml").is_file():
+				argv = ["pnpm", "--dir", fp, "install", "--frozen-lockfile", "--ignore-scripts"]
+			else:
+				argv = [
+					"yarn",
+					"--cwd",
+					fp,
+					"install",
+					"--frozen-lockfile",
+					"--ignore-scripts",
+					"--non-interactive",
+				]
+			code = g.run(*argv)
 			return ("failed", f"exit {code}") if code else ("ok", why)
 
 		g.step("frappe-node-modules", "typescript", frappe_node_modules)
@@ -453,7 +485,7 @@ def typecheck(g: Gate) -> None:
 	elif "typecheck" not in pkg:
 		g.skip("typecheck", "typescript", "package.json has no typecheck script")
 	else:
-		g.step("typecheck", "typescript", lambda: ok(g.run("yarn", "-s", "typecheck")))
+		g.step("typecheck", "typescript", lambda: ok(g.run(*run_script(root, "typecheck"))))
 
 	if not (ts_on and g.cfg("typescript.check-js", False)):
 		g.skip("unchecked-js", "typescript", "typescript.check-js is off")
@@ -471,7 +503,7 @@ def typecheck(g: Gate) -> None:
 		def js_unit() -> tuple[str, str]:
 			if not globs.select(["test/unit/**/*.test.ts"], tracked):
 				return "failed", "test:unit exists, but no test/unit/**/*.test.ts is tracked"
-			return ok(g.run("yarn", "-s", "test:unit"))
+			return ok(g.run(*run_script(root, "test:unit")))
 
 		g.step("js-unit", "tests", js_unit)
 
@@ -515,10 +547,7 @@ def typecheck(g: Gate) -> None:
 			"typescript",
 			lambda: ok(
 				g.run(
-					"yarn",
-					"-s",
-					"frappe-types",
-					"audit-consumer",
+					*run_bin(root, "frappe-types", "audit-consumer"),
 					"--app",
 					".",
 					"--strict",
@@ -534,7 +563,7 @@ def typecheck(g: Gate) -> None:
 		def advisory() -> tuple[str, str]:
 			try:
 				help_text = subprocess.run(
-					["yarn", "-s", "frappe-types", "--help"],
+					run_bin(root, "frappe-types", "--help"),
 					cwd=root,
 					env=g.env,
 					capture_output=True,
@@ -545,7 +574,7 @@ def typecheck(g: Gate) -> None:
 				help_text = ""
 			if "audit-consumer" not in help_text:
 				return "skipped", "this frappe-types has no audit-consumer"
-			code = g.run("yarn", "-s", "frappe-types", "audit-consumer", "--app", ".")
+			code = g.run(*run_bin(root, "frappe-types", "audit-consumer", "--app", "."))
 			if code != 0 and g.fmt == "github":
 				print(
 					"::notice title=audit-consumer::advisory: findings above (typescript.audit-consumer is off)"
@@ -555,7 +584,7 @@ def typecheck(g: Gate) -> None:
 		g.step("audit-consumer", "typescript", advisory)
 
 	if "ci:typecheck" in pkg:
-		g.step("ci-typecheck", "", lambda: ok(g.run("yarn", "-s", "ci:typecheck")))
+		g.step("ci-typecheck", "", lambda: ok(g.run(*run_script(root, "ci:typecheck"))))
 	else:
 		g.skip("ci-typecheck", "", "package.json has no ci:typecheck script")
 

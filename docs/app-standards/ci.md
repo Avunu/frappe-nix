@@ -34,6 +34,8 @@ The required checks a ruleset lists are computed from the same set of gates (see
 
 Every step runs, and the gate fails after the last one if any failed. A step whose module is off, or whose file the app doesn't have, is reported as `skipped` with the reason.
 
+A script or `frappe-types` step runs through the app's package manager: `yarn -s <name>` in an app whose lock is a `yarn.lock`, and `pnpm -s run <name>` (`pnpm -s exec frappe-types`) in one whose lock is `pnpm-lock.yaml`. The table gives the yarn form. `FRAPPE_PATH` is installed with the manager its own lock names.
+
 | Step | Module | What |
 |---|---|---|
 | sync-check | (always) | `frappe-nix sync --check`: the managed files match what this frappe-nix renders. In CI it also checks the installed tool is the revision `flake.lock` pins (`--expect-rev`). |
