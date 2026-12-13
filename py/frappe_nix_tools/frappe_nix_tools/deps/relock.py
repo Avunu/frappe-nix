@@ -1,6 +1,6 @@
 """``relock`` (``nix run .#relock`` outside the dev shell): regenerate what a
 repository commits on frappe-nix's behalf. frappe-nix's one consumer-facing
-relock (python-devops-nix docs/conventions.md, Relock). Was bash in
+relock (devops-nix docs/conventions.md, Relock). Was bash in
 modules/devenv.nix and lib/relock.nix;
 tests/relock.sh is its acceptance suite.
 

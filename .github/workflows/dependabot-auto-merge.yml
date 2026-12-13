@@ -1,7 +1,7 @@
 name: Dependabot auto-merge
 
 # frappe-nix's own Dependabot pull requests (docs/app-standards/spec.md §4.10), through
-# python-devops-nix's reusable workflows (its docs/conventions.md, CI), with github_actions
+# devops-nix's reusable workflows (its docs/conventions.md, CI), with github_actions
 # excluded and the key jobs' actions under review-dependencies. Dependabot's github-actions
 # entry moves the pins below, and a PR that does is held.
 #
@@ -29,7 +29,7 @@ name: Dependabot auto-merge
 # and updates the branches, so a merge raises a push that starts check.yml and release.yml on
 # main, and an updated branch starts its checks. Without it, GITHUB_TOKEN: the merge raises no
 # push (release.yml's daily cron catches up), and the workflows main requires are dispatched
-# on each updated branch. The key goes only to python-devops-nix at e76d5d8 (#72) or a later
+# on each updated branch. The key goes only to devops-nix at e76d5d8 (#72) or a later
 # pin that tests/standards/ci.nix names: there every job of both workflows runs on
 # GitHub-hosted ubuntu-latest, the job that mints the token checks nothing out and runs only
 # create-github-app-token and gh, and it runs only when two jobs without the key agree
@@ -61,7 +61,7 @@ jobs:
     permissions:
       contents: write # gh pr merge --auto
       pull-requests: write # gh pr merge --auto
-    uses: Avunu/python-devops-nix/.github/workflows/dependabot-auto-merge.yml@19c28d07fc29d5d9495893eea65251ebad0baba1 # python-devops-nix v1.8.0
+    uses: Avunu/devops-nix/.github/workflows/dependabot-auto-merge.yml@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
     with:
       # Backstops to the `if:` above: a github-actions bump never auto-merges, and a diff that
       # touches a workflow or action file, or a `uses:` of an action or workflow that runs with
@@ -71,7 +71,7 @@ jobs:
         actions/create-github-app-token actions/checkout actions/download-artifact
         actions/upload-artifact astral-sh/setup-uv dependabot/fetch-metadata
         googleapis/release-please-action DeterminateSystems/nix-installer-action
-        Avunu/python-devops-nix
+        Avunu/devops-nix
     # A Dependabot run sees only Dependabot secrets: the App's ID may be one too.
     secrets:
       APP_ID: ${{ vars.AVUNU_CI_APP_ID || secrets.AVUNU_CI_APP_ID }}
@@ -114,7 +114,7 @@ jobs:
       contents: write # update-branch without the App
       pull-requests: write # update-branch
       actions: write # without the App, dispatch the required checks on the new head
-    uses: Avunu/python-devops-nix/.github/workflows/dependabot-update-branches.yml@19c28d07fc29d5d9495893eea65251ebad0baba1 # python-devops-nix v1.8.0
+    uses: Avunu/devops-nix/.github/workflows/dependabot-update-branches.yml@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
     with:
       # Without the App: the workflows of the checks main requires ("flake", "build / Check"),
       # and pr-policy.

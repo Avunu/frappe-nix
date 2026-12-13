@@ -161,7 +161,7 @@ let
     (import ../../lib/scripts.nix (
       {
         inherit lib pkgs;
-        base = inputs.python-devops-nix.lib;
+        base = inputs.devops-nix.lib;
         appsWithNode = [ ];
         pythonBin = "${stubEnv}/bin/python";
         benchBin = "${stubEnv}/bin/bench";
@@ -368,7 +368,7 @@ in
     export STATE="$PWD/state"
     mkdir -p "$STATE" site/bench/sites "site/sites/${site}"
     echo '{"db_password": "x"}' > "site/sites/${site}/site_config.json"
-    # The unit's command is python-devops-nix's migrate flow, whose JSON
+    # The unit's command is devops-nix's migrate flow, whose JSON
     # configuration names this module's steps. Each of those, and the
     # configuration, with the site directory filled in.
     flow="$(grep -o '/nix/store/[^"]*\.json' ${migrateScript} | head -1)"

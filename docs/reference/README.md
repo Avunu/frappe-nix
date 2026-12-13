@@ -74,7 +74,7 @@ frappe-nix.lib.mkFlake { inherit inputs; } flakeConfig
 
 ### `lib.overrides`
 
-Every bench gets python-devops-nix's `lib.python.overrides`, the fixes frappe-nix and odoo-nix share for packages that need a system library: `psycopg2`, `python-ldap` (with OpenLDAP 2.5's `ldap_r` link fix), `lxml`, `pycups`, `python-magic`, `pyvips` and `cairocffi`. A build fix applies only where the package builds from its sdist; a fix to where a package dlopens its library (`python-magic`, `pyvips`, `cairocffi`) patches the installed files, so it reaches a wheel too. Nothing to add.
+Every bench gets devops-nix's `lib.python.overrides`, the fixes frappe-nix and odoo-nix share for packages that need a system library: `psycopg2`, `python-ldap` (with OpenLDAP 2.5's `ldap_r` link fix), `lxml`, `pycups`, `python-magic`, `pyvips` and `cairocffi`. A build fix applies only where the package builds from its sdist; a fix to where a package dlopens its library (`python-magic`, `pyvips`, `cairocffi`) patches the installed files, so it reaches a wheel too. Nothing to add.
 
 `lib.overrides.mysqlclient` is frappe-nix's own, wired in automatically from `mariadb.package`. A bench's `pythonOverrides` layer on top of both.
 

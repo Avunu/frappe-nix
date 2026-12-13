@@ -38,7 +38,7 @@ from frappe_nix_tools.frappe_init.template import (
 #: More files than this to stage usually means .gitignore is wrong.
 STAGE_LIMIT = 20000
 
-#: lib/build-deps.nix's `sync`, on PATH when lib/init.nix was given python-devops-nix.
+#: lib/build-deps.nix's `sync`, on PATH when lib/init.nix was given devops-nix.
 BUILD_DEPS_SYNC = "frappe-nix-build-deps-sync"
 
 

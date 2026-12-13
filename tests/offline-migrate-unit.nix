@@ -3,7 +3,7 @@
 #
 # Pure evaluation of two NixOS configurations against a stub bench that is never
 # built, like tests/logging-fields.nix; the migrate step is rendered and read
-# back. The unit's ExecStart is python-devops-nix's migrate flow
+# back. The unit's ExecStart is devops-nix's migrate flow
 # (lib.nixos.migrate.script), and its configuration names the steps; `.migrate`
 # is this module's. The migrate itself is not run: tests/migrate-rollback.nix
 # covers the snapshot and rollback around it, and tests/test_offline_migrate.py
@@ -57,7 +57,7 @@ let
       ];
     }).config;
 
-  # The migrate command (python-devops-nix's lib.nixos.migrate.script) names its
+  # The migrate command (devops-nix's lib.nixos.migrate.script) names its
   # JSON configuration, and that names the steps.
   scriptOf = config: config.systemd.services."frappe-migrate-${site}".serviceConfig.ExecStart;
 
@@ -107,7 +107,7 @@ in
     lacks "no percona-toolkit" "FRAPPE_NIX_OFFLINE_MIGRATE_PT_OSC" "$off"
     has "bench migrate still runs" "running bench migrate" "$off"
 
-    echo "the flow around it (python-devops-nix's migrate script):"
+    echo "the flow around it (devops-nix's migrate script):"
     flow="$(grep -o '/nix/store/[^"]*\.json' ${off} | head -1)"
     eq() { if [ "$2" = "$3" ]; then ok "$1"; else no "$1 (expected '$2', got '$3')"; fi; }
     eq "its messages are frappe-migrate(<site>)" "frappe-migrate ${site}" "$(jq -r '"\(.label) \(.target)"' "$flow")"

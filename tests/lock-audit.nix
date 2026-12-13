@@ -1,4 +1,4 @@
-# Checks for the lock audit as frappe-nix calls it (lib/python.nix): python-devops-nix's
+# Checks for the lock audit as frappe-nix calls it (lib/python.nix): devops-nix's
 # lib.python.lockAudit with frappe-nix's label and bench relock advice — the
 # preflight that turns a stale uv.lock into a sentence rather than an
 # "attribute 'x' missing" inside uv2nix's resolver. The base tests the function
@@ -14,7 +14,7 @@
 {
   pkgs,
   checks,
-  python-devops-nix,
+  devops-nix,
   inputs,
 }:
 
@@ -23,7 +23,7 @@ let
 
   audit =
     args:
-    python-devops-nix.lib.python.lockAudit (
+    devops-nix.lib.python.lockAudit (
       {
         label = "frappe-nix";
         relock = import ../lib/relock-advice.nix;
@@ -78,7 +78,7 @@ let
   envsOf =
     dir:
     import ../lib/python.nix {
-      inherit pkgs lib python-devops-nix;
+      inherit pkgs lib devops-nix;
       python = pkgs.python314;
       workspaceRoot = dir;
       name = "lock-audit-bench-dev";

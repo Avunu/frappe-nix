@@ -72,7 +72,7 @@ Frappe migrations perform DDL (`CREATE` and `ALTER TABLE`), which auto-commits i
 
 With `migrate.offline.enable`, step 3 is preceded by an online alteration of the large tables the migrate is about to alter, under the same snapshot and maintenance mode. A failure there takes the failure path in step 5. See [Migrate large tables online](../development/online-migrations.md).
 
-The flow is [python-devops-nix](https://github.com/Avunu/python-devops-nix)'s, the one odoo-nix runs too (its `lib.nixos.migrate`); the steps in it are this module's. Its messages read `frappe-migrate(<SITE>): …`, and the errors are at priority `err`.
+The flow is [devops-nix](https://github.com/Avunu/devops-nix)'s, the one odoo-nix runs too (its `lib.nixos.migrate`); the steps in it are this module's. Its messages read `frappe-migrate(<SITE>): …`, and the errors are at priority `err`.
 
 The unit runs as the `frappe` user with the site's own database credentials, so it needs no database root and works for both locally created and externally managed databases.
 

@@ -1,4 +1,4 @@
-# Checks for lib/bench.nix's pnpm path (python-devops-nix's lib.node over
+# Checks for lib/bench.nix's pnpm path (devops-nix's lib.node over
 # pnpm2nix) on tests/fixtures/node-pnpm: gamma is a pnpm 12 app shaped like
 # frappe/suite (devEngines pins pnpm, a two-document lock, pnpm-workspace.yaml)
 # whose frontend/ is a workspace member with no lock of its own; both carries
@@ -6,7 +6,7 @@
 # node_modules is built for real, offline, from the two registry tarballs its
 # lock names, and linked into benchRoot.
 #
-# delta, stale and managed exercise the derived pair (python-devops-nix's
+# delta, stale and managed exercise the derived pair (devops-nix's
 # pnpm-to-yarn): delta's yarn.lock carries the marker of its pnpm lock and is
 # accepted; stale's marker names a lock since changed; managed declares pnpm in
 # packageManager beside a derived yarn.lock. Each refusal's message is lib.node's

@@ -1,4 +1,4 @@
-# `bench ui` (python-devops-nix's lib.tui), over the IDE test's fixture bench
+# `bench ui` (devops-nix's lib.tui), over the IDE test's fixture bench
 # (tests/ide.nix):
 #
 #   tui           tests/test_tui.py on the menu the shell builds: its spec, the
@@ -14,7 +14,7 @@
 }:
 
 let
-  checks = inputs.python-devops-nix.lib.checks.mk {
+  checks = inputs.devops-nix.lib.checks.mk {
     inherit pkgs;
     product = "frappe-nix";
   };
@@ -35,7 +35,7 @@ let
     (import ../lib/scripts.nix {
       inherit (pkgs) lib;
       inherit pkgs;
-      base = inputs.python-devops-nix.lib;
+      base = inputs.devops-nix.lib;
       appMode = true;
       appsWithNode = [ ];
       tui = "/menu";

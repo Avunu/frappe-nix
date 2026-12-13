@@ -24,7 +24,7 @@ name: check
 # this workflow on its release PR without inputs, and gets `lint` and `flake` alone.
 #
 # A failed `flake` or VM test uploads the failed derivations and the end of their logs, and
-# `report` comments them, with every job's result, on the pull request (python-devops-nix's
+# `report` comments them, with every job's result, on the pull request (devops-nix's
 # nix-failures and check-report actions). A passing run only edits an earlier comment.
 #
 # Every job that uses nix sets up magic-nix-cache on a GitHub-hosted runner, so a run reuses what
@@ -119,7 +119,7 @@ jobs:
       # --no-build` cannot build and fails on with "path ... is not valid". `nix eval` can, so
       # realise those sources first and the evaluation below finds them in the store.
       # So does a pnpm lock: pnpm2nix reads it through a derivation that converts
-      # it to JSON (python-devops-nix's lib.node), which tests/node-pnpm.nix
+      # it to JSON (devops-nix's lib.node), which tests/node-pnpm.nix
       # evaluates.
       - name: Fetch what the dev shell imports from derivation
         run: |
@@ -167,7 +167,7 @@ jobs:
             | tee -a "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/python-devops-nix/.github/actions/nix-failures@19c28d07fc29d5d9495893eea65251ebad0baba1 # python-devops-nix v1.8.0
+        uses: Avunu/devops-nix/.github/actions/nix-failures@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: flake
@@ -215,7 +215,7 @@ jobs:
         run: nix build ".#checks.x86_64-linux.$TEST" -L --show-trace 2>&1 | tee "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/python-devops-nix/.github/actions/nix-failures@19c28d07fc29d5d9495893eea65251ebad0baba1 # python-devops-nix v1.8.0
+        uses: Avunu/devops-nix/.github/actions/nix-failures@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: vm-tests (${{ matrix.test }})
@@ -241,6 +241,6 @@ jobs:
     permissions:
       pull-requests: write # the comment
     steps:
-      - uses: Avunu/python-devops-nix/.github/actions/check-report@19c28d07fc29d5d9495893eea65251ebad0baba1 # python-devops-nix v1.8.0
+      - uses: Avunu/devops-nix/.github/actions/check-report@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
         with:
           needs: ${{ toJSON(needs) }}
