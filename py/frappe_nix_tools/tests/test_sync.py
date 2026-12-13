@@ -657,6 +657,34 @@ class TestDiscovery(AppCase):
 		self.assertFalse((self.root / ".stylelintrc.json").exists())
 
 
+class TestPackageManagerCommands(AppCase):
+	"""The managed hooks and scripts.check run through the package manager the lock names."""
+
+	def test_pnpm_lock_runs_hooks_and_check_through_pnpm(self):
+		self.write("demo_app/public/scss/x.scss", "a { color: red; }\n")
+		self.write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n")
+		self.commit()
+		self.synced()
+		pre = self.read(".pre-commit-config.yaml")
+		self.assertIn("entry: pnpm -s exec oxfmt\n", pre)
+		self.assertIn("entry: pnpm -s exec oxlint\n", pre)
+		self.assertIn('entry: pnpm -s exec stylelint "demo_app/public/**/*.scss"\n', pre)
+		self.assertNotIn("yarn", pre)
+		check = json.loads(self.read("package.json"))["scripts"]["check"]
+		self.assertIn("pnpm -s run lint:css", check)
+		self.assertNotIn("yarn", check)
+
+	def test_yarn_app_keeps_yarn_commands(self):
+		self.write("demo_app/public/scss/x.scss", "a { color: red; }\n")
+		self.commit()
+		self.synced()
+		pre = self.read(".pre-commit-config.yaml")
+		self.assertIn("entry: yarn -s oxfmt\n", pre)
+		self.assertIn("entry: yarn -s stylelint", pre)
+		self.assertNotIn("pnpm", pre)
+		self.assertIn("yarn -s lint:css", json.loads(self.read("package.json"))["scripts"]["check"])
+
+
 class TestZizmorConfig(AppCase):
 	""".github/zizmor.yml is live only when zizmor has something to audit (§2.18)."""
 

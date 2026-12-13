@@ -9,6 +9,7 @@
 {% set major_rule = modules.commits and modules.releases and cfg.releases["version-scheme"] == "frappe-major" %}
 {% set local = modules["python-lint"] or modules.js or stylelint or modules["workflow-lint"] or modules["shell-lint"] or compat or modules.commits %}
 {% set tu = cfg["test-utils"].hooks %}
+{% set pm = "pnpm -s exec" if package_manager == "pnpm" else "yarn -s" %}
 {#
   static_analysis and track_overrides walk the checkout themselves and take no exclude: run
   each in its own environment with os.walk and Path.rglob pruned at the unmanaged
@@ -99,13 +100,13 @@ repos:
       - id: oxfmt
         name: oxfmt
         language: system
-        entry: yarn -s oxfmt
+        entry: {{ pm }} oxfmt
         pass_filenames: false
         always_run: true
       - id: oxlint
         name: oxlint
         language: system
-        entry: yarn -s oxlint
+        entry: {{ pm }} oxlint
         pass_filenames: false
         types_or: [javascript, jsx, ts, tsx, vue]
 {% endif %}
@@ -113,7 +114,7 @@ repos:
       - id: stylelint
         name: stylelint
         language: system
-        entry: yarn -s stylelint {% for g in discover.scss %}{{ g | json_string }}{{ " " if not loop.last else "" }}{% endfor %}
+        entry: {{ pm }} stylelint {% for g in discover.scss %}{{ g | json_string }}{{ " " if not loop.last else "" }}{% endfor %}
 
         pass_filenames: false
         types: [scss]
