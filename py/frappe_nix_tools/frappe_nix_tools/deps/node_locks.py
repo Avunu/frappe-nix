@@ -440,17 +440,26 @@ class Generator:
 		"""Resolve each, over the app's own lock if it has one: the only way a
 		forced lock comes to be."""
 		for key in targets:
+			if os.path.isfile(f"apps/{key}/pnpm-lock.yaml"):
+				_out(
+					f"  ~ {self.label}/{key} builds from its pnpm-lock.yaml; no yarn fallback is resolved for it"
+				)
+				continue
 			self.generate(key, os.path.isfile(f"apps/{key}/yarn.lock"))
 
 	def everything(self) -> None:
 		targets = list(self.discover())
 		for key in targets:
 			dst = f"{self.locks}/{key}"
-			if not os.path.isfile(f"apps/{key}/yarn.lock"):
+			# A pnpm app builds from its pnpm-lock.yaml, a yarn.lock derived from that
+			# lock beside it or not (lib/bench.nix's lockOf): no yarn fallback is
+			# resolved for it, nor reported as unused. Its npm-scheme leftovers still go.
+			pnpm = os.path.isfile(f"apps/{key}/pnpm-lock.yaml")
+			if not pnpm and not os.path.isfile(f"apps/{key}/yarn.lock"):
 				self.generate(key, False)
-			elif self.is_forced(key):
+			elif not pnpm and self.is_forced(key):
 				self.generate(key, True)
-			elif os.path.isfile(f"{dst}/yarn.lock"):
+			elif not pnpm and os.path.isfile(f"{dst}/yarn.lock"):
 				_out(
 					f"  ~ {self.label}/{key} is unused — apps/{key} ships a yarn.lock and builds from it;"
 					f" git rm -r {self.label}/{key}, or force it: {self.args.command} {key}"

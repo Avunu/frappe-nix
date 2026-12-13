@@ -2,7 +2,7 @@
 #
 # It deliberately STUBS `bench migrate` — Frappe's own migration correctness is
 # out of scope. What is under test is the module's safety machinery in
-# mkSiteMigrate (python-devops-nix's migrate flow with this module's steps): the
+# mkSiteMigrate (devops-nix's migrate flow with this module's steps): the
 # uninstalled-site guard, the pre-migrate snapshot and its verification,
 # rollback-on-failure, maintenance-mode handling, and the build-guard marker —
 # exercised against a real MariaDB, with every unit under the module's sandbox

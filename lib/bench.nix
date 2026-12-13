@@ -17,7 +17,7 @@
   prodPythonEnv,
   workspaceRoot,
   nodejs,
-  # python-devops-nix's lib: lib.node, the JavaScript targets both products
+  # devops-nix's lib: lib.node, the JavaScript targets both products
   # share (its docs/conventions.md, JavaScript) — the yarn.lock reader, and
   # the whole install for an app whose lockfile is pnpm's.
   base,
@@ -25,7 +25,7 @@
   # reads a pnpm-lock.yaml with. Only a pnpm app needs it.
   pnpm2nix ? null,
   # The interpreter prodPythonEnv is built on, as passthru.python: the NixOS
-  # module runs its migrate flow (python-devops-nix's, stdlib only) on it, so
+  # module runs its migrate flow (devops-nix's, stdlib only) on it, so
   # the flow adds no second interpreter to the closure.
   python ? null,
   # "app/subdir" keys of nested frontends to leave out entirely: no lock, no
@@ -193,9 +193,11 @@ let
 
   # An app (or nested frontend) with a pnpm-lock.yaml installs with pnpm,
   # through lib.node, whose rules it then follows whole: package.json's
-  # packageManager or devEngines.packageManager names the pnpm major, and a
-  # yarn.lock beside the pnpm lock is an evaluation error. Every other target
-  # keeps the yarn path below exactly as it was, fallback locks and all.
+  # packageManager or devEngines.packageManager names the pnpm major. A yarn.lock
+  # beside the pnpm lock is refused by lib.node.detect unless it is pnpm-to-yarn's
+  # derivation of that lock (its marker names the lock's sha256); then it is
+  # never read here. Every other target keeps the yarn path below exactly as it
+  # was, fallback locks and all.
   isPnpm = t: builtins.pathExists (t.src + "/pnpm-lock.yaml");
   pnpmTargetOf =
     t:
@@ -353,7 +355,8 @@ let
         if upstreamMoved then "yarn.lock" else "package.json"
       } — regenerate it: ${nodeLocksCommand} ${t.key}"
     ++
-      lib.optional (hasFallbackLock t && hasUpstreamLock t && !isForced t)
+      # Not a pnpm target: its yarn.lock, derived or not, is never the one built from.
+      lib.optional (hasFallbackLock t && hasUpstreamLock t && !isForced t && !isPnpm t)
         "frappe-nix: ${nodeLocksLabel}/${t.key} is unused — apps/${t.key} ships a yarn.lock and builds from it. `git rm -r ${nodeLocksLabel}/${t.key}`, or make it a deliberate override: ${nodeLocksCommand} ${t.key}"
     ++
       lib.optional (builtins.pathExists (lockDirOf t + "/package-lock.json"))
@@ -481,7 +484,7 @@ let
               # by unlinking the member from the read-only mirror (EACCES). So
               # the archive would depend on the store's state, not the commit:
               # pack every file as itself, as prefetch-yarn-deps' fresh clone
-              # does. Upstream: python-devops-nix lib/node/yarn-lock.nix.
+              # does. Upstream: devops-nix lib/node/yarn-lock.nix.
               pkgs = pkgs // {
                 runCommand = name: env: pkgs.runCommand name (env // { TAR_OPTIONS = "--hard-dereference"; });
               };

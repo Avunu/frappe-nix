@@ -1,6 +1,6 @@
 """Frappe's half of the journald line: the site, the level variable, the formatter.
 
-The line itself is python-devops-nix's (``_journald.py`` beside this file, its
+The line itself is devops-nix's (``_journald.py`` beside this file, its
 python/journald.py, merged in by ``lib.journald.mkGraft``; docs/conventions.md,
 Journald line format)::
 
@@ -39,7 +39,7 @@ __all__ = [
 ]
 
 #: The level's variable. FRAPPE_LOG_LEVEL, its name before the FRAPPE_NIX_* rule
-#: (python-devops-nix docs/conventions.md, Tool-owned variables), is not read
+#: (devops-nix docs/conventions.md, Tool-owned variables), is not read
 #: since frappe-nix 2.0.0.
 ENV_LEVEL = "FRAPPE_NIX_LOG_LEVEL"
 

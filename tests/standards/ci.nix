@@ -46,7 +46,7 @@
 #                           only nix, uv and pre-commit bumps and holds the rest
 #                           (github-actions above all); and no reusable workflow from
 #                           elsewhere gets the key at a pin that runs it on a self-hosted
-#                           runner (only python-devops-nix 7e15da6, #75, is named hosted),
+#                           runner (only devops-nix 7e15da6, #75, is named hosted),
 #                           and frappe-nix's own call excludes github_actions and lists the
 #                           key jobs' actions under review-dependencies; rollout.yml (§5.8)
 #                           runs every job on ubuntu-latest with minimal permissions, its
@@ -278,7 +278,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # Every job that mints a GitHub App token or reads the App's key runs on ubuntu-latest,
         # written as such: never a caller's `runs-on`, never a shared self-hosted runner. A job
         # that calls a reusable workflow (`uses:`) only passes the key on, and that workflow's
-        # jobs are checked where they live (python-devops-nix, for dependabot-auto-merge.yml).
+        # jobs are checked where they live (devops-nix, for dependabot-auto-merge.yml).
         holders = {}
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             doc = yaml.safe_load(open(path))
@@ -298,11 +298,11 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
 
         # A job that calls a reusable workflow from elsewhere passes the App's key only to a pin
         # whose jobs that hold it run on hosted runners, and never through `secrets: inherit`.
-        # python-devops-nix 0c9a3a0 ran its dependabot-* jobs on ["self-hosted","nixos"];
-        # python-devops-nix#72 (merged as e76d5d8) runs every job of both on ubuntu-latest, and
+        # devops-nix 0c9a3a0 ran its dependabot-* jobs on ["self-hosted","nixos"];
+        # devops-nix#72 (merged as e76d5d8) runs every job of both on ubuntu-latest, and
         # its key job only after `policy` and `diff`, neither of which holds the key. A pin is
         # named here only once its workflows have been read at that commit: 7e15da6 (#75) is
-        # e76d5d8 plus a single-release-branch change to python-devops-nix's own release.yml and
+        # e76d5d8 plus a single-release-branch change to devops-nix's own release.yml and
         # docs.yml, and its dependabot-* workflows and every action under .github/actions that
         # they use are byte-identical to e76d5d8's. 19c28d0 (1.8.0) is 7e15da6 plus release changes
         # outside those two workflows: they and every action under .github/actions are
@@ -320,9 +320,9 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                     key_pins.add((os.path.basename(path), name, job["uses"].split("@")[0], pin))
         assert key_pins == {
             ("dependabot-auto-merge.yml", "auto-merge",
-             "Avunu/python-devops-nix/.github/workflows/dependabot-auto-merge.yml", next(iter(HOSTED_PINS))),
+             "Avunu/devops-nix/.github/workflows/dependabot-auto-merge.yml", next(iter(HOSTED_PINS))),
             ("dependabot-auto-merge.yml", "update-branches",
-             "Avunu/python-devops-nix/.github/workflows/dependabot-update-branches.yml", next(iter(HOSTED_PINS))),
+             "Avunu/devops-nix/.github/workflows/dependabot-update-branches.yml", next(iter(HOSTED_PINS))),
         }, key_pins
 
         # Every job that can hold the App's key installs frappe-nix-tools with nothing resolved
@@ -527,7 +527,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # file), and every action a key job runs here or in an app is a review-dependency.
         assert own["auto-merge"]["with"]["exclude-ecosystems"].split() == ["github_actions"], own["auto-merge"]
         reviewed = set(own["auto-merge"]["with"]["review-dependencies"].split())
-        key_actions = {"Avunu/python-devops-nix"}
+        key_actions = {"Avunu/devops-nix"}
         for wf, names in holders.items():
             jobs = yaml.safe_load(open(f".github/workflows/{wf}"))["jobs"]
             for name in names:

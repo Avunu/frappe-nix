@@ -65,7 +65,7 @@ let
   frappeNix =
     (import ../../lib/standards/outputs.nix {
       inherit pkgs;
-      base = inputs.python-devops-nix.lib;
+      base = inputs.devops-nix.lib;
     }).tools.frappe-nix;
   spaApp = ../fixtures/spa-app;
   template = ../../py/frappe_nix_tools/frappe_nix_tools/data/templates/scripts/vite-register.mjs;

@@ -34,6 +34,8 @@ The required checks a ruleset lists are computed from the same set of gates (see
 
 Every step runs, and the gate fails after the last one if any failed. A step whose module is off, or whose file the app doesn't have, is reported as `skipped` with the reason.
 
+A script or `frappe-types` step runs through the app's package manager: `yarn -s <name>` in an app whose lock is a `yarn.lock`, and `pnpm -s run <name>` (`pnpm -s exec frappe-types`) in one whose lock is `pnpm-lock.yaml`. The table gives the yarn form. `FRAPPE_PATH` is installed with the manager its own lock names.
+
 | Step | Module | What |
 |---|---|---|
 | sync-check | (always) | `frappe-nix sync --check`: the managed files match what this frappe-nix renders. In CI it also checks the installed tool is the revision `flake.lock` pins (`--expect-rev`). |
@@ -68,7 +70,7 @@ One step: `frappe-nix listing check` (see [Marketplace](marketplace.md)).
 The gate needs the app's tools installed, which is what the reusable workflow does before it. On any other CI, or locally:
 
 ```bash
-yarn install --frozen-lockfile                       # when package.json is live
+yarn install --frozen-lockfile                       # when package.json is live (pnpm install --frozen-lockfile for a pnpm-lock.yaml app)
 uv sync --frozen --project tools                     # when tools/pyproject.toml is live
 rev="$(jq -r '.nodes[.nodes.root.inputs["frappe-nix"]].locked.rev' flake.lock)"
 uv tool install --python 3.14 "frappe-nix-tools @ git+https://github.com/Avunu/frappe-nix@${rev}#subdirectory=py/frappe_nix_tools"

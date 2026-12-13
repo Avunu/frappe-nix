@@ -21,7 +21,7 @@ lib.optionalAttrs appMode {
 }
 ```
 
-The arguments: `lib`, `pkgs`, `base` (python-devops-nix's lib), `appsWithNode`,
+The arguments: `lib`, `pkgs`, `base` (devops-nix's lib), `appsWithNode`,
 `benchBin`, `secrets`, `secretScripts`, `benchCli`, `nodeModulesBin`, `nodeVerifyBin`,
 `pythonBin`, `nodeLocksBin`, `nodeNestedFrontendExcludes`, `restore`,
 `offlineMigrate`, `appMode`, `lockDir`,

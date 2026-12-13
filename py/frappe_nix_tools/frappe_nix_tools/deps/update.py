@@ -145,7 +145,7 @@ def pull_app(config: "CliConfig", app: str) -> bool:
 	"""Move apps/APP onto the tip of the branch .gitmodules pairs it with, as
 	that local branch; False when it was skipped.
 
-	Not done here: python-devops-nix's lib.sources does it (`frappe-nix-sources
+	Not done here: devops-nix's lib.sources does it (`frappe-nix-sources
 	pull`), the same way odoo-nix's `odoo project update` does, so a submodule
 	ends up *on* its branch (an editor's branch picker shows it) wherever it is
 	updated. It fetches from the remote with the URL .gitmodules declares, not
@@ -237,7 +237,7 @@ def pull(config: "CliConfig") -> list[str]:
 			continue
 		if kind == "submodule-uninitialized":
 			# Shell entry checks out only what a fresh clone has never had
-			# (python-devops-nix's lib.sources); a pull is where any other gets its
+			# (devops-nix's lib.sources); a pull is where any other gets its
 			# checkout. Not --recursive: Frappe apps ship nested submodules with
 			# broken refs. Without a gitlink there is no commit to check out:
 			# .gitmodules outlived a removal, which remove-app finishes.

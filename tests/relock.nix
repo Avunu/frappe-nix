@@ -4,14 +4,14 @@
 {
   pkgs,
   checks,
-  python-devops-nix,
+  devops-nix,
 }:
 
 let
   inherit
     (import ../lib/standards/outputs.nix {
       inherit pkgs;
-      base = python-devops-nix.lib;
+      base = devops-nix.lib;
     })
     frappeNixTools
     ;

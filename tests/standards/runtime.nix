@@ -56,13 +56,13 @@
 }:
 
 let
-  # python-devops-nix's lib.ports and lib.ciMode, as modules/devenv.nix has
+  # devops-nix's lib.ports and lib.ciMode, as modules/devenv.nix has
   # them (lib/shell-tools.nix).
-  ports = inputs.python-devops-nix.lib.ports;
+  ports = inputs.devops-nix.lib.ports;
   inherit
     (import ../../lib/shell-tools.nix {
       inherit pkgs;
-      base = inputs.python-devops-nix.lib;
+      base = inputs.devops-nix.lib;
     })
     ciMode
     ;
@@ -524,7 +524,7 @@ let
       pyproject-nix
       pyproject-build-systems
       uv2nix
-      python-devops-nix
+      devops-nix
       ;
     lockAuditRelock = ''
       tests/standards/fixtures/bench-dev-group no longer matches its uv.lock:
@@ -537,7 +537,7 @@ let
   frappeTest =
     (import ../../lib/scripts.d/frappe-test.nix {
       inherit lib pkgs;
-      base = inputs.python-devops-nix.lib;
+      base = inputs.devops-nix.lib;
       appMode = true;
     }).frappe-test.exec;
 in

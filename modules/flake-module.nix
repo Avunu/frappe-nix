@@ -4,7 +4,7 @@
 {
   imports = [
     inputs.devenv.flakeModule
-    # Declares frappe-nix.secrets through python-devops-nix's secrets module,
+    # Declares frappe-nix.secrets through devops-nix's secrets module,
     # which imports agenix-shell's flake module itself.
     ./secrets.nix
     ./devenv.nix

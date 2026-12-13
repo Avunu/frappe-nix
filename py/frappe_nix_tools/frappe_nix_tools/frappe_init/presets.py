@@ -1,4 +1,4 @@
-"""lib/frappe-presets.json, read and checked (python-devops-nix docs/conventions.md,
+"""lib/frappe-presets.json, read and checked (devops-nix docs/conventions.md,
 Scaffolder: presets file).
 
 One object per Frappe series, keyed by the name ``--version`` takes::

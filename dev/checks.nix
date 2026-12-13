@@ -3,7 +3,7 @@
 # The Python, JSON, TOML and YAML hooks are .pre-commit-config.yaml's, run by
 # prek on a commit and by CI's `lint` job. ty cannot be: it needs the dev env's
 # interpreter with the pinned upstream Frappe in it. The Nix linters are
-# python-devops-nix's nix-lint check, registered in flake.nix.
+# devops-nix's nix-lint check, registered in flake.nix.
 {
   pkgs,
   checks,
@@ -14,7 +14,7 @@ let
   dev = import ./env.nix { inherit pkgs inputs; };
   grafts = import ../lib/grafts.nix {
     inherit pkgs;
-    inherit (inputs) python-devops-nix;
+    inherit (inputs) devops-nix;
   };
 in
 {
@@ -49,7 +49,7 @@ in
   # The whole tree, not what changed: editing one module can break a caller in
   # another. --python is explicit because the sandbox has no ./env link for
   # ty.toml's default to find. The graft packages are checked as a build
-  # merges them: python-devops-nix's devguard core and _hook.py copied in
+  # merges them: devops-nix's devguard core and _hook.py copied in
   # (lib/grafts.nix), so their imports resolve.
   ty =
     checks.script "ty"

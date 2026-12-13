@@ -1,5 +1,5 @@
 # The packages lib/python.nix grafts into the virtualenvs, built from this
-# repository's trees and python-devops-nix's shared Python (docs/conventions.md,
+# repository's trees and devops-nix's shared Python (docs/conventions.md,
 # "The core and the product's package" and "Grafts"):
 #
 #   devguard  frappe_devguard: the devguard core (python/devguard) merged with
@@ -13,11 +13,11 @@
 #             lib.journald.mkGraft. Ships to production.
 #
 # Neither tree may carry a file the other supplies: the build fails naming it.
-{ pkgs, python-devops-nix }:
+{ pkgs, devops-nix }:
 
 let
   inherit (pkgs) lib;
-  base = python-devops-nix.lib;
+  base = devops-nix.lib;
 
   graft =
     dir:
@@ -75,7 +75,7 @@ rec {
   nodebuild = graft "nodebuild";
   benchcli = graft "benchcli";
 
-  # The files a build merges in from python-devops-nix, by the repository path
+  # The files a build merges in from devops-nix, by the repository path
   # they take in the merged package: { "lib/devguard/frappe_devguard/_hook.py"
   # = <file>; … }. The ty check and frappe-nix's own dev shell copy them into
   # the working tree, so the type checker and the interpreter see the package

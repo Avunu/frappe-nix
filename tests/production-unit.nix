@@ -1,4 +1,4 @@
-# What services.frappe-nix takes from python-devops-nix's production pieces,
+# What services.frappe-nix takes from devops-nix's production pieces,
 # checked at evaluation:
 #
 #   * by default (hardening.enable = true since 2.0.0) every unit the module
@@ -112,7 +112,7 @@ let
 
   # hardening.enable = false: no unit carries any of it.
   off = eval { hardening.enable = false; } { };
-  hardeningKeys = lib.attrNames self.inputs.python-devops-nix.lib.nixos.hardening.baseline ++ [
+  hardeningKeys = lib.attrNames self.inputs.devops-nix.lib.nixos.hardening.baseline ++ [
     "RestrictAddressFamilies"
     "ReadWritePaths"
   ];

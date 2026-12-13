@@ -23,12 +23,12 @@ frappe-nix/
 │   ├── relock-advice.nix     # how a bench re-locks, for the stale-lock message
 │   ├── build-deps.nix        # [tool.uv.extra-build-dependencies] from uv.lock
 │   ├── flow-web-ui.nix       # the flow harness's web UI, built offline for the production virtualenv
-│   ├── overrides.nix         # mysqlclient (the shared fixes are python-devops-nix's)
+│   ├── overrides.nix         # mysqlclient (the shared fixes are devops-nix's)
 │   ├── node-locks.nix        # the node-locks/ fallback generator (frappe_nix_tools.deps)
 │   ├── node-links.nix        # link: dependencies of a node target: what the install is shown, where the link goes
-│   ├── secrets.nix           # python-devops-nix's secrets tools, with frappe-nix's names
-│   ├── shell-tools.nix       # python-devops-nix's dev-shell pieces (sources, repair, db-nocow, banner, CI mode), configured
-│   ├── backup-fetch.nix      # the object-store half of bench restore (python-devops-nix's lib.backups)
+│   ├── secrets.nix           # devops-nix's secrets tools, with frappe-nix's names
+│   ├── shell-tools.nix       # devops-nix's dev-shell pieces (sources, repair, db-nocow, banner, CI mode), configured
+│   ├── backup-fetch.nix      # the object-store half of bench restore (devops-nix's lib.backups)
 │   ├── devguard/             # frappe_devguard: guards against reaching production (dev only)
 │   ├── unixsock/             # frappe_unixsock: unix-socket transport fixes (dev and prod)
 │   ├── journald/             # frappe_journald: journald priorities, no log files (dev and prod, acts only under systemd)
@@ -57,7 +57,7 @@ frappe-nix/
 │   ├── flake-module.nix      # imports devenv.flakeModule, secrets.nix, devenv.nix and containers.nix
 │   ├── devenv.nix            # perSystem.frappe-nix options, the dev shell and the packages
 │   ├── secrets.nix           # top-level frappe-nix.secrets
-│   ├── containers.nix        # OCI image builds, on python-devops-nix's lib.containers
+│   ├── containers.nix        # OCI image builds, on devops-nix's lib.containers
 │   └── nixos.nix             # services.frappe-nix (the NixOS systemd module)
 ├── runtime/                  # frappe-runtime: the unified process (a hard fork, MIT)
 ├── tests/                    # flake checks (see `nix flake check`)
@@ -79,9 +79,9 @@ On `x86_64-linux` the checks are:
 
 `app-workspace`, `apps-registry`, `assets-reassert`, `bench-get-app`, `bench-new-app`, `bench-patches`, `bench-remove-app`, `bench-rename-app`, `bench-restore`, `bench-update`, `bench-watch`, `benchcli`, `bootstrap`, `bootstrap-lock`, `build-deps`, `check-names`, `ci-pins`, `command-flags`, `config-blocks`, `containers-registry`, `db-nocow`, `dependabot`, `dev-build-deps`, `devguard`, `devguard-core`, `devguard-production`, `devguard-removed`, `devguard-test-relax`, `editable-src`, `env-vars`, `flow-webui`, `frappe-upstream-config`, `grafts`, `ide-config`, `ide-resolve`, `journald`, `lock-audit`, `logging-fields`, `mariadbd-wrapper`, `migrate-classic`, `migrate-rollback`, `migrate-versions`, `nested-frontend-scripts`, `nix-lint`, `node-links`, `node-locks`, `node-locks-precedence`, `node-modules`, `node-targets`, `node-verify`, `nodebuild`, `offline-migrate`, `offline-migrate-scripts`, `offline-migrate-unit`, `option-paths`, `option-tree`, `pdf-renderers`, `pdf-renderers-unit`, `port-lease`, `production-unit`, `provision`, `reconcile-apps`, `relock`, `removed-devenv`, `removed-nixos`, `rename-absorb`, `repair`, `requirements-check`, `root-sync`, `runtime`, `sass-embedded`, `scaffold-modes`, `secrets-module`, `settings-nixos`, `setup-requirements`, `shared-config`, `socket`, `socket-runtime`, `sources`, `tui`, `ty`, `unixsock`, `update-deps` and `yarn-lock`, plus the 34 app standards checks, `standards-<name>` (tests/standards/; `standards-all` builds them all).
 
-Each is registered through python-devops-nix's `lib.checks.mk`, so a build log names it `frappe-nix-<NAME>-check`, or `vm-test-run-frappe-nix-<NAME>` for a NixOS VM test. A new check takes `checks` (the helper) as an argument and is `checks.script "<NAME>" { tools = [ … ]; } ''…''`, `checks.eval`, or `checks.nixosTest`.
+Each is registered through devops-nix's `lib.checks.mk`, so a build log names it `frappe-nix-<NAME>-check`, or `vm-test-run-frappe-nix-<NAME>` for a NixOS VM test. A new check takes `checks` (the helper) as an argument and is `checks.script "<NAME>" { tools = [ … ]; } ''…''`, `checks.eval`, or `checks.nixosTest`.
 
-Seven of them are python-devops-nix's conformance checks, from its `lib.checks.conventions` (tests/conventions.nix): `ci-pins`, `dependabot`, `check-names`, `env-vars`, `option-paths`, `config-blocks` and `command-flags`. They check frappe-nix against the conventions it shares with odoo-nix: the pins in `.github`, the Dependabot entries, the check names, the `FRAPPE_*` variables, the option paths, the `settings` block and the shared flags of `bench restore` and `frappe-init`. `env-vars` takes a list of the `FRAPPE_*` names that may stay outside `FRAPPE_NIX_*` and `FRAPPE_DEVGUARD_*`: Frappe's own, frappe-runtime's own, the 1.x names the tests set to show that 2.0.0 ignores them, frappe-init's template keys and, until they are renamed or kept with a reason, seven names of frappe-nix's own. `option-paths` and `config-blocks` evaluate a NixOS system, so they are Linux-only.
+Seven of them are devops-nix's conformance checks, from its `lib.checks.conventions` (tests/conventions.nix): `ci-pins`, `dependabot`, `check-names`, `env-vars`, `option-paths`, `config-blocks` and `command-flags`. They check frappe-nix against the conventions it shares with odoo-nix: the pins in `.github`, the Dependabot entries, the check names, the `FRAPPE_*` variables, the option paths, the `settings` block and the shared flags of `bench restore` and `frappe-init`. `env-vars` takes a list of the `FRAPPE_*` names that may stay outside `FRAPPE_NIX_*` and `FRAPPE_DEVGUARD_*`: Frappe's own, frappe-runtime's own, the 1.x names the tests set to show that 2.0.0 ignores them, frappe-init's template keys and, until they are renamed or kept with a reason, seven names of frappe-nix's own. `option-paths` and `config-blocks` evaluate a NixOS system, so they are Linux-only.
 
 Four of them, `migrate-rollback`, `pdf-renderers`, `socket` and `socket-runtime`, run a NixOS virtual machine against a stub bench. They are Linux-only.
 

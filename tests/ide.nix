@@ -26,7 +26,7 @@
 
 let
   inherit (pkgs) lib;
-  checks = inputs.python-devops-nix.lib.checks.mk {
+  checks = inputs.devops-nix.lib.checks.mk {
     inherit pkgs;
     product = "frappe-nix";
   };

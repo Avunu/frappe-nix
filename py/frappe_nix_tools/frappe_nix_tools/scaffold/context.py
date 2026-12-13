@@ -332,6 +332,9 @@ def build(
 			"branches": {"integration": cfg["integration-branch"], "release": release},
 			"gates": gates(modules, cfg, facts),
 			"discover": facts,
+			# The lock names the manager that installs the app (lib/bench.nix): a pnpm-lock.yaml
+			# makes pnpm the one the hooks and scripts.check run through.
+			"package_manager": "pnpm" if "pnpm-lock.yaml" in app.tracked else "yarn",
 			"listing": listing,
 			"frappe_nix": {
 				"rev": lock.get("rev") or "",

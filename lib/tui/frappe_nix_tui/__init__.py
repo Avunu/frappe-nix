@@ -1,4 +1,4 @@
-"""The `bench ui` store: python-devops-nix's devtui plugin (devtui.plugin), in a
+"""The `bench ui` store: devops-nix's devtui plugin (devtui.plugin), in a
 bench (app mode has no apps of its own to add: siblings are flake inputs).
 
 The catalog is frappe_nix_tools/data/frappe-apps.json (frappe-nix apps-catalog sync): the

@@ -70,6 +70,30 @@
         "type": "github"
       }
     },
+    "devops-nix": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797023248,
+        "narHash": "sha256-qVoLukCOKTm+uDSrqiX6TNZSEcUvNM6DkG0HxRCkwUY=",
+        "owner": "Avunu",
+        "repo": "devops-nix",
+        "rev": "f29cc651554e0bfd2ce891ff1f0a6bc5f7921f98",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Avunu",
+        "ref": "release",
+        "repo": "devops-nix",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -528,34 +552,11 @@
         "type": "github"
       }
     },
-    "python-devops-nix": {
-      "inputs": {
-        "flake-parts": [
-          "flake-parts"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796831094,
-        "narHash": "sha256-wy6hU6G+zpOTXla+X6k4LptwP2W3OUkPn56S7+mDs8Q=",
-        "owner": "Avunu",
-        "repo": "python-devops-nix",
-        "rev": "b6ca2e6978ff985d743ab95bfe0c838e2a253eb7",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Avunu",
-        "ref": "release",
-        "repo": "python-devops-nix",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "agenix-shell": "agenix-shell",
         "devenv": "devenv",
+        "devops-nix": "devops-nix",
         "flake-parts": "flake-parts_2",
         "frappe-semgrep-rules": "frappe-semgrep-rules",
         "marketplace": "marketplace",
@@ -565,7 +566,6 @@
         "pnpm2nix": "pnpm2nix",
         "pyproject-build-systems": "pyproject-build-systems",
         "pyproject-nix": "pyproject-nix",
-        "python-devops-nix": "python-devops-nix",
         "uv2nix": "uv2nix"
       }
     },

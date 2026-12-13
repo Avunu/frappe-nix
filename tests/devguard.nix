@@ -1,4 +1,4 @@
-# frappe_devguard (python-devops-nix's docs/conventions.md, "The
+# frappe_devguard (devops-nix's docs/conventions.md, "The
 # core and the product's package"):
 #
 #   devguard             lib/devguard/tests/test_devguard.py against the package
@@ -7,7 +7,7 @@
 #                        lib/frappe-presets.json names: the .pth name, the
 #                        frappe_devguard[<guard>] log lines, _product.py,
 #                        _frappe.py and the Frappe guards.
-#   devguard-core        python-devops-nix's own suite for the core, against its
+#   devguard-core        devops-nix's own suite for the core, against its
 #                        stub product, on the same interpreters.
 #   devguard-production  design rule 7: the production virtualenv a bench builds
 #                        (prodPythonEnv, which builtBench, the containers and
@@ -37,10 +37,10 @@
 
 let
   inherit (pkgs) lib;
-  base = inputs.python-devops-nix.lib;
+  base = inputs.devops-nix.lib;
   grafts = import ../lib/grafts.nix {
     inherit pkgs;
-    inherit (inputs) python-devops-nix;
+    inherit (inputs) devops-nix;
   };
   checks = base.checks.mk {
     inherit pkgs;

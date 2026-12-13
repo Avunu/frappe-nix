@@ -23,9 +23,9 @@ class InitConfig:
 	template: str
 	# templates/app: the files app mode writes into an app's repository.
 	app_template: str
-	# frappe-nix-sources (python-devops-nix's lib.sources, lib/shell-tools.nix):
+	# frappe-nix-sources (devops-nix's lib.sources, lib/shell-tools.nix):
 	# an app's first clone is its `clone`, the shape shell entry makes. Null in
-	# a frappe-init built without python-devops-nix, which cannot scaffold.
+	# a frappe-init built without devops-nix, which cannot scaffold.
 	sources: str | None
 
 

@@ -52,14 +52,14 @@ let
   frappeNix =
     (import ../../lib/standards/outputs.nix {
       inherit pkgs;
-      base = inputs.python-devops-nix.lib;
+      base = inputs.devops-nix.lib;
     }).tools.frappe-nix;
   python = pkgs.python314.withPackages (_: [ frappeNixTools ]);
   fixture = ../fixtures/standards-app;
   exampleOrg = ../fixtures/profiles/example-org;
   frappeInit = import ../../lib/init.nix {
     inherit pkgs;
-    inherit (inputs) python-devops-nix;
+    inherit (inputs) devops-nix;
   };
   tools = [
     pkgs.git

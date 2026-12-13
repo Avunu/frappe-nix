@@ -1,5 +1,5 @@
 # [tool.uv.extra-build-dependencies], derived from uv.lock rather than kept by
-# hand (python-devops-nix's lib.python.buildDeps).
+# hand (devops-nix's lib.python.buildDeps).
 #
 # uv2nix builds a package the lock has no wheel for from its sdist, in the
 # sandbox, with only the build dependencies it is told about, and an old sdist
@@ -21,7 +21,7 @@
 #          over frappe-nix's
 {
   pkgs,
-  python-devops-nix,
+  devops-nix,
   extra ? { },
 }:
 let
@@ -49,7 +49,7 @@ let
 
   mk =
     entries:
-    python-devops-nix.lib.python.buildDeps {
+    devops-nix.lib.python.buildDeps {
       inherit pkgs label;
       always = entries;
     };

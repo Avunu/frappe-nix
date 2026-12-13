@@ -86,7 +86,7 @@ The service units start after, and require, their `frappe-init-<SITE>`. The modu
 
 ### The sandbox
 
-Every unit above runs under a systemd sandbox, the baseline frappe-nix shares with odoo-nix ([python-devops-nix](https://github.com/Avunu/python-devops-nix)'s `lib.nixos.hardening`). The file system is read-only (`ProtectSystem=strict`) except for the site's directory, `siteDir`, which holds everything a Frappe process writes: the runtime bench tree with its `config/` and `logs/`, `sites/` and the migrate snapshots. `/run` stays writable, for the sockets. `/home` and `/root` are hidden, `/tmp` is private to each unit, and the units have no capabilities, cannot gain privileges, and run under a system call filter (`@system-service`, without `@privileged`). The units that render PDFs also allow `@mount`, which Chromium's own sandbox needs to chroot.
+Every unit above runs under a systemd sandbox, the baseline frappe-nix shares with odoo-nix ([devops-nix](https://github.com/Avunu/devops-nix)'s `lib.nixos.hardening`). The file system is read-only (`ProtectSystem=strict`) except for the site's directory, `siteDir`, which holds everything a Frappe process writes: the runtime bench tree with its `config/` and `logs/`, `sites/` and the migrate snapshots. `/run` stays writable, for the sockets. `/home` and `/root` are hidden, `/tmp` is private to each unit, and the units have no capabilities, cannot gain privileges, and run under a system call filter (`@system-service`, without `@privileged`). The units that render PDFs also allow `@mount`, which Chromium's own sandbox needs to chroot.
 
 The baseline also refuses memory that is both writable and executable, which a just-in-time compiler needs, so a unit names what it runs:
 
@@ -259,7 +259,7 @@ Frappe and Print Designer look for the browser at `chromium/chrome-linux/headles
 
 ### wkhtmltopdf
 
-Frappe runs `wkhtmltopdf` by name, through pdfkit, which finds it with `which`. `wkhtmltopdf.enable` puts both on the units' `PATH` and on the `bench` wrapper's. The command is pdfkiln from [python-devops-nix](https://github.com/Avunu/python-devops-nix), a wkhtmltopdf drop-in that renders with Chromium: nixpkgs' `chromium` on Linux, which is what this service runs. On darwin the dev shell uses nixpkgs' `google-chrome` instead, since nixpkgs has no `chromium` there. pdfkiln reports "with patched qt", which Frappe's PDF headers and footers need. Its Chromium needs a writable `XDG_CONFIG_HOME`, which the units set to their private `/tmp` while `wkhtmltopdf.enable` is on.
+Frappe runs `wkhtmltopdf` by name, through pdfkit, which finds it with `which`. `wkhtmltopdf.enable` puts both on the units' `PATH` and on the `bench` wrapper's. The command is pdfkiln from [devops-nix](https://github.com/Avunu/devops-nix), a wkhtmltopdf drop-in that renders with Chromium: nixpkgs' `chromium` on Linux, which is what this service runs. On darwin the dev shell uses nixpkgs' `google-chrome` instead, since nixpkgs has no `chromium` there. pdfkiln reports "with patched qt", which Frappe's PDF headers and footers need. Its Chromium needs a writable `XDG_CONFIG_HOME`, which the units set to their private `/tmp` while `wkhtmltopdf.enable` is on.
 
 ### Fonts
 
