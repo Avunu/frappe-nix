@@ -289,15 +289,106 @@ jobs:
           node-version-file: package.json
 
       - if: steps.doctypes.outputs.doctypes == 'true'
-        name: Hash yarn.lock for the node_modules cache key
+        name: Hash the lock for the node_modules cache key, and name its manager
         id: yarn-lock
         continue-on-error: true
         # Not hashFiles(): the runner evaluates it with its own externals/node20,
         # which nixpkgs' github-runner does not ship (it has node24 only).
-        run: echo "sha256=$(sha256sum yarn.lock | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        # The manager as the dev shell names it (the script below): a pnpm app's doctypes are
+        # regenerated after a frozen pnpm install, a yarn app's after a frozen yarn install.
+        run: |
+          set -euo pipefail
+          # The manager is the shell's (deps/node_modules.py install_command), so CI installs nothing the shell
+          # and lib.node refuse. A lock names it: a pnpm-lock.yaml alone is pnpm's, as is one beside a yarn.lock
+          # that pnpm-to-yarn derived from it (the marker names the pnpm lock's sha256 now, and package.json
+          # declares pnpm in devEngines.packageManager); a yarn.lock alone is yarn's. Any other set of lockfiles
+          # is refused, and so is a folder with dependencies and no lock.
+          locks=""
+          for name in bun.lock bun.lockb npm-shrinkwrap.json package-lock.json pnpm-lock.yaml yarn.lock; do
+            if [ -f "$name" ]; then locks="$locks $name"; fi
+          done
+          case "$locks" in
+            " yarn.lock")
+              echo "manager=yarn" >> "$GITHUB_OUTPUT"
+              echo "sha256=$(sha256sum yarn.lock | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+            " pnpm-lock.yaml yarn.lock")
+              marker="$(grep -m1 -E '^# derived-from: pnpm-lock\.yaml sha256=[0-9a-f]{64}$' yarn.lock || true)"
+              if [ -z "$marker" ]; then
+                echo "::error::yarn.lock beside pnpm-lock.yaml is not generated from it; delete yarn.lock, or run pnpm-to-yarn convert"
+                exit 1
+              fi
+              if [ "${marker##*sha256=}" != "$(sha256sum pnpm-lock.yaml | cut -d' ' -f1)" ]; then
+                echo "::error::yarn.lock is stale; run pnpm-to-yarn convert"
+                exit 1
+              fi
+              lock=derived
+              ;;
+            " pnpm-lock.yaml") lock=pnpm ;;
+            "") lock=none ;;
+            *)
+              echo "::error::lockfiles:$locks: one folder installs with one package manager, and the dev shell installs from pnpm-lock.yaml or yarn.lock only"
+              exit 1
+              ;;
+          esac
+          # The declaration, as lib.node reads it, for a pnpm lock or a lockless app's dependencies.
+          node -e '
+            const fs = require("fs");
+            const lock = process.argv[1];
+            const p = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const fail = (m) => { console.error("::error::" + m); process.exit(1); };
+            if (lock === "none") {
+              for (const k of ["dependencies", "devDependencies", "optionalDependencies"]) {
+                const v = p[k];
+                if (v && (typeof v !== "object" || Object.keys(v).length > 0)) {
+                  fail("package.json has dependencies and no lockfile, so nothing says which versions to install; install there once and commit the lockfile it writes");
+                }
+              }
+              process.exit(0);
+            }
+            let name = null;
+            let version = null;
+            let via = "";
+            if (typeof p.packageManager === "string") {
+              const m = /^([^@]+)@([^+]+)/.exec(p.packageManager);
+              name = m ? m[1] : p.packageManager;
+              version = m ? m[2] : null;
+              via = "packageManager";
+            } else {
+              let dpm = p.devEngines && p.devEngines.packageManager;
+              if (Array.isArray(dpm) && dpm.length) dpm = dpm[0];
+              if (dpm && typeof dpm.name === "string") {
+                name = dpm.name;
+                version = typeof dpm.version === "string" ? dpm.version : null;
+                via = "devEngines.packageManager";
+              }
+            }
+            if (name === null) process.exit(0);
+            const major = version ? version.split(".")[0] : null;
+            if (!["npm", "pnpm", "yarn"].includes(name)) {
+              fail("package.json names " + name + " (" + via + "); one of npm, pnpm, yarn installs here");
+            }
+            if (name === "yarn" && major !== null && major !== "1") {
+              fail("package.json names yarn " + version + " (" + via + "), which is yarn berry; yarn 1, npm and pnpm install offline here");
+            }
+            if (lock === "derived" && name === "pnpm" && via === "packageManager") {
+              fail("package.json names pnpm in packageManager, which yarn 1 refuses in a folder with a derived yarn.lock; declare pnpm with devEngines.packageManager instead");
+            }
+            if (name !== "pnpm") {
+              fail("package.json names " + name + " (" + via + "), but its lockfile is pnpm-lock.yaml; regenerate the lock with " + name + ", or change " + via);
+            }
+          ' "$lock"
+          if [ "$lock" = none ]; then
+            echo "manager=yarn" >> "$GITHUB_OUTPUT"
+            echo "sha256=" >> "$GITHUB_OUTPUT"
+          else
+            echo "manager=pnpm" >> "$GITHUB_OUTPUT"
+            echo "sha256=$(sha256sum pnpm-lock.yaml | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
 
       # The typecheck job's node_modules, restored only: this job runs the PR's code.
-      - if: steps.yarn-lock.outcome == 'success'
+      - if: steps.yarn-lock.outcome == 'success' && steps.yarn-lock.outputs.manager == 'yarn'
         continue-on-error: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -311,22 +402,63 @@ jobs:
         continue-on-error: true
         run: command -v yarn > /dev/null || npm install --global yarn@1.22.22 # zizmor: ignore[adhoc-packages]
 
+      # A pnpm app: its doctypes are regenerated with the node_modules a frozen pnpm install
+      # leaves, pnpm at the version its devEngines (or packageManager) names, as the typecheck job has it.
+      - id: pnpm-version
+        if: steps.doctypes.outputs.doctypes == 'true' && steps.yarn-lock.outcome == 'success' && steps.yarn-lock.outputs.manager == 'pnpm'
+        continue-on-error: true
+        name: The pnpm version the app names (empty for the current one)
+        run: |
+          set -euo pipefail
+          version="$(node -e '
+            const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const dev = [p.devEngines?.packageManager ?? []].flat()[0] ?? {};
+            const pm = typeof p.packageManager === "string" ? p.packageManager : "";
+            process.stdout.write(
+              dev.name === "pnpm" && dev.version ? dev.version
+                : pm.startsWith("pnpm@") ? pm.slice(5).split("+")[0] : ""
+            );
+          ' "$PWD/package.json")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - id: pnpm
+        if: steps.pnpm-version.outcome == 'success'
+        continue-on-error: true
+        name: pnpm, at that version
+        env:
+          PNPM_VERSION: ${{ steps.pnpm-version.outputs.version }}
+        run: npm install --global "pnpm@${PNPM_VERSION:-latest}" # zizmor: ignore[adhoc-packages]
+
+      - id: pnpm-install
+        if: steps.pnpm.outcome == 'success'
+        continue-on-error: true
+        name: pnpm install, frozen
+        env:
+          pnpm_config_pm_on_fail: ignore
+        run: pnpm install --frozen-lockfile
+
       - if: >-
           steps.doctypes.outputs.doctypes == 'true' && steps.node.outcome == 'success'
-          && steps.yarn-lock.outcome == 'success' && steps.yarn.outcome != 'failure'
+          && steps.yarn-lock.outcome == 'success'
+          && ((steps.yarn-lock.outputs.manager == 'yarn' && steps.yarn.outcome != 'failure')
+          || (steps.yarn-lock.outputs.manager == 'pnpm' && steps.pnpm-install.outcome == 'success'))
         name: Regenerate types/doctypes.d.ts
         id: regenerate
         continue-on-error: true
+        env:
+          MANAGER: ${{ steps.yarn-lock.outputs.manager }}
         run: |
           set -euo pipefail
-          yarn install --frozen-lockfile --non-interactive
+          if [ "$MANAGER" = yarn ]; then
+            yarn install --frozen-lockfile --non-interactive
+          fi
           frappe-nix ci relock-doctypes
 
       - if: >-
           steps.doctypes.outcome == 'failure'
           || (steps.doctypes.outputs.doctypes == 'true' && steps.regenerate.outcome != 'success')
         name: Say that types/doctypes.d.ts was not regenerated
-        run: echo "::notice::types/doctypes.d.ts was not regenerated (a step above failed); the relock is pushed without it, and ci / typecheck reports it"
+        run: echo "::notice::types/doctypes.d.ts was not regenerated (a step above failed or was skipped); the relock is pushed without it, and ci / typecheck reports it"
 
       - if: steps.inputs.outputs.state == 'ok'
         id: patch

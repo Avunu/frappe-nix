@@ -259,9 +259,11 @@ def scripts(ctx: Any) -> dict[str, dict[str, str | None]]:
 	}
 
 
-def check_script(present: dict) -> str | None:
-	"""``scripts.check``: the parts that exist, whoever owns them (§2.8)."""
-	parts = [f"yarn -s {name}" for name in CHECK_PARTS if isinstance(present.get(name), str)]
+def check_script(present: dict, manager: str = "yarn") -> str | None:
+	"""``scripts.check``: the parts that exist, whoever owns them (§2.8), run through the app's
+	package manager: ``pnpm -s run`` for a pnpm app, ``yarn -s`` otherwise."""
+	run = "pnpm -s run" if manager == "pnpm" else "yarn -s"
+	parts = [f"{run} {name}" for name in CHECK_PARTS if isinstance(present.get(name), str)]
 	return " && ".join(parts) if parts else None
 
 
@@ -414,7 +416,8 @@ def merge(current: dict | None, ctx: Any, *, version: str | None) -> Merged:
 		):
 			sc["build"] = unregistered_build(build)
 		# check belongs to js (oxc); with js off it is the app's.
-		check = check_script(sc)
+		manager = ctx.get("package_manager", "yarn")
+		check = check_script(sc, manager)
 		if js_on:
 			if check is None:
 				sc.pop("check", None)
@@ -424,7 +427,9 @@ def merge(current: dict | None, ctx: Any, *, version: str | None) -> Merged:
 			# Rendered from the scripts present before this run retracted any (typecheck may
 			# go in the same run as js), or from today's with js's own.
 			js = scripts(ctx)["js"]
-			rendered = {check_script(before), check_script({**before, **js}), check_script({**sc, **js})}
+			# Whichever manager wrote it, a check sync rendered is recognised.
+			variants = (before, {**before, **js}, {**sc, **js})
+			rendered = {check_script(v, m) for v in variants for m in ("yarn", "pnpm")}
 			if sc["check"] in rendered:
 				del sc["check"]
 			elif _turns_off(ctx, "js"):

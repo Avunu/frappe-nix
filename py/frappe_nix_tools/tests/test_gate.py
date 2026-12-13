@@ -2,7 +2,7 @@
 (spec S43, §4.2, §7 N4 "gate commands").
 
 The fixture (tests/fixtures/standards-app) is copied into a git repository of its own.
-``uv`` and ``yarn`` are stubs on PATH that log their arguments (and fail when the log
+``uv``, ``yarn`` and ``pnpm`` are stubs on PATH that log their arguments (and fail when the log
 line matches ``$STUB_FAIL``), and the pinned trees (``pin-path``) are a temporary
 directory, so no test needs the network; ``sync --check`` runs for real.
 """
@@ -34,10 +34,10 @@ echo "$(basename "$0") $*" >> "$STUB_LOG"
 if [ -n "${STUB_FAIL:-}" ]; then
   case "$(basename "$0") $*" in *"$STUB_FAIL"*) exit 1 ;; esac
 fi
-# yarn --cwd <dir> install creates <dir>/node_modules, as yarn does: EROFS in a store tree.
-if [ "$(basename "$0")" = yarn ] && [ "$1" = --cwd ] && [ "$3" = install ]; then
-  mkdir -p "$2/node_modules" || exit 1
-fi
+# yarn --cwd and pnpm --dir installs create <dir>/node_modules, as they do: EROFS in a store tree.
+case "$(basename "$0") $1 $3" in
+  "yarn --cwd install" | "pnpm --dir install") mkdir -p "$2/node_modules" || exit 1 ;;
+esac
 exit 0
 """
 
@@ -55,7 +55,7 @@ class GateCase(unittest.TestCase):
 				path.chmod(path.stat().st_mode | 0o200)  # writable, also when copied from the Nix store
 		bin_dir = tmp / "bin"
 		bin_dir.mkdir()
-		for name in ("uv", "yarn"):
+		for name in ("uv", "yarn", "pnpm"):
 			(bin_dir / name).write_text(STUB)
 			(bin_dir / name).chmod(0o755)
 		self.log = tmp / "stub.log"
@@ -180,6 +180,70 @@ class TestLint(GateCase):
 		self.assertIn("yarn -s ci:lint", self.calls())
 
 
+class TestPackageManager(GateCase):
+	"""A pnpm app's script steps run through pnpm, and a pnpm frappe tree installs with pnpm."""
+
+	def use_pnpm(self) -> None:
+		(self.root / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
+		self.commit()
+
+	def test_typecheck_runs_through_pnpm(self) -> None:
+		self.use_pnpm()
+		code, report, out = self.gate("typecheck")
+		self.assertEqual(code, 0, out)
+		self.assertEqual(self.steps(report)["typecheck"]["status"], "ok")
+		self.assertIn("pnpm -s run typecheck", self.calls())
+		self.assertNotIn("yarn -s typecheck", self.calls())
+
+	def test_ci_lint_runs_through_pnpm(self) -> None:
+		pkg = json.loads((self.root / "package.json").read_text())
+		pkg["scripts"]["ci:lint"] = "true"
+		(self.root / "package.json").write_text(json.dumps(pkg))
+		self.use_pnpm()
+		_code, report, _out = self.gate("lint")
+		self.assertEqual(self.steps(report)["ci-lint"]["status"], "ok")
+		self.assertIn("pnpm -s run ci:lint", self.calls())
+		self.assertNotIn("yarn -s ci:lint", self.calls())
+
+	def test_frappe_tree_with_a_pnpm_lock_installs_with_pnpm(self) -> None:
+		path = self.root / "pyproject.toml"
+		path.write_text(
+			path.read_text().replace(
+				"[tool.frappe-nix]\n", "[tool.frappe-nix]\nfrappe-node-modules = true\n", 1
+			)
+		)
+		self.commit()
+		tree = Path(self._tmp.name) / "frappe"
+		tree.mkdir()
+		(tree / "package.json").write_text('{"name": "frappe"}\n')
+		(tree / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
+		with mock.patch.dict(os.environ, {"FRAPPE_PATH": str(tree)}):
+			code, report, out = self.gate("typecheck")
+		self.assertEqual(code, 0, out)
+		self.assertEqual(self.steps(report)["frappe-node-modules"]["status"], "ok", out)
+		self.assertIn(f"pnpm --dir {tree} install --frozen-lockfile --ignore-scripts", self.calls())
+		self.assertFalse([c for c in self.calls() if c.startswith("yarn --cwd")], self.calls())
+
+
+class TestCommandForManager(unittest.TestCase):
+	def test_yarn_app(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			self.assertEqual(gate.run_script(root, "ci:lint"), ["yarn", "-s", "ci:lint"])
+			self.assertEqual(
+				gate.run_bin(root, "frappe-types", "--help"), ["yarn", "-s", "frappe-types", "--help"]
+			)
+
+	def test_pnpm_app(self) -> None:
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			(root / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
+			self.assertEqual(gate.run_script(root, "ci:lint"), ["pnpm", "-s", "run", "ci:lint"])
+			self.assertEqual(
+				gate.run_bin(root, "frappe-types", "--help"), ["pnpm", "-s", "exec", "frappe-types", "--help"]
+			)
+
+
 class TestTypecheck(GateCase):
 	def test_fixture_passes(self) -> None:
 		code, report, out = self.gate("typecheck")
@@ -267,6 +331,32 @@ class TestTypecheck(GateCase):
 		code, report, _out = self.gate("typecheck")
 		self.assertEqual(code, 1)
 		self.assertEqual(self.steps(report)["js-unit"]["status"], "failed")
+
+
+class TestTypecheckPnpmApp(GateCase):
+	"""A pnpm app's nested frontends are its workspace's members, installed once with the app's pnpm
+	install (locks.md): the gate checks them with pnpm, never with yarn (spec §5, the CI gates install
+	with the manager the app's lock names)."""
+
+	def setUp(self) -> None:
+		super().setUp()
+		bin_dir = self.log.parent / "bin"
+		(bin_dir / "pnpm").write_text(STUB)
+		(bin_dir / "pnpm").chmod(0o755)
+		(self.root / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
+		(self.root / "desk").mkdir()
+		(self.root / "desk" / "package.json").write_text(
+			json.dumps({"name": "desk", "scripts": {"typecheck": "tsc --noEmit"}})
+		)
+		self.commit()
+
+	def test_a_nested_frontend_is_installed_and_checked_with_pnpm(self) -> None:
+		_code, report, out = self.gate("typecheck")
+		self.assertEqual(self.steps(report)["nested"]["status"], "ok", out)
+		calls = self.calls()
+		self.assertIn("pnpm --dir desk install --frozen-lockfile", calls)
+		self.assertIn("pnpm --dir desk run typecheck", calls)
+		self.assertEqual([c for c in calls if c.startswith("yarn --cwd desk")], [], calls)
 
 
 class TestGenRegistry(GateCase):

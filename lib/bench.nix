@@ -193,9 +193,11 @@ let
 
   # An app (or nested frontend) with a pnpm-lock.yaml installs with pnpm,
   # through lib.node, whose rules it then follows whole: package.json's
-  # packageManager or devEngines.packageManager names the pnpm major, and a
-  # yarn.lock beside the pnpm lock is an evaluation error. Every other target
-  # keeps the yarn path below exactly as it was, fallback locks and all.
+  # packageManager or devEngines.packageManager names the pnpm major. A yarn.lock
+  # beside the pnpm lock is refused by lib.node.detect unless it is pnpm-to-yarn's
+  # derivation of that lock (its marker names the lock's sha256); then it is
+  # never read here. Every other target keeps the yarn path below exactly as it
+  # was, fallback locks and all.
   isPnpm = t: builtins.pathExists (t.src + "/pnpm-lock.yaml");
   pnpmTargetOf =
     t:
@@ -353,7 +355,8 @@ let
         if upstreamMoved then "yarn.lock" else "package.json"
       } — regenerate it: ${nodeLocksCommand} ${t.key}"
     ++
-      lib.optional (hasFallbackLock t && hasUpstreamLock t && !isForced t)
+      # Not a pnpm target: its yarn.lock, derived or not, is never the one built from.
+      lib.optional (hasFallbackLock t && hasUpstreamLock t && !isForced t && !isPnpm t)
         "frappe-nix: ${nodeLocksLabel}/${t.key} is unused — apps/${t.key} ships a yarn.lock and builds from it. `git rm -r ${nodeLocksLabel}/${t.key}`, or make it a deliberate override: ${nodeLocksCommand} ${t.key}"
     ++
       lib.optional (builtins.pathExists (lockDirOf t + "/package-lock.json"))
