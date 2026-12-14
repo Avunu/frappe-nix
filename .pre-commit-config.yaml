@@ -20,8 +20,10 @@
 # Scaffolding templates hold @PLACEHOLDERS@ and are not valid Nix, TOML or
 # Python until frappe-init fills them in. The runtime's _journald.py is
 # devops-nix's journald core, vendored byte for byte (the journald check
-# compares the two), so no hook rewrites it.
-exclude: (^tests/fixtures/|^templates/|^runtime/src/frappe_runtime/_journald\.py$|\.(patch|diff)$|(^|/)(uv|flake|yarn)\.lock$)
+# compares the two), so no hook rewrites it. devops_node.py is devops-nix's
+# python/node.py, vendored the same way (the node-targets check devops-node-copy
+# compares the two).
+exclude: (^tests/fixtures/|^templates/|^runtime/src/frappe_runtime/_journald\.py$|^py/frappe_nix_tools/frappe_nix_tools/devops_node\.py$|\.(patch|diff)$|(^|/)(uv|flake|yarn)\.lock$)
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks

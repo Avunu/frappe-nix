@@ -39,6 +39,8 @@ import tempfile
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
+from frappe_nix_tools import devops_node
+
 NAME = "frappe-nix-node-locks"
 DEFAULT_COMMAND = "bench-update --node-locks"
 
@@ -64,7 +66,6 @@ YARN = (
 	"--no-progress",
 )
 
-_SUBMODULE_PATH = re.compile(r"^\s*path\s*=\s*(\S+)\s*$")
 _KEY = re.compile(r"^[^ \t#].*:[ \t]*$")
 _GITISH = re.compile(r"^(git\+|git:|ssh:)")
 _DOT_GIT = re.compile(r"\.git(#.*)?$")
@@ -300,38 +301,18 @@ class Generator:
 		self.label = os.path.basename(self.locks.rstrip("/"))
 		self.failed: list[str] = []
 
-	def _submodule_paths(self, app: str) -> set[str]:
-		"""``path = <subdir>`` lines of the app's own .gitmodules: a subdirectory
-		the app tracks as a submodule is a project of its own, not its
-		frontend."""
-		try:
-			with open(f"apps/{app}/.gitmodules") as f:
-				return {m.group(1) for line in f if (m := _SUBMODULE_PATH.match(line.rstrip("\n")))}
-		except OSError:
-			return set()
-
 	def discover(self) -> Iterator[str]:
-		"""The same rule as lib/node-targets.nix, over the tree as it is on disk."""
-		for app in _listdir("apps"):
-			if not os.path.exists(f"apps/{app}/package.json"):
-				continue
-			yield app
-			skip = self._submodule_paths(app) | {
-				e.removeprefix(f"{app}/") for e in self.args.excludes if e.startswith(f"{app}/")
-			}
-			top = [sub for sub in _listdir(f"apps/{app}") if sub != "node_modules" and sub not in skip]
-			for sub in top:
-				if os.path.exists(f"apps/{app}/{sub}/package.json"):
-					yield f"{app}/{sub}"
-			# One level further down only with a lockfile of its own.
-			for sub in top:
-				for name in _listdir(f"apps/{app}/{sub}") if os.path.isdir(f"apps/{app}/{sub}") else []:
-					deep = f"{sub}/{name}"
-					path = f"apps/{app}/{deep}"
-					if name == "node_modules" or deep in skip or not os.path.exists(f"{path}/package.json"):
-						continue
-					if os.path.exists(f"{path}/yarn.lock") or os.path.exists(f"{path}/pnpm-lock.yaml"):
-						yield f"{app}/{deep}"
+		"""lib/node-targets.nix's rule, over the tree as it is on disk: devops-nix's
+		lib.node.candidates, the same function Nix calls, in Python (python/node.py)."""
+		roots = [(app, f"apps/{app}") for app in _listdir("apps")]
+		for key, _path in devops_node.candidates(
+			roots,
+			levels=2,
+			lock_from=2,
+			lock_files=("pnpm-lock.yaml", "yarn.lock"),
+			exclude=self.args.excludes,
+		):
+			yield key
 
 	def is_forced(self, key: str) -> bool:
 		"""The committed stamp's word."""

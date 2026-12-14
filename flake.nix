@@ -697,7 +697,10 @@
           inherit (inputs) devops-nix;
         }
         # Which apps/<x> and apps/<x>/<y> get a node lock, over a fixture tree.
-        // import ./tests/node-targets.nix { inherit pkgs checks; }
+        // import ./tests/node-targets.nix {
+          inherit pkgs checks;
+          base = inputs.devops-nix.lib;
+        }
         # Which lock each target builds from — its own, a fallback, a forced
         # fallback — and the notices that go with it. (The yarn.lock reader
         # itself is devops-nix's lib.node, tested there.)
