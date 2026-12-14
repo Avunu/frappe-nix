@@ -4421,7 +4421,7 @@ in
                     lib.concatStringsSep " " (
                       [
                         (startStamp "mailpit" + "exec ${config.services.mailpit.package}/bin/mailpit")
-                        ''--database "$DEVENV_STATE/mailpit/db.sqlite3"''
+                        ''--db-file "$DEVENV_STATE/mailpit/db.sqlite3"''
                         ''--listen "${mp.host}:${portLease.read "mailpit_ui"}"''
                         ''--smtp "${mp.host}:${portLease.read "mailpit_smtp"}"''
                       ]
