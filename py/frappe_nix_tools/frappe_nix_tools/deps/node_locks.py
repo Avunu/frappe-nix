@@ -333,6 +333,55 @@ class Generator:
 					if os.path.exists(f"{path}/yarn.lock") or os.path.exists(f"{path}/pnpm-lock.yaml"):
 						yield f"{app}/{deep}"
 
+	def workspace_members(self, app: str) -> set[str]:
+		"""The yarn workspace members of an app root that builds from its own
+		yarn.lock (lib/bench.nix's yarnWorkspaceMembersOf): a member with no
+		lock of its own installs with the root, from the root's lock, so no
+		fallback is resolved for it — one from its package.json alone could
+		not name a workspace sibling or hold a link: dependency anyway."""
+		root = f"apps/{app}"
+		if (
+			not os.path.isfile(f"{root}/yarn.lock")
+			or os.path.isfile(f"{root}/pnpm-lock.yaml")
+			or self.is_forced(app)
+		):
+			return set()
+		try:
+			with open(f"{root}/package.json") as f:
+				declared = json.load(f).get("workspaces") or []
+		except (OSError, ValueError, AttributeError):
+			return set()
+		patterns = declared if isinstance(declared, list) else declared.get("packages") or []
+		members: set[str] = set()
+		for pattern in patterns:
+			if not isinstance(pattern, str):
+				continue
+			p = pattern.removeprefix("./").rstrip("/")
+			parent = p.removesuffix("/*")
+			if p.endswith("/*") and "*" not in parent:
+				candidates = [f"{parent}/{d}" for d in _listdir(f"{root}/{parent}")]
+			elif "*" in p:
+				continue
+			else:
+				candidates = [p]
+			members |= {
+				m
+				for m in candidates
+				if "node_modules" not in m
+				and os.path.isfile(f"{root}/{m}/package.json")
+				and f"{app}/{m}" not in self.args.excludes
+			}
+		return members
+
+	def covered_by_workspace(self, key: str) -> bool:
+		app, _, sub = key.partition("/")
+		return bool(
+			sub
+			and not os.path.isfile(f"apps/{key}/yarn.lock")
+			and not os.path.isfile(f"apps/{key}/pnpm-lock.yaml")
+			and sub in self.workspace_members(app)
+		)
+
 	def is_forced(self, key: str) -> bool:
 		"""The committed stamp's word."""
 		data = _read_stamp(f"{self.locks}/{key}/source.json")
@@ -448,7 +497,9 @@ class Generator:
 			self.generate(key, os.path.isfile(f"apps/{key}/yarn.lock"))
 
 	def everything(self) -> None:
-		targets = list(self.discover())
+		# A workspace member installed with its root is no target here either:
+		# lib/bench.nix leaves it out (coveredByYarnWorkspace).
+		targets = [key for key in self.discover() if not self.covered_by_workspace(key)]
 		for key in targets:
 			dst = f"{self.locks}/{key}"
 			# A pnpm app builds from its pnpm-lock.yaml, a yarn.lock derived from that

@@ -233,6 +233,48 @@ class TestUnbuildable(unittest.TestCase):
 				self.assertEqual(gen.label, "locks")
 
 
+class TestYarnWorkspaceMembersGetNoFallback(unittest.TestCase):
+	"""A nested frontend with no lock of its own that its app root's yarn workspace lists installs
+	with the root, from the root's yarn.lock (lib/bench.nix's coveredByYarnWorkspace): no fallback is
+	resolved for it. A root without a lock of its own covers nothing."""
+
+	def setUp(self):
+		tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(tmp.cleanup)
+		self.root = Path(tmp.name)
+		cwd = os.getcwd()
+		self.addCleanup(os.chdir, cwd)
+		os.chdir(self.root)
+		write(self.root, "apps/ws/package.json", '{"workspaces": ["frontend", "packages/*"]}')
+		write(self.root, "apps/ws/yarn.lock", "# yarn lockfile v1\n")
+		write(self.root, "apps/ws/frontend/package.json", "{}")
+		write(self.root, "apps/ws/packages/kit/package.json", "{}")
+		write(self.root, "apps/ws/desk/package.json", "{}")
+
+	def run_everything(self, *flags: str):
+		gen = node_locks.Generator(node_locks.parse([*flags, ".", "locks"]))
+		with mock.patch.object(gen, "generate") as generate, contextlib.redirect_stdout(io.StringIO()):
+			gen.everything()
+		return generate
+
+	def test_members(self):
+		gen = node_locks.Generator(node_locks.parse([".", "locks"]))
+		self.assertEqual(gen.workspace_members("ws"), {"frontend", "packages/kit"})
+
+	def test_a_member_gets_no_fallback_and_a_non_member_does(self):
+		generate = self.run_everything()
+		generate.assert_called_once_with("ws/desk", False)
+
+	def test_a_root_without_its_own_lock_covers_nothing(self):
+		os.remove("apps/ws/yarn.lock")
+		generate = self.run_everything()
+		self.assertEqual(sorted(c.args[0] for c in generate.call_args_list), ["ws", "ws/desk", "ws/frontend"])
+
+	def test_an_excluded_member_is_no_member(self):
+		gen = node_locks.Generator(node_locks.parse(["--exclude=ws/frontend", ".", "locks"]))
+		self.assertEqual(gen.workspace_members("ws"), {"packages/kit"})
+
+
 class TestPnpmAppsGetNoYarnFallback(unittest.TestCase):
 	"""A pnpm app builds from its pnpm-lock.yaml, with a yarn.lock derived from it beside that or
 	not (lib/bench.nix's lockOf): no yarn fallback is resolved for it, named or forced, and none is
