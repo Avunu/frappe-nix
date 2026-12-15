@@ -4,7 +4,7 @@ A fragment is a JSON object:
 
 ``entries``
     managed files, each ``{path, template, strategy, module, when, uses, overridable,
-    header, header_note, local_regions, handler, command, phase}`` (below);
+    header, header_note, local_regions, handler, command, phase, executable}`` (below);
 ``retire``
     files sync deletes and ``--check`` reports as ``legacy file`` (§2.4.1), each
     ``{paths, rule, module, with?, when?, contains?, except?, unmanaged?, only_section?,
@@ -28,6 +28,8 @@ the entry is live (S37). ``overridable`` lets an org profile replace the templat
 the merge, block and seed strategies name the Python ``handler`` that knows the file's
 keys or markers, or for a lock the ``command`` that produces it. ``phase`` is ``a`` for
 the files sync writes before locking the flake (``flake.nix``, ``.envrc``), else ``b``.
+``executable`` (a ``whole`` file) makes sync set the file's executable bits, and ``--check``
+report a file without them as drift.
 
 A path listed by two fragments, or twice in one, is an error: the engine refuses to load
 (and ``tests/standards/sync.nix`` fails the frappe-nix build).
@@ -60,6 +62,7 @@ ENTRY_KEYS = {
 	"handler",
 	"command",
 	"phase",
+	"executable",
 }
 RETIRE_KEYS = {
 	"paths",
@@ -95,6 +98,7 @@ class Entry:
 	handler: str | None = None
 	command: str | None = None
 	phase: str = "b"
+	executable: bool = False
 	# Set for an org profile's [[extra-files]] entry: the template is the profile's.
 	profile_template: bool = False
 
@@ -156,6 +160,8 @@ def _entry(raw: Any, fragment: str) -> Entry:
 		raise ManifestError(f"{where}: unknown header {header!r}")
 	if raw["strategy"] == "whole" and not raw.get("template"):
 		raise ManifestError(f"{where}: a whole file needs a template")
+	if raw.get("executable") and raw["strategy"] != "whole":
+		raise ManifestError(f"{where}: only a whole file can be executable")
 	if raw.get("local_regions") and header not in HASH_HEADERS:
 		raise ManifestError(f"{where}: local regions need a # comment header")
 	uses = raw.get("uses", [])
@@ -176,6 +182,7 @@ def _entry(raw: Any, fragment: str) -> Entry:
 		handler=raw.get("handler"),
 		command=raw.get("command"),
 		phase=raw.get("phase", "b"),
+		executable=bool(raw.get("executable", False)),
 	)
 
 

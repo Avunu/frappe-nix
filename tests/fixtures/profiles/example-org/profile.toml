@@ -71,6 +71,9 @@ action-patterns = ["example-org/docs-tool*"]
 cooldown-exclude-actions = ["example-org/docs-tool"]
 package-names = ["@example-org/docs-tool"]
 
+[claude-code]
+enable = true
+
 [[retire]]
 paths = [".github/workflows/check.yml"]
 module = "ci"

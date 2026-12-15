@@ -316,6 +316,9 @@
     },
     "docs-site": {
       "$ref": "profile.schema.json#/$defs/modules/docs-site"
+    },
+    "claude-code": {
+      "$ref": "profile.schema.json#/$defs/modules/claude-code"
     }
   }
 }

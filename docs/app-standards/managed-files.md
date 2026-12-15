@@ -3,7 +3,7 @@ title: Managed files
 description: "The files frappe-nix keeps in an opted-in app, the [tool.frappe-nix] parameters, and frappe-init --sync and --check."
 order: 2
 tags: [app-standards, sync, managed-files]
-updated: 2026-10-28
+updated: 2026-12-15
 ---
 
 An app that has opted in to the app standards carries a set of tool configs that frappe-nix writes and keeps in step: the flake, the git hooks, the formatter and linter settings, the TypeScript projects, the release-please files and the tool locks. Which of them an app gets is decided by its [profile](profiles.md): every file belongs to a module, and exists only while that module is on. The [interface spec](spec.md) (§2, §3) is the contract this page summarises.
@@ -53,7 +53,7 @@ It needs only `nix` and `git`. Sync runs in two phases. **Phase A** creates `[to
 |---|---|---|
 | `flake.nix` | whole, local region `inputs` | `dev-shell` |
 | `.envrc` | whole, local region `envrc` | `dev-shell` |
-| `.gitignore` | block (`# >>> frappe-nix >>>`) | `dev-shell` |
+| `.gitignore` | block (`# >>> frappe-nix >>>`); with `claude-code` on, it ignores `.claude/settings.local.json` | `dev-shell` |
 | `.editorconfig` | whole, local region `editorconfig` | `editorconfig` |
 | `.pre-commit-config.yaml` | whole, local region `repos`; third-party `rev:`s are floors | any hook module |
 | `committed.toml` | whole | `commits` |
@@ -74,6 +74,8 @@ It needs only `nix` and `git`. Sync runs in two phases. **Phase A** creates `[to
 | `.release-please-manifest.json` | seed `{".": "<__version__>"}` | `releases` |
 | `.git-blame-ignore-revs` | seed, then validated | `hygiene` |
 | `nix/node-locks/<key>/` | seeded from frappe-nix for frappe, erpnext and hrms | `dev-shell`, when the app has siblings and no lock |
+| `.claude/hooks/prek-pre-commit.sh` | whole, executable | `claude-code` (while `.pre-commit-config.yaml` is live) |
+| `.claude/settings.json` | json-merge: the one hook that runs the script | `claude-code` (as above) |
 | each `[[extra-files]]` entry of an org profile | whole or seed | the module the entry names |
 
 The CI caller workflows, `.github/dependabot.yml` and `.github/zizmor.yml` ([CI](ci.md)), `scripts/vite-register.mjs` ([App assets](assets.md)), and the README blocks, `marketplace/shots.d.ts` and the semgrep baseline ([Marketplace](marketplace.md)) are managed the same way, by the same engine.
@@ -127,6 +129,36 @@ Refused (exit 2), each only while its module is on: extra codes in the top-level
 By module: `metadata` owns `private`, `type` (`metadata.package-type`), `license` and `author` (only when the profile sets `org.license` and `org.publisher`), `engines.node`, `packageManager` and `frappe` (`{major, branch}`), each left to the app when its parameter is `""`; `js` the `format`, `format:check`, `lint` and `check` scripts and the oxlint and oxfmt floors; `stylelint` the `lint:css` script and its floors; `typescript` the `typecheck` script and the typescript and `@types/node` floors (plus frappe-types with `typescript.preset = "frappe-types"`, and the `typescript5` alias, `npm:typescript@^5.9.3`, when the app has Vue components); `tests` `test:unit`; `python-lint` `lint:py`; `python-types` `typecheck:py`; `vite-register` the `node scripts/vite-register.mjs` step a Vite app's `build` must end with. `check` chains `format:check`, `lint`, `lint:css`, `typecheck` and `test:unit`, each when that script exists, whoever owns it. With `js.tool = "none"`, `lint` and `check` are the app's, so an eslint or biome setup keeps its own scripts.
 
 Refused: a `build` script with nothing to build (no Vite config, nested frontend, SPA entry or `build = true`), eslint or prettier packages while `js` is on, and `frappe-nix:` script names.
+
+## Claude Code
+
+The `claude-code` module (off in `recommended`) makes a Claude Code session run the app's prek hooks before it commits. prek runs on `git commit` only in a clone where someone ran `prek install`, so a session in a fresh clone would otherwise commit what CI's `lint` job then refuses. Turn it on in the profile or the app:
+
+```toml
+[tool.frappe-nix.claude-code]
+enable = true
+timeout = 600   # seconds Claude Code gives the hook; the first run in a clone installs the hook environments
+```
+
+Sync then writes two files, while `.pre-commit-config.yaml` is live (some hook module is on):
+
+- `.claude/hooks/prek-pre-commit.sh`, the hook (managed whole, executable);
+- `.claude/settings.json`, which registers it as a `PreToolUse` hook on the Bash tool. Only that one hook entry is sync's, the one whose command runs the script: the app's own hooks, permissions and other settings in the file stay the app's. Turning the module off removes the entry, and the file too when nothing else is in it.
+
+and adds `/.claude/settings.local.json` (each developer's own Claude Code settings) to the `.gitignore` block.
+
+**What the hook does.** Before every Bash command Claude Code runs, the script looks for `git commit` in it (also `git -C <dir> commit`, after `cd`, chained after `git add … &&`; not `git commit-tree`, and not text in quotes, comments or here-documents). For a commit in a repository with a `.pre-commit-config.yaml`, it runs prek from the repository's root over the files the commit could include: the staged files, and, when the command also stages (`git add`, `-a`, a pathspec), the modified and untracked files too, since the hook runs before a chained `git add` does. Deleted files are left out. A message given in the command (`-m`, `-F <file>`, or `-m "$(cat <<'EOF' … EOF)"`) also goes through the commit-msg hooks (`committed`). When a hook fails, the command is blocked (exit 2) and Claude sees prek's output with what to do: fix, `git add` what the hooks rewrote, and commit again. `--no-verify` in the command doesn't skip it.
+
+prek comes from the dev shell: from `PATH` when the session runs inside it, else through `direnv exec` (when the `.envrc` is allowed) or `nix develop --no-pure-eval`. On a machine with none of them, the hook lets the commit run and shows a warning, rather than locking the session out.
+
+**By hand**, from anywhere in the app:
+
+```sh
+.claude/hooks/prek-pre-commit.sh --command 'git add -A && git commit -m "fix: x"'   # what the hook would do
+.claude/hooks/prek-pre-commit.sh --parse --command 'git commit -am "fix: x"'      # what it would check, running nothing
+```
+
+The hook only adds a check; `prek install` in the dev shell still runs the same hooks for commits made outside Claude Code.
 
 ## `[tool.frappe-nix]`
 

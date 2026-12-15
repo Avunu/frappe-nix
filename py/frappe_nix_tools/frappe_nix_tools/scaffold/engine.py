@@ -37,6 +37,7 @@ from frappe_nix_tools.common.report import CLEAN, DRIFT, ENVIRONMENT, INVALID, C
 from frappe_nix_tools.listing import baseline, readme
 from frappe_nix_tools.scaffold import (
 	blocks,
+	claude_code,
 	context,
 	discover,
 	floors,
@@ -86,10 +87,14 @@ class Item:
 	# The module that manages the file (several, comma-separated, for the shared files);
 	# empty for a whole-repo check. ``--check --format json`` reports it per file (§3.3).
 	module: str = ""
+	# A whole file sync keeps executable (the manifest's ``executable``): sync sets its
+	# executable bits whenever it writes it, and ``chmod`` says the bits alone are missing.
+	executable: bool = False
+	chmod: bool = False
 
 	@property
 	def changes(self) -> bool:
-		return self.code == DRIFT and (self.wanted != self.current or self.command is not None)
+		return self.code == DRIFT and (self.wanted != self.current or self.command is not None or self.chmod)
 
 	def diff(self) -> str:
 		if self.wanted is None and self.current is None:
@@ -1063,6 +1068,19 @@ def uv_floors(ctx: context.NS) -> dict[str, str]:
 	return {pkg: floor for pkg, floor in ctx.floors.get("uv", {}).items() if pkg in ctx.tools_deps}
 
 
+def _executable(root: Path, path: str, it: Item) -> None:
+	"""Marks ``it`` as a file sync keeps executable; one that exists without its executable
+	bits is drift (``chmod``), even when its text is clean."""
+	it.executable = True
+	if it.current is None or it.code not in (CLEAN, DRIFT):
+		return
+	if not (root / path).stat().st_mode & 0o100:
+		it.chmod = True
+		if it.code == CLEAN:
+			it.code = DRIFT
+			it.problem = "not executable (sync sets its executable bits)"
+
+
 def _entry_item(
 	plan: Plan, entry: manifest.Entry, path: str, seed_manifest: bool, templates: Path | None
 ) -> list[Item]:
@@ -1095,8 +1113,12 @@ def _entry_item(
 			out.append(item(current))
 		else:
 			out.append(item(wanted))
+		if entry.executable and refused is None:
+			_executable(root, path, out[-1])
 	elif strategy == "blocks" and entry.handler == "gitignore":
 		body = data_path("templates/gitignore.block").read_text()
+		if ctx.modules.get("claude-code"):
+			body = body.rstrip("\n") + "\n" + claude_code.GITIGNORE
 		out.append(item(blocks.gitignore(current, body, path)))
 	elif strategy == "blocks" and entry.handler == "readme":
 		# N5's README blocks (§2.19): a wrong or missing marker is the app's to fix (exit 2).
@@ -1151,6 +1173,32 @@ def _entry_item(
 		doc = _json(current, path)
 		merged_style = package_json.stylelint_merge(doc, ctx)
 		out.append(item(current if merged_style == doc else jsonfmt.dumps(merged_style)))
+	elif strategy == "json-merge" and entry.handler == "claude-settings":
+		# One hook is the module's key group (scaffold/claude_code.py): set while the entry is
+		# live, dropped otherwise, and every other key of the file is the app's.
+		live = any(ctx.modules.get(m) for m in entry.modules) and rendering.evaluate(entry.when, ctx)
+		try:
+			doc = _json(current, path)
+		except ConfigError:
+			if live:
+				raise
+			return out  # not the module's to read while it is off
+		if doc is None and not live:
+			return out
+		try:
+			merged = claude_code.merge(doc, claude_code.group(ctx.cfg) if live else None, path)
+		except ConfigError:
+			if live:
+				raise
+			return out
+		if merged == doc:
+			out.append(item(current))
+		elif not merged:
+			out.append(
+				item(None, "file should not exist (it held only the claude-code hook, whose module is off)")
+			)
+		else:
+			out.append(item(jsonfmt.dumps(merged), "managed keys differ" if doc is not None else ""))
 	elif strategy == "seed":
 		if entry.command:
 			missing = current is None
@@ -1532,7 +1580,11 @@ def build(
 			continue
 		module_on = any(ctx.modules.get(m) for m in entry.modules)
 		items: list[Item] = []
-		if entry.strategy in ("toml-merge", "json-merge") and entry.handler in ("pyproject", "package-json"):
+		if entry.strategy in ("toml-merge", "json-merge") and entry.handler in (
+			"pyproject",
+			"package-json",
+			"claude-settings",
+		):
 			# The merged files: every module's key group is set or retracted on each run.
 			if module_on:
 				check_uses(ctx, entry, path)

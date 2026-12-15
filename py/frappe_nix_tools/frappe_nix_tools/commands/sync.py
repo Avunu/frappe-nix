@@ -224,7 +224,7 @@ def _apply(root: Path, items: list[Item], runner: bootstrap.Runner) -> list[str]
 	"""Write or delete every item whose content changes; returns the paths touched."""
 	touched = []
 	for item in items:
-		if item.code != DRIFT or item.command or item.wanted == item.current:
+		if item.code != DRIFT or item.command or (item.wanted == item.current and not item.chmod):
 			continue
 		# No link on the way (a retired link itself is deleted, never followed).
 		target = engine.inside(root, item.path, link_ok=True)
@@ -235,10 +235,14 @@ def _apply(root: Path, items: list[Item], runner: bootstrap.Runner) -> list[str]
 			target.unlink(missing_ok=True)
 			print(f"frappe-nix sync: - {item.path} ({item.problem})", file=sys.stderr)
 		else:
-			target.parent.mkdir(parents=True, exist_ok=True)
-			if target.is_symlink():
-				target.unlink()  # write a regular file, never through a link
-			target.write_text(item.wanted)
+			if item.wanted != item.current:
+				target.parent.mkdir(parents=True, exist_ok=True)
+				if target.is_symlink():
+					target.unlink()  # write a regular file, never through a link
+				target.write_text(item.wanted)
+			if item.executable:
+				mode = target.stat().st_mode
+				target.chmod(mode | (mode & 0o444) >> 2)  # x wherever r
 			print(f"frappe-nix sync: + {item.path}", file=sys.stderr)
 		touched.append(item.path)
 	return touched

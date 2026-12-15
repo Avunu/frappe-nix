@@ -10,7 +10,9 @@
 #                       committed, a second --sync changes no byte, and an
 #                       edited managed file is drift with its diff; synced with
 #                       the example-org profile (every module on), --check is
-#                       clean and a second --sync changes no byte.
+#                       clean and a second --sync changes no byte, and
+#                       claude-code's hook script is executable and passes
+#                       shellcheck.
 #   standards-manifest  no path in two manifest fragments; every `uses` key is a
 #                       schema key, and every module and org value an entry's
 #                       code reads is in its `uses`; every template renders for
@@ -64,6 +66,7 @@ let
   tools = [
     pkgs.git
     pkgs.diffutils
+    pkgs.shellcheck
     frappeNix
   ];
 
@@ -132,6 +135,13 @@ in
     grep -q '"author": "Example Org"' package.json || fail "example-org's publisher is not package.json's author"
     [ -f SECURITY.md ] || fail "example-org's [[extra-files]] SECURITY.md is missing"
     echo "ok   synced with example-org (every module on): clean, and a second --sync is a no-op"
+
+    [ -x .claude/hooks/prek-pre-commit.sh ] || fail "claude-code's hook script is not executable"
+    [ "$(git ls-files -s .claude/hooks/prek-pre-commit.sh | cut -c1-6)" = 100755 ] ||
+      fail "claude-code's hook script is not committed as 100755"
+    shellcheck .claude/hooks/prek-pre-commit.sh || fail "claude-code's hook script fails shellcheck"
+    grep -q 'prek-pre-commit.sh' .claude/settings.json || fail ".claude/settings.json does not register the hook"
+    echo "ok   claude-code's hook script is executable and passes shellcheck"
     touch "$out"
   '';
 

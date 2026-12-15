@@ -1,0 +1,22 @@
+{
+	"$comment": "The claude-code module's managed files (docs/app-standards/spec.md §2.22): Claude Code's PreToolUse hook that runs the app's prek hooks before a `git commit`. Live while .pre-commit-config.yaml is (precommit_live): there is nothing for the hook to run without it.",
+	"entries": [
+		{
+			"path": ".claude/hooks/prek-pre-commit.sh",
+			"template": "claude/hooks/prek-pre-commit.sh",
+			"strategy": "whole",
+			"module": "claude-code",
+			"when": "precommit_live",
+			"header": "none",
+			"executable": true
+		},
+		{
+			"path": ".claude/settings.json",
+			"strategy": "json-merge",
+			"module": "claude-code",
+			"when": "precommit_live",
+			"uses": ["claude-code.timeout"],
+			"handler": "claude-settings"
+		}
+	]
+}
