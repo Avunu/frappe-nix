@@ -27,6 +27,9 @@ name: app-deps
 # names), hash-locked. Since GitHub keeps auto-merge on across a push, every new head of a nix
 # PR starts with it off (disarm), and a head no job reached a verdict on is held (hold), both
 # with GITHUB_TOKEN alone.
+# The binary cache (spec S15, `nix-cache`): relock-plan and relock-upgrade-plan resolve new
+# third-party code, so they only ever read it (cachix's read token, or niks3's URL), and no job
+# here asks for `id-token: write`.
 
 on:
   workflow_call:
@@ -38,7 +41,13 @@ on:
         type: string
         default: develop
       nix-cache:
-        description: '"", "cachix:<name>" or "attic:<endpoint>/<cache>"'
+        description: '"", "cachix:<name>" or "niks3:<audience>" (spec S15)'
+        type: string
+        default: ""
+      nix-cache-key:
+        description: >-
+          niks3: the cache's public key, `<name>:<base64>`; empty when the app's flake
+          nixConfig already lists it
         type: string
         default: ""
       auto-merge:
@@ -81,6 +90,13 @@ on:
         default: '["ubuntu-latest"]'
     secrets:
       NIX_CACHE_TOKEN:
+        description: cachix only, write; unused here (no job of this workflow writes the cache)
+        required: false
+      NIX_CACHE_URL:
+        description: >-
+          niks3: the cache's URL, which is its read credential (the caller's
+          FRAPPE_NIX_CACHE_URL); empty when the app's flake nixConfig already lists it. A push
+          needs it.
         required: false
       NIX_CACHE_READ_TOKEN:
         required: false
@@ -197,8 +213,8 @@ jobs:
         with:
           determinate: false
 
-      # The binary cache (spec S15): none, cachix:<name> or attic:<endpoint>/<cache>. Only a
-      # push or schedule on the integration branch ever sees the write token.
+      # The binary cache (spec S15): none, cachix:<name> or niks3:<audience>. Only a push or
+      # schedule on the integration branch ever sees cachix's write token or pushes to niks3.
       - id: cache
         name: Binary cache and private sources
         env:
@@ -210,13 +226,8 @@ jobs:
           case "$CACHE" in
             "") echo "kind=none" >> "$GITHUB_OUTPUT" ;;
             cachix:*) echo "kind=cachix" >> "$GITHUB_OUTPUT"; echo "name=${CACHE#cachix:}" >> "$GITHUB_OUTPUT" ;;
-            attic:*/*)
-              rest="${CACHE#attic:}"
-              echo "kind=attic" >> "$GITHUB_OUTPUT"
-              echo "endpoint=${rest%/*}" >> "$GITHUB_OUTPUT"
-              echo "name=${rest##*/}" >> "$GITHUB_OUTPUT"
-              ;;
-            *) echo "::error::nix-cache must be empty, cachix:<name> or attic:<endpoint>/<cache>, not $CACHE"; exit 1 ;;
+            niks3:?*) echo "kind=niks3" >> "$GITHUB_OUTPUT"; echo "audience=${CACHE#niks3:}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::nix-cache must be empty, cachix:<name> or niks3:<audience>, not $CACHE"; exit 1 ;;
           esac
           if [ -n "$CACHE" ] && [ "$RUNNER_ENVIRONMENT" != github-hosted ]; then
             # A self-hosted runner's home outlives the job: the cache's credentials stay in the job's temp dir.
@@ -241,20 +252,14 @@ jobs:
           authToken: ${{ secrets.NIX_CACHE_READ_TOKEN }}
           skipPush: true
 
-      - if: steps.cache.outputs.kind == 'attic'
-        name: attic
-        env:
-          TOKEN: ${{ secrets.NIX_CACHE_READ_TOKEN }}
-          ENDPOINT: ${{ steps.cache.outputs.endpoint }}
-          NAME: ${{ steps.cache.outputs.name }}
-        run: |
-          set -euo pipefail
-          # Not `nix profile install`: a self-hosted runner's profile outlives the job.
-          attic="$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#attic-client^out)/bin"
-          echo "$attic" >> "$GITHUB_PATH"
-          PATH="$attic:$PATH"
-          attic login ci "$ENDPOINT" ${TOKEN:+"$TOKEN"}
-          attic use "ci:$NAME"
+      # niks3: reads the cache from NIX_CACHE_URL and the key, else from the app's flake
+      # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
+      - if: steps.cache.outputs.kind == 'niks3'
+        name: niks3
+        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
+        with:
+          substituters: ${{ secrets.NIX_CACHE_URL }}
+          public-keys: ${{ inputs.nix-cache-key }}
 
       - if: steps.inputs.outputs.state == 'ok'
         name: Relock and sync
@@ -1158,8 +1163,8 @@ jobs:
         with:
           determinate: false
 
-      # The binary cache (spec S15): none, cachix:<name> or attic:<endpoint>/<cache>. Only a
-      # push or schedule on the integration branch ever sees the write token.
+      # The binary cache (spec S15): none, cachix:<name> or niks3:<audience>. Only a push or
+      # schedule on the integration branch ever sees cachix's write token or pushes to niks3.
       - id: cache
         name: Binary cache and private sources
         env:
@@ -1171,13 +1176,8 @@ jobs:
           case "$CACHE" in
             "") echo "kind=none" >> "$GITHUB_OUTPUT" ;;
             cachix:*) echo "kind=cachix" >> "$GITHUB_OUTPUT"; echo "name=${CACHE#cachix:}" >> "$GITHUB_OUTPUT" ;;
-            attic:*/*)
-              rest="${CACHE#attic:}"
-              echo "kind=attic" >> "$GITHUB_OUTPUT"
-              echo "endpoint=${rest%/*}" >> "$GITHUB_OUTPUT"
-              echo "name=${rest##*/}" >> "$GITHUB_OUTPUT"
-              ;;
-            *) echo "::error::nix-cache must be empty, cachix:<name> or attic:<endpoint>/<cache>, not $CACHE"; exit 1 ;;
+            niks3:?*) echo "kind=niks3" >> "$GITHUB_OUTPUT"; echo "audience=${CACHE#niks3:}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::nix-cache must be empty, cachix:<name> or niks3:<audience>, not $CACHE"; exit 1 ;;
           esac
           if [ -n "$CACHE" ] && [ "$RUNNER_ENVIRONMENT" != github-hosted ]; then
             # A self-hosted runner's home outlives the job: the cache's credentials stay in the job's temp dir.
@@ -1202,20 +1202,14 @@ jobs:
           authToken: ${{ secrets.NIX_CACHE_READ_TOKEN }}
           skipPush: true
 
-      - if: steps.cache.outputs.kind == 'attic'
-        name: attic
-        env:
-          TOKEN: ${{ secrets.NIX_CACHE_READ_TOKEN }}
-          ENDPOINT: ${{ steps.cache.outputs.endpoint }}
-          NAME: ${{ steps.cache.outputs.name }}
-        run: |
-          set -euo pipefail
-          # Not `nix profile install`: a self-hosted runner's profile outlives the job.
-          attic="$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#attic-client^out)/bin"
-          echo "$attic" >> "$GITHUB_PATH"
-          PATH="$attic:$PATH"
-          attic login ci "$ENDPOINT" ${TOKEN:+"$TOKEN"}
-          attic use "ci:$NAME"
+      # niks3: reads the cache from NIX_CACHE_URL and the key, else from the app's flake
+      # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
+      - if: steps.cache.outputs.kind == 'niks3'
+        name: niks3
+        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
+        with:
+          substituters: ${{ secrets.NIX_CACHE_URL }}
+          public-keys: ${{ inputs.nix-cache-key }}
 
       - name: Relock Python with upgrades
         run: |

@@ -1,9 +1,9 @@
 ---
 title: Upgrading frappe-nix
-description: Move a bench or an app repository to a newer frappe-nix, what the shell reconciles for you on entry, what to commit afterwards, and how to move a 1.x bench to 2.0.
+description: Move a bench or an app repository to a newer frappe-nix, what the shell reconciles for you on entry, what to commit afterwards, how to move a 1.x bench to 2.0, and what 3.0 changes in an app's CI.
 order: 9
 tags: [upgrade, flake-update, reconcile, release]
-updated: 2026-12-01
+updated: 2026-12-15
 ---
 
 To pick up a newer frappe-nix, update the pin and reload the shell:
@@ -17,7 +17,7 @@ That is the whole procedure.
 
 ## Releases
 
-frappe-nix is released with release-please. A `fix:` merged to `main` makes a patch release and a `feat:` a minor one. Within a major release nothing a bench sets is taken away: a renamed option, flag or environment variable keeps its old name, with a warning, through every release of that major, and the old names go in the next major release. A change that alters a running deployment without anyone asking for it ships opt-in, and becomes the default in the next major release. A major release is cut by a `Release-As: <N>.0.0` footer (the pr-policy check refuses `!` and `BREAKING CHANGE`), and this page says what to change: [1.x to 2.0](#1x-to-20).
+frappe-nix is released with release-please. A `fix:` merged to `main` makes a patch release and a `feat:` a minor one. Within a major release nothing a bench sets is taken away: a renamed option, flag or environment variable keeps its old name, with a warning, through every release of that major, and the old names go in the next major release. A change that alters a running deployment without anyone asking for it ships opt-in, and becomes the default in the next major release. A major release is cut by a `Release-As: <N>.0.0` footer (the pr-policy check refuses `!` and `BREAKING CHANGE`), and this page says what to change: [2.x to 3.0](#2x-to-30), [1.x to 2.0](#1x-to-20).
 
 | `frappe-nix.url`                  | Follows                             |
 | --------------------------------- | ----------------------------------- |
@@ -26,6 +26,13 @@ frappe-nix is released with release-please. A `fix:` merged to `main` makes a pa
 | `github:Avunu/frappe-nix`         | `main`, unreleased changes included |
 
 Every `v*` tag fast-forwards `release`, a new major included. Your `flake.lock` is what keeps you on the release you have: it moves only when you update it, or, for an app, when a rollout PR passes its checks. Read this page before you take a major. The scaffolder writes plain `github:Avunu/frappe-nix` for a bench; an app that opted in to the [app standards](../app-standards/versioning.md) follows `release`. The old `release-1` and `release-2` branches no longer move and will be deleted. The next rollout moves an app's flake off them onto `release` in its PR; point any other flake that names one at `release` yourself.
+
+## 2.x to 3.0
+
+frappe-nix 3.0.0 changes only the app CI's binary cache ([spec S15](../app-standards/ci.md#the-binary-cache)): Attic is gone, and a [niks3](https://github.com/Mic92/niks3) cache takes its place. A bench and its NixOS host need no change.
+
+- **`id-token: write`.** `app-test.yml`'s `test` job and `app-nightly.yml`'s `integration` job push to a niks3 cache with their GitHub OIDC token, so they ask for `id-token: write`, and GitHub refuses to start a reusable workflow whose job asks for more than its caller grants, whatever cache is set. The rollout PR of 3.0 adds it to the callers frappe-nix generates (`ci.yml`'s `test` job and `nightly.yml`'s job). A caller you wrote yourself needs it added by hand, next to its `pull-requests` permission.
+- **`attic:` is refused.** A repository or organisation whose `FRAPPE_NIX_CACHE` is `attic:<endpoint>/<cache>` sets it to `niks3:<audience>` (the cache's push audience; `avc cache show` prints it) or `cachix:<name>`, or empties it. For niks3, add the secret `FRAPPE_NIX_CACHE_URL` (an Actions and a Dependabot secret: the cache's URL is its read credential) and the variable `FRAPPE_NIX_CACHE_KEY`, or list the cache in the app's flake `nixConfig` instead. `FRAPPE_NIX_CACHE_TOKEN` is Cachix's alone now; a niks3 push needs no secret.
 
 ## 1.x to 2.0
 

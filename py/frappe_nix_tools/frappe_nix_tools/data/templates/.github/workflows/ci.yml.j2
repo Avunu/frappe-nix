@@ -40,6 +40,9 @@ jobs:
       contents: read
 {# test's own test-report job comments the frappe-test report on the pull request. #}
       pull-requests: {{ "write" if gate == "test" else "read" }}
+{% if gate == "test" %}
+      id-token: write # app-test's push to a niks3 binary cache (S15); its test job asks for it
+{% endif %}
     uses: {{ uses("app-" ~ gate ~ ".yml") }}
     with:
       app: {{ app }}
@@ -50,6 +53,8 @@ jobs:
 {% if gate == "test" %}
       nix-cache: {% raw %}${{ vars.FRAPPE_NIX_CACHE || '' }}{% endraw %}
 
+      nix-cache-key: {% raw %}${{ vars.FRAPPE_NIX_CACHE_KEY || '' }}{% endraw %}
+
       test-timeout-minutes: {{ cfg.ci["test-timeout-minutes"] }}
 {% endif %}
     secrets:
@@ -57,6 +62,8 @@ jobs:
       NIX_CACHE_TOKEN: {% raw %}${{ secrets.FRAPPE_NIX_CACHE_TOKEN }}{% endraw %}
 
       NIX_CACHE_READ_TOKEN: {% raw %}${{ secrets.FRAPPE_NIX_CACHE_READ_TOKEN }}{% endraw %}
+
+      NIX_CACHE_URL: {% raw %}${{ secrets.FRAPPE_NIX_CACHE_URL }}{% endraw %}
 
 {% endif %}
       FETCH_TOKEN: {% raw %}${{ secrets.FRAPPE_NIX_FETCH_TOKEN }}{% endraw %}

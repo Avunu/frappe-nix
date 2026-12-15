@@ -90,9 +90,13 @@ class TestGates(CallerCase):
 			self.assertRegex(
 				job["uses"], rf"^Avunu/frappe-nix/\.github/workflows/app-{gate}\.yml@[0-9a-f]{{40}}$"
 			)
-			# test's own test-report job comments on the pull request.
-			comments = "write" if gate == "test" else "read"
-			self.assertEqual(job["permissions"], {"contents": "read", "pull-requests": comments})
+			# test's own test-report job comments on the pull request, and its test job pushes to
+			# a niks3 binary cache with its OIDC token (S15).
+			if gate == "test":
+				expected = {"contents": "read", "pull-requests": "write", "id-token": "write"}
+			else:
+				expected = {"contents": "read", "pull-requests": "read"}
+			self.assertEqual(job["permissions"], expected)
 			self.assertEqual(job["with"]["integration-branch"], "develop")
 		for name in ("pr-policy", "release", "deps", "nightly", "assets"):
 			self.assertIn(f"{WORKFLOWS}/{name}.yml", files)
@@ -163,6 +167,40 @@ class TestGates(CallerCase):
 		self.assertEqual(release["with"]["release-branch"], "")
 		self.assertEqual(on(files[f"{WORKFLOWS}/ci.yml"])["push"]["branches"], ["main"])
 		self.assertIn("refs/tags/v", files[f"{WORKFLOWS}/assets.yml"]["jobs"]["assets"]["if"])
+
+
+# The callers of the workflows that take `nix-cache`, and those whose workflow pushes to it.
+CACHE_CALLERS = {"ci.yml": "test", "nightly.yml": "nightly", "deps.yml": "deps"}
+CACHE_PUSHERS = {("ci.yml", "test"), ("nightly.yml", "nightly")}
+
+
+class TestBinaryCache(CallerCase):
+	"""The callers of the workflows that take ``nix-cache`` pass the cache's variables and
+	secrets (S15); those whose workflow pushes to a niks3 cache grant ``id-token: write``,
+	without which GitHub refuses to start the run, and only those."""
+
+	def test_the_cache_inputs_and_secrets(self) -> None:
+		files = self.render()
+		for name, job_name in CACHE_CALLERS.items():
+			with self.subTest(caller=name):
+				job = files[f"{WORKFLOWS}/{name}"]["jobs"][job_name]
+				self.assertEqual(job["with"]["nix-cache"], "${{ vars.FRAPPE_NIX_CACHE || '' }}")
+				self.assertEqual(job["with"]["nix-cache-key"], "${{ vars.FRAPPE_NIX_CACHE_KEY || '' }}")
+				self.assertEqual(job["secrets"]["NIX_CACHE_URL"], "${{ secrets.FRAPPE_NIX_CACHE_URL }}")
+				self.assertEqual(
+					job["secrets"]["NIX_CACHE_READ_TOKEN"], "${{ secrets.FRAPPE_NIX_CACHE_READ_TOKEN }}"
+				)
+
+	def test_only_the_pushers_grant_id_token(self) -> None:
+		files = self.render()
+		for path, doc in files.items():
+			for job_name, job in (doc.get("jobs") or {}).items():
+				granted = (job.get("permissions") or {}).get("id-token")
+				with self.subTest(caller=path, job=job_name):
+					if (Path(path).name, job_name) in CACHE_PUSHERS:
+						self.assertEqual(granted, "write")
+					else:
+						self.assertIsNone(granted)
 
 
 class TestFork(CallerCase):
