@@ -13,7 +13,8 @@ name: selftest-ci
 #               the reusable gates themselves, from caller jobs named `ci`, so the checks
 #               read `ci / lint` and so on (S3, S39). Every PR touching them runs these.
 #   contexts    asserts those check-run names on this run's head (§4.2's fallback otherwise).
-#   test        app-test.yml (Nix, the fixture's bench): weekly and on dispatch only.
+#   test        app-test.yml (Nix, the fixture's bench): weekly and on dispatch only. The
+#               weekly run pushes to frappe-nix's own niks3 cache once it is configured.
 #   pr-policy   app-pr-policy.yml: on dispatch (no PR is found for the branch, so it passes)
 #               and weekly. On a PR it would check frappe-nix's PR against the fixture's
 #               integration branch.
@@ -204,6 +205,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # app-test's test-report comments on a dispatched run's pull request
+      id-token: write # app-test's test job asks for it (the niks3 push), so the caller grants it
     uses: ./.github/workflows/app-test.yml # zizmor: ignore[self-repository]
     with:
       app: standards_fixture
@@ -213,6 +215,14 @@ jobs:
       frappe-nix-override: .
       # The self-hosted NixOS runner (a fork's PR still runs on ubuntu-latest).
       runs-on: '["self-hosted","nixos"]'
+      # frappe-nix's own binary cache (spec S15), the layers every app's bench builds on: the
+      # weekly run on main pushes the fixture's bench and dev shell to it. Read from the
+      # repository variables NIX_CACHE_AUDIENCE and NIX_CACHE_KEY and the secret NIX_CACHE_URL;
+      # with NIX_CACHE_AUDIENCE unset there is no cache.
+      nix-cache: ${{ vars.NIX_CACHE_AUDIENCE && format('niks3:{0}', vars.NIX_CACHE_AUDIENCE) || '' }}
+      nix-cache-key: ${{ vars.NIX_CACHE_KEY || '' }}
+    secrets:
+      NIX_CACHE_URL: ${{ secrets.NIX_CACHE_URL }}
 
   pr-policy:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

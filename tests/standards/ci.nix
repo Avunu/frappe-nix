@@ -58,7 +58,12 @@
 #                           workflow names; publish turns an earlier auto-merge off before it
 #                           pushes, enables auto-merge only for the commit it pushed
 #                           (--head-sha), and turns it off again before it labels
-#                           needs-review; report has issues write and no secret
+#                           needs-review; report has issues write and no secret; the binary
+#                           cache (S15) has no Attic left, niks3 is devops-nix's nix-cache
+#                           action at one pin after the step that writes NIX_CONFIG, only
+#                           app-test's test and app-nightly's integration push (on the
+#                           integration branch's pushes and schedules) and only they ask for
+#                           id-token: write, which every caller of theirs here grants
 #   standards-ci-gate       `frappe-nix gate lint|typecheck|marketplace` on the fixture with
 #                           no GITHUB_* variables (test_gate.py, which the package build
 #                           skips: its source is py/frappe_nix_tools alone)
@@ -296,6 +301,41 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         doc, _ = load("app-deps.yml")
         assert doc["jobs"]["sweep"]["runs-on"] == "ubuntu-latest", doc["jobs"]["sweep"]
 
+        # The binary cache (S15): no Attic left; niks3 is devops-nix's nix-cache action, at one
+        # pin, after the step that writes NIX_CONFIG (it adds to it); only the jobs that push to
+        # the cache ask for id-token: write, and they push only on the integration branch's
+        # pushes and schedules. Every caller of their workflows here grants id-token: write, or
+        # GitHub would not start the run.
+        NIX_CACHE = "Avunu/devops-nix/.github/actions/nix-cache@"
+        TRUSTED = "github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')"
+        pushers, pins = {}, set()
+        for path in sorted(glob.glob(".github/workflows/*.yml")):
+            text = open(path).read()
+            assert "attic" not in text.lower(), path
+            wf = os.path.basename(path)
+            for name, job in yaml.safe_load(text)["jobs"].items():
+                steps = job.get("steps", [])
+                ids = [s.get("id") for s in steps]
+                for i, s in enumerate(steps):
+                    if not s.get("uses", "").startswith(NIX_CACHE):
+                        continue
+                    pins.add(s["uses"])
+                    assert "cache" in ids and ids.index("cache") < i, (wf, name)
+                    if "push" in s.get("with", {}):
+                        assert s["if"] == "success() && steps.cache.outputs.kind == 'niks3' && " + TRUSTED, (wf, name, s["if"])
+                        pushers.setdefault(wf, set()).add(name)
+                if "uses" not in job and (job.get("permissions") or {}).get("id-token"):
+                    assert name in pushers.get(wf, set()), (wf, name, job["permissions"])
+        assert pushers == {"app-test.yml": {"test"}, "app-nightly.yml": {"integration"}}, pushers
+        assert len(pins) == 1, pins
+        callers = 0
+        for path in sorted(glob.glob(".github/workflows/*.yml")):
+            for name, job in yaml.safe_load(open(path))["jobs"].items():
+                if os.path.basename(job.get("uses", "").split("@")[0]) in pushers:
+                    assert job["permissions"].get("id-token") == "write", (path, name, job["permissions"])
+                    callers += 1
+        assert callers, "selftest-ci calls app-test.yml"
+
         # A job that calls a reusable workflow from elsewhere passes the App's key only to a pin
         # whose jobs that hold it run on hosted runners, and never through `secrets: inherit`.
         # devops-nix 0c9a3a0 ran its dependabot-* jobs on ["self-hosted","nixos"];
@@ -380,7 +420,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             doc, _ = load(wf)
             plan, push = doc["jobs"][plan_name], doc["jobs"][push_name]
             assert plan["permissions"] == {"contents": "read"}, (plan_name, plan["permissions"])
-            assert secrets_of(plan) <= {"FETCH_TOKEN", "NIX_CACHE_READ_TOKEN"}, (plan_name, secrets_of(plan))
+            assert secrets_of(plan) <= {"FETCH_TOKEN", "NIX_CACHE_READ_TOKEN", "NIX_CACHE_URL"}, (plan_name, secrets_of(plan))
             assert not any(k in json.dumps(plan) for k in APP_KEY), plan_name
             assert push["needs"] == plan_name and push["runs-on"] == "ubuntu-latest", push_name
             assert secrets_of(push) <= {"APP_ID", "APP_PRIVATE_KEY"}, (push_name, secrets_of(push))
@@ -391,7 +431,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                                   "actions/create-github-app-token", ""), (push_name, action)
                 for line in s.get("run", "").splitlines():
                     command = (line.split() or [""])[0]
-                    assert command not in ("nix", "attic", "frappe-shots", "yarn", "npm", "node", "bench"), (push_name, line)
+                    assert command not in ("nix", "niks3", "frappe-shots", "yarn", "npm", "node", "bench"), (push_name, line)
                     assert "relock-doctypes" not in line and "nix develop" not in line, (push_name, line)
             downloads = [s for s in steps if s.get("uses", "").startswith("actions/download-artifact@")]
             assert [s["with"]["name"] for s in downloads] == [artifact], (push_name, downloads)
