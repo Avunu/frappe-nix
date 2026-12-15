@@ -78,6 +78,7 @@ let
     dirs:
     map (t: t.key) (
       nodeTargets.discover {
+        base = inputs.devops-nix.lib;
         names = [ "docs_app" ];
         appSrcOf = app: docsApps + "/${app}";
         excludes = nodeTargets.appExcludes {
