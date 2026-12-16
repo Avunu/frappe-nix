@@ -16,10 +16,13 @@
 # builds); anything the consumer excludes by "app/subdir" key — including,
 # in app mode, each of `frappe-nix.app.excludeNodeTargets` (appExcludes).
 #
-# Mirrored by frappe-nix-node-locks' discovery (lib/node-locks.nix,
-# py/frappe_nix_tools/frappe_nix_tools/deps/node_locks.py) — the dev-shell tool must
-# find a new app before the shell has re-evaluated — and both are checked
-# against the same fixture tree (tests/node-targets.nix, tests/node-locks.sh).
+# The layout is devops-nix's lib.node.candidates, which states it as data
+# (levels, lockFrom, lockFiles, skip, submodules, exclude); this file only
+# says what frappe-nix's layout is. The dev-shell tool finds the same
+# candidates with python/node.py's candidates, the same function in Python
+# (frappe_nix_tools.deps.node_locks, which the dev shell must run before it has
+# re-evaluated), and tests/node-targets.nix and tests/node-locks.sh check both
+# against the same fixture tree.
 { lib }:
 {
   # frappe-nix.app.excludeNodeTargets as "app/subdir" keys: top-level
@@ -29,78 +32,45 @@
   # discoveries leave them out.
   appExcludes = { app, dirs }: map (dir: "${app}/${dir}") dirs;
 
+  # base:     devops-nix's lib (lib.node.candidates)
   # names:    ordered app directory names
   # appSrcOf: app -> path to that app's bytes
   # excludes: "app/subdir" keys to leave out
   discover =
     {
+      base,
       names,
       appSrcOf,
       excludes ? [ ],
     }:
-    lib.concatMap (
-      app:
-      let
-        src = appSrcOf app;
-
-        # `path = <subdir>` lines of the app's own .gitmodules.
-        submodulePaths =
-          if builtins.pathExists (src + "/.gitmodules") then
-            lib.concatMap (
-              line:
-              let
-                m = builtins.match "[[:space:]]*path[[:space:]]*=[[:space:]]*([^[:space:]]+)[[:space:]]*" line;
-              in
-              if m == null then [ ] else m
-            ) (lib.splitString "\n" (builtins.readFile (src + "/.gitmodules")))
-          else
-            [ ];
-
-        subdirs = dirsOf src;
-
-        dirsOf =
-          dir: builtins.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir dir));
-
-        # Neither a target nor searched for deeper ones.
-        skipped =
-          sub: sub == "node_modules" || lib.elem sub submodulePaths || lib.elem "${app}/${sub}" excludes;
-
-        entry = sub: {
-          key = "${app}/${sub}";
-          inherit app;
-          subdir = sub;
-          src = src + "/${sub}";
-        };
-
-        nested = map entry (
-          lib.filter (sub: !(skipped sub) && builtins.pathExists (src + "/${sub}/package.json")) subdirs
-        );
-
-        hasOwnLock =
-          dir: builtins.pathExists (dir + "/yarn.lock") || builtins.pathExists (dir + "/pnpm-lock.yaml");
-
-        deeper = lib.concatMap (
-          sub:
-          map entry (
-            lib.filter (
-              deep:
-              !(skipped deep)
-              && builtins.pathExists (src + "/${deep}/package.json")
-              && hasOwnLock (src + "/${deep}")
-            ) (map (d: "${sub}/${d}") (lib.filter (d: d != "node_modules") (dirsOf (src + "/${sub}"))))
-          )
-        ) (lib.filter (sub: !(skipped sub)) subdirs);
-      in
-      lib.optionals (builtins.pathExists (src + "/package.json")) (
-        [
-          {
-            key = app;
-            inherit app src;
-            subdir = null;
-          }
-        ]
-        ++ nested
-        ++ deeper
+    map
+      (
+        c:
+        let
+          parts = lib.splitString "/" c.key;
+        in
+        {
+          inherit (c) key src;
+          app = builtins.head parts;
+          subdir =
+            if builtins.length parts == 1 then null else lib.concatStringsSep "/" (builtins.tail parts);
+        }
       )
-    ) names;
+      (
+        base.node.candidates {
+          roots = map (app: {
+            key = app;
+            src = appSrcOf app;
+          }) names;
+          # A nested frontend needs a package.json; one a level further down
+          # needs a lock of its own, of the two kinds frappe-nix installs.
+          levels = 2;
+          lockFrom = 2;
+          lockFiles = [
+            "pnpm-lock.yaml"
+            "yarn.lock"
+          ];
+          exclude = excludes;
+        }
+      );
 }

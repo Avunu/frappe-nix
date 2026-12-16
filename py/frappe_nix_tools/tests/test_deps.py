@@ -229,7 +229,9 @@ class TestUnbuildable(unittest.TestCase):
 			write(root, "apps/b/hooks.py", "")
 			with chdir(root):
 				gen = node_locks.Generator(node_locks.parse(["--exclude=a/skip", ".", "locks"]))
-				self.assertEqual(list(gen.discover()), ["a", "a/desk"])
+				# a/.hidden is a frontend as Nix sees it: readDir lists dot-directories, and a
+				# package.json one level down needs no lock (lib/node/default.nix candidates).
+				self.assertEqual(list(gen.discover()), ["a", "a/.hidden", "a/desk"])
 				self.assertEqual(gen.label, "locks")
 
 
@@ -606,6 +608,16 @@ class TestInstallCommand(unittest.TestCase):
 		self.remove("yarn.lock")
 		self.pnpm_lock()
 		self.assertEqual(node_modules.install_command("suite"), PNPM_INSTALL)
+
+	def test_a_pnpm_app_with_an_unreadable_manifest_is_refused_with_the_reason(self):
+		self.pnpm_lock()
+		self.write("package.json", "{not json")
+		self.assertRefused("apps/suite/package.json is not readable JSON")
+
+	def test_a_pnpm_app_whose_manifest_is_not_an_object_is_refused(self):
+		self.pnpm_lock()
+		self.write("package.json", "[]")
+		self.assertRefused("apps/suite/package.json is not a JSON object")
 
 	def test_a_lockless_app_is_yarns_as_before(self):
 		self.assertEqual(node_modules.install_command("suite"), YARN_INSTALL)

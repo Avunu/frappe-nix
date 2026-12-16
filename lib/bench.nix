@@ -207,7 +207,7 @@ let
     };
 
   discoveredTargets = (import ./node-targets.nix { inherit lib; }).discover {
-    inherit names appSrcOf;
+    inherit base names appSrcOf;
     excludes = nodeNestedFrontendExcludes;
   };
 

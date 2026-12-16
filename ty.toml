@@ -29,7 +29,10 @@ renamed-rule-in-ignore-comment = "ignore"
 # lib/tui and its test run on the menu's own interpreter (textual, and
 # devops-nix's devtui), which the dev env does not have; tests/tui.nix
 # runs them there.
-exclude = ["tests/fixtures", "lib/tui", "tests/test_tui.py"]
+# devops_node.py is devops-nix's python/node.py, vendored byte for byte (the
+# devops-node-copy check compares them), so it is type-checked where devops-nix
+# checks it, not here: its mypy-style ignore comments are not ty's.
+exclude = ["tests/fixtures", "lib/tui", "tests/test_tui.py", "py/frappe_nix_tools/frappe_nix_tools/devops_node.py"]
 
 # The suites stand Frappe, bench, botocore and socketio up as hand-built stub
 # modules and fakes, so the shapes ty infers for those are the stubs', not the
