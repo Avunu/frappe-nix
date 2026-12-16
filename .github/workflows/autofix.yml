@@ -45,7 +45,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: true # zizmor: ignore[artipacked] the action pushes
 
-      - uses: Avunu/devops-nix/.github/actions/pre-commit-autofix@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
+      - uses: Avunu/devops-nix/.github/actions/pre-commit-autofix@d7248dd27b1d21db4ffdd7f08c8603c83bfea211 # devops-nix v1.10.1
         with:
           fixers: nix fmt
           dispatch: |
