@@ -724,6 +724,12 @@
           inherit pkgs checks;
           base = inputs.devops-nix.lib;
         }
+        # A yarn workspace at an app root (frappe/builder's): its members
+        # installed with the root, offline, and linked into benchRoot.
+        // import ./tests/node-workspace.nix {
+          inherit pkgs checks;
+          base = inputs.devops-nix.lib;
+        }
         # The bench workspace app mode assembles around a single app.
         // import ./tests/app-workspace.nix { inherit pkgs checks; }
         # `frappe-init --migrate` over a synthetic classic bench. Offline, so it

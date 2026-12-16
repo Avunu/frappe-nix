@@ -38,6 +38,7 @@ import sys
 import tempfile
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from frappe_nix_tools import devops_node
 
@@ -314,14 +315,55 @@ class Generator:
 		):
 			yield key
 
+	def _fail(self, key: str, *lines: str) -> None:
+		_err(*lines)
+		self.failed.append(key)
+
+	def workspace_members(self, app: str) -> set[str]:
+		"""The yarn workspace members of an app root that builds from its own
+		yarn.lock (lib/bench.nix's yarnWorkspaceMembersOf): a member with no lock of its
+		own installs with the root, from the root's lock, so no fallback is resolved for
+		it (one from its package.json alone could not name a workspace sibling or hold a
+		link: dependency). The members are devops-nix's expand_workspaces, the rule
+		lib.node.expandWorkspaces states for Nix."""
+		root = f"apps/{app}"
+		if (
+			not os.path.isfile(f"{root}/yarn.lock")
+			or os.path.isfile(f"{root}/pnpm-lock.yaml")
+			or self.is_forced(app)
+		):
+			return set()
+		try:
+			with open(f"{root}/package.json") as f:
+				declared = json.load(f).get("workspaces") or []
+		except (OSError, ValueError, AttributeError):
+			return set()
+		if isinstance(declared, dict):
+			declared = declared.get("packages") or []
+		if not isinstance(declared, list):
+			return set()
+		try:
+			members = devops_node.expand_workspaces(
+				Path(root), app, [p for p in declared if isinstance(p, str)]
+			)
+		except devops_node.Refused as e:
+			self._fail(app, str(e))
+			return set()
+		return {m for m in members if f"{app}/{m}" not in self.args.excludes}
+
+	def covered_by_workspace(self, key: str) -> bool:
+		app, _, sub = key.partition("/")
+		return bool(
+			sub
+			and not os.path.isfile(f"apps/{key}/yarn.lock")
+			and not os.path.isfile(f"apps/{key}/pnpm-lock.yaml")
+			and sub in self.workspace_members(app)
+		)
+
 	def is_forced(self, key: str) -> bool:
 		"""The committed stamp's word."""
 		data = _read_stamp(f"{self.locks}/{key}/source.json")
 		return isinstance(data, dict) and data.get("forced") in (True, "true")
-
-	def _fail(self, key: str, *lines: str) -> None:
-		_err(*lines)
-		self.failed.append(key)
 
 	def _resolve(
 		self, key: str, src: str, dst: str, forced: bool, want: dict[str, object], work: str
@@ -429,7 +471,9 @@ class Generator:
 			self.generate(key, os.path.isfile(f"apps/{key}/yarn.lock"))
 
 	def everything(self) -> None:
-		targets = list(self.discover())
+		# A workspace member installed with its root is no target here either:
+		# lib/bench.nix leaves it out (coveredByYarnWorkspace).
+		targets = [key for key in self.discover() if not self.covered_by_workspace(key)]
 		for key in targets:
 			dst = f"{self.locks}/{key}"
 			# A pnpm app builds from its pnpm-lock.yaml, a yarn.lock derived from that

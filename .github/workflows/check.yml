@@ -120,11 +120,15 @@ jobs:
       # realise those sources first and the evaluation below finds them in the store.
       # So does a pnpm lock: pnpm2nix reads it through a derivation that converts
       # it to JSON (devops-nix's lib.node), which tests/node-pnpm.nix
-      # evaluates.
-      - name: Fetch what the dev shell imports from derivation
+      # evaluates. A yarn.lock a bench reads is one too: lib/bench.nix's fileOf is
+      # builtins.path, and devops-nix's parser reads it, so tests/node-workspace.nix
+      # fails the evaluation below. Every check is realised here, not only the ones
+      # known so far: the first failure stops `nix flake check`, and the next one
+      # would only show on a later run.
+      - name: Fetch what the checks import from derivation
         run: |
           nix eval --raw .#devShells.x86_64-linux.default.drvPath
-          nix eval --raw .#checks.x86_64-linux.node-pnpm.drvPath
+          nix eval --json .#checks.x86_64-linux --apply 'cs: builtins.mapAttrs (_: c: c.drvPath or null) cs' > /dev/null
 
       # Evaluates checks/packages/apps/devShells and the NixOS module without building
       # the VM tests. Catches the overwhelming majority of flake.lock breakage.
