@@ -186,7 +186,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -229,7 +229,7 @@ jobs:
       # repository's integration branch, on a push or a schedule.
       - if: success() && steps.cache.outputs.kind == 'niks3' && github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')
         name: Push to the niks3 cache
-        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           push: ${{ runner.temp }}/nix-cache-push
           url: ${{ secrets.NIX_CACHE_URL }}
@@ -330,7 +330,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.spec.outputs.tracked == 'true' && (steps.cache.outputs.kind == 'niks3')
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -694,7 +694,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cfg.outputs.icons == 'true' && (steps.cache.outputs.kind == 'niks3')
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@7f712e542638423936b1e1964c704f30e6e52456 # main (no release yet)
+        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
