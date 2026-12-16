@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.11.0](https://github.com/Avunu/frappe-nix/compare/v2.10.3...v2.11.0) (2026-12-16)
+
+
+### Features
+
+* **ci:** replace the Attic binary cache with niks3, pushed with the job's OIDC token ([#367](https://github.com/Avunu/frappe-nix/issues/367)) ([f0f7304](https://github.com/Avunu/frappe-nix/commit/f0f7304b6ceab6df0f83fc3c92baa8d74288af67))
+* **node:** accept a derived yarn.lock beside a pnpm-lock.yaml ([#354](https://github.com/Avunu/frappe-nix/issues/354)) ([a82247e](https://github.com/Avunu/frappe-nix/commit/a82247ee7678c3a722517c66fb5efd68f66201af))
+* **node:** install yarn workspace members with their root ([#368](https://github.com/Avunu/frappe-nix/issues/368)) ([1341701](https://github.com/Avunu/frappe-nix/commit/13417015016fbfcc5941b9e7f1295f71eab71360))
+
+
+### Bug Fixes
+
+* **ci:** pin the nix-cache action at devops-nix v1.13.0 ([#372](https://github.com/Avunu/frappe-nix/issues/372)) ([761e11f](https://github.com/Avunu/frappe-nix/commit/761e11f9e974435b07252f466cc0b50ce3fe6f55))
+* **deps:** bump https://github.com/astral-sh/uv-pre-commit ([#346](https://github.com/Avunu/frappe-nix/issues/346)) ([1f0ede8](https://github.com/Avunu/frappe-nix/commit/1f0ede8feae733c9f7bdefb32c78c388a1707865))
+* **deps:** bump https://github.com/astral-sh/uv-pre-commit ([#357](https://github.com/Avunu/frappe-nix/issues/357)) ([b64b199](https://github.com/Avunu/frappe-nix/commit/b64b19917cf429fb228362cdd7190df66802cac3))
+* **gate:** run script and frappe-types steps through the lock's package manager ([#356](https://github.com/Avunu/frappe-nix/issues/356)) ([9f2c058](https://github.com/Avunu/frappe-nix/commit/9f2c058242f3a6a6180a94ec33c3e3515948e809))
+* **node:** discover node targets with devops-nix's candidates ([#365](https://github.com/Avunu/frappe-nix/issues/365)) ([3047f34](https://github.com/Avunu/frappe-nix/commit/3047f34c24c39564512236df76b58c98e5ff5c49))
+* **node:** pack a git dependency's mirror tarball without hard links ([#345](https://github.com/Avunu/frappe-nix/issues/345)) ([fbb21ed](https://github.com/Avunu/frappe-nix/commit/fbb21ed91797f1686a475ae39146be5bd22ecc3d))
+* **runtime:** close the source watcher's inotify instance before a re-exec ([#344](https://github.com/Avunu/frappe-nix/issues/344)) ([386b86f](https://github.com/Avunu/frappe-nix/commit/386b86f4f5de2ea27c6215aefba7e0106eef291d))
+* **scaffold:** run managed hooks and scripts.check through the lock's package manager ([#355](https://github.com/Avunu/frappe-nix/issues/355)) ([ffe35f9](https://github.com/Avunu/frappe-nix/commit/ffe35f9d1940b7f4d5040a174d1511be41757c9a))
+
 ## [2.10.3](https://github.com/Avunu/frappe-nix/compare/v2.10.2...v2.10.3) (2026-12-04)
 
 
