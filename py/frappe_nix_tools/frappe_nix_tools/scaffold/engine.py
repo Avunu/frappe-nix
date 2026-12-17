@@ -1152,7 +1152,11 @@ def _entry_item(
 		merged_style = package_json.stylelint_merge(doc, ctx)
 		out.append(item(current if merged_style == doc else jsonfmt.dumps(merged_style)))
 	elif strategy == "seed":
-		if entry.command:
+		# A pnpm app installs with pnpm, and no yarn install writes a yarn.lock beside its
+		# pnpm-lock.yaml (sync's step 9): the yarn seed is not due there. A derived yarn.lock
+		# that is present is pnpm-to-yarn's, checked where lib.node reads it, so it is left as is.
+		no_yarn = entry.handler == "yarn-lock" and "pnpm-lock.yaml" in plan.app.tracked
+		if entry.command and not no_yarn:
 			missing = current is None
 			problem = ""
 			if not missing and entry.handler == "uv-lock":
@@ -1169,7 +1173,7 @@ def _entry_item(
 			else:
 				out.append(item(current))
 		elif current is None:
-			out.append(item(_seed_text(plan, entry, templates)))
+			out.append(item(None) if no_yarn else item(_seed_text(plan, entry, templates)))
 		else:
 			out.append(item(current))
 			out += _validate_seed(plan, entry, path, current)
