@@ -1556,6 +1556,34 @@ class TestTreeWalkingHooks(AppCase):
 				)
 
 
+class TestYarnSeedUnderPnpm(AppCase):
+	"""A pnpm app installs with pnpm: no yarn seed is due beside its pnpm-lock.yaml."""
+
+	def test_an_app_with_no_yarn_lock_is_clean(self):
+		self.write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n")
+		self.commit()
+		self.synced()
+		(self.root / "yarn.lock").unlink()
+		self.commit()
+		code, out = self.check()
+		self.assertEqual(code, 0, out)
+		self.assertNotIn("yarn.lock", out)
+
+	def test_a_derived_yarn_lock_is_left_to_pnpm_to_yarn(self):
+		"""Beside a pnpm lock the yarn.lock is pnpm-to-yarn's, checked there; a dependency the
+		derived lock lacks is not drift here."""
+		self.write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n")
+		self.commit()
+		self.synced()
+		pkg = json.loads(self.read("package.json"))
+		pkg.setdefault("dependencies", {})["left-pad"] = "^1.3.0"
+		self.write("package.json", json.dumps(pkg, indent="\t") + "\n")
+		self.commit()
+		code, out = self.check()
+		self.assertEqual(code, 0, out)
+		self.assertNotIn("yarn.lock", out)
+
+
 class TestStaleYarnLock(AppCase):
 	def test_a_dependency_the_lock_lacks_is_drift(self):
 		"""An earlier (offline) sync changed package.json; yarn.lock must not pass as current."""
