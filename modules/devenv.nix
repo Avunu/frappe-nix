@@ -4416,21 +4416,26 @@ in
               }
               // lib.optionalAttrs mailpitEnabled {
                 mailpit = {
-                  # devenv's command, on the ports frappe-ports leased.
+                  # devops-nix's lib.mailpit, on the ports frappe-ports leased:
+                  # devenv's own command takes its ports at evaluation.
                   exec = lib.mkForce (
-                    lib.concatStringsSep " " (
-                      [
-                        (startStamp "mailpit" + "exec ${config.services.mailpit.package}/bin/mailpit")
-                        ''--database "$DEVENV_STATE/mailpit/db.sqlite3"''
-                        ''--listen "${mp.host}:${portLease.read "mailpit_ui"}"''
-                        ''--smtp "${mp.host}:${portLease.read "mailpit_smtp"}"''
-                      ]
-                      ++ lib.optionals mp.pop3.enable [
-                        ''--pop3 "${mp.host}:${portLease.read "mailpit_pop3"}"''
-                        "--pop3-auth-file ${mailpitPop3Auth}"
-                      ]
-                      ++ map lib.escapeShellArg config.services.mailpit.additionalArgs
-                    )
+                    startStamp "mailpit"
+                    + inputs.devops-nix.lib.mailpit.command {
+                      inherit pkgs;
+                      inherit (config.services.mailpit) package;
+                      database = "$DEVENV_STATE/mailpit/db.sqlite3";
+                      ui = "${mp.host}:${portLease.read "mailpit_ui"}";
+                      smtp = "${mp.host}:${portLease.read "mailpit_smtp"}";
+                      pop3 =
+                        if mp.pop3.enable then
+                          {
+                            listen = "${mp.host}:${portLease.read "mailpit_pop3"}";
+                            authFile = mailpitPop3Auth;
+                          }
+                        else
+                          null;
+                      extraArgs = config.services.mailpit.additionalArgs;
+                    }
                   );
                   after = [ "devenv:processes:frappe-ports" ];
                   # Everything that can send mail waits for the catcher, and
