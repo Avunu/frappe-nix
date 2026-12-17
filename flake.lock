@@ -80,11 +80,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797313513,
-        "narHash": "sha256-0Z3glgZW6ktMOcq4ryUQjACjpf0DyFHNgm2KA7XoEo0=",
+        "lastModified": 1797538654,
+        "narHash": "sha256-gO5ERmQfXit8De0HNBU5reM3mGxDRLH67eQ2fgbv1xw=",
         "owner": "Avunu",
         "repo": "devops-nix",
-        "rev": "168872a73903b365356f689b0feb5b6ffa349e94",
+        "rev": "7af5d1bff12ad92fb0063ff38b9e08d2d1317658",
         "type": "github"
       },
       "original": {
