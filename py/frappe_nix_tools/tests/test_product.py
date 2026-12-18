@@ -1,4 +1,4 @@
-"""frappe_nix_tools.product (stage F1): the product builds under standards-core's contract,
+"""frappe_nix_tools.product (stages F1, F2): the product builds under standards-core's contract,
 and each value it gives the core is the one frappe-nix-tools' own engine uses today.
 
 While both exist, the engine (``common/``, ``scaffold/``, ``commands/``) is what runs, so
@@ -13,8 +13,9 @@ from frappe_nix_tools import __version__, cli
 from frappe_nix_tools.commands.repo import rollout
 from frappe_nix_tools.common import config, flakelock, pins, pyproject
 from frappe_nix_tools.product import PRODUCT
-from frappe_nix_tools.scaffold import context, defaults, engine, regions, render
+from frappe_nix_tools.scaffold import context, defaults, engine, fixtures, regions, render
 from standards_core.common import config as core_config
+from standards_core.common import schema as core_schema
 
 
 class TestProduct(unittest.TestCase):
@@ -71,6 +72,46 @@ class TestProduct(unittest.TestCase):
 		self.assertEqual(set(core_config.profile_only(PRODUCT)), set(config.PROFILE_ONLY))
 		self.assertEqual(set(core_config.app_only(PRODUCT)), set(config.APP_ONLY))
 		self.assertEqual(set(core_config.resolved_from_profile(PRODUCT)), set(config.RESOLVED_FROM_PROFILE))
+
+	def test_schemas_under_the_core_names(self):
+		# The core reads app, modules and fleet-entry; frappe-nix ships them by reference.
+		app, _ = core_schema.deref(PRODUCT, core_schema.load(PRODUCT, core_schema.APP), core_schema.APP)
+		self.assertEqual(
+			list(app["properties"]), list(core_schema.load(PRODUCT, config.APP_SCHEMA)["properties"])
+		)
+		entry = PRODUCT.schemas.fleet_entry
+		node, _ = core_schema.deref(PRODUCT, core_schema.load(PRODUCT, entry), entry)
+		self.assertEqual(node["required"], ["repo", "app"])
+		mods = core_schema.load(PRODUCT, PRODUCT.schemas.modules)["$defs"]
+		self.assertEqual(tuple(mods["module-name"]["enum"]), config.MODULES)
+		self.assertEqual(tuple(mods["modules"]), config.MODULES)
+		self.assertEqual(
+			core_schema.defaults(PRODUCT, core_schema.PROFILE),
+			core_schema.defaults(PRODUCT, config.PROFILE_SCHEMA),
+		)
+
+	def test_builtin_profiles(self):
+		self.assertEqual(core_config.builtin_names(PRODUCT), config.builtin_names())
+		self.assertEqual(core_config.builtin_name(PRODUCT, "recommended"), config.builtin_name("recommended"))
+
+	def test_fixtures(self):
+		self.assertEqual(list(PRODUCT.fixtures), list(fixtures.CONTEXTS))
+		for name, (extra, required, files) in fixtures.CONTEXTS.items():
+			fixture = PRODUCT.fixtures[name]
+			self.assertEqual(fixture.table, extra)
+			self.assertEqual({k: v for k, v in fixture.files.items() if k != "ctx_app/hooks.py"}, files)
+			self.assertIn(
+				f"required_apps = {required!r}".replace("'", '"'), fixture.files["ctx_app/hooks.py"]
+			)
+		self.assertEqual(PRODUCT.fixtures["pilot-assets"].requires, config.NEEDS["pilot-assets"])
+
+	def test_pin_path_help_is_frappe_nixs(self):
+		from standards_core import cli as core_cli
+
+		def pin_help(parser):
+			return parser._subparsers._group_actions[0].choices["pin-path"].format_help()
+
+		self.assertEqual(pin_help(core_cli.build_parser(PRODUCT)), pin_help(cli.build_parser()))
 
 	def test_hooks_not_moved_yet(self):
 		with self.assertRaises(NotImplementedError):

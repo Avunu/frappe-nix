@@ -1,24 +1,41 @@
 """frappe-nix's product: the values standards-core reads (devops-nix standards/DESIGN.md §3).
 
-Stage F1 of the move onto the core (devops-nix docs/proposals, "frappe-nix and
-frappe-standards-profile on standards-core", Phase 3): identity, markers, engine and pins
-carry their final values, and ``modules`` the plain data of ``common/config.py``. Nothing
-runs through the core yet: the ``frappe-nix`` command is still frappe-nix-tools' own
-engine (``cli.py``), and tests/test_product.py holds every value here to the constant that
-engine uses today, so the two cannot drift apart while both exist.
+Stages F1 and F2 of the move onto the core (devops-nix docs/proposals, "frappe-nix and
+frappe-standards-profile on standards-core", Phase 3). F1: identity, markers, engine and
+pins carry their final values. F2: ``modules`` is ``common/config.py``'s data; the data
+root holds frappe-nix's schemas under the core's names too (``app.schema.json``,
+``modules.schema.json``, ``fleet-entry.schema.json``, by reference to frappe-nix's own) and
+its built-in profiles; ``fixtures`` are ``profile validate``'s contexts; the configuration
+hooks (``integration_default``, ``derive``, ``host_rules``) and ``load_checkout`` are
+frappe-nix's resolution rules; and ``help`` words the core's ``pin-path`` as frappe-nix does.
 
-Later stages fill in the rest: the data root's schemas, profiles and fixtures (F2); the
-discovery, template and gate hooks, which raise until then, the handlers and the sync hooks
-(F3); ``ci`` (F4); and the fleet hooks (F5). Fields not set here keep the core's defaults.
+``config``, ``profile`` and ``pin-path`` still run on frappe-nix-tools' own engine: the core
+words some messages for a "checkout" where frappe-nix says "app", orders the resolved lists
+its own way, and resolves a named snapshot (``recommended@1.0``) to the newest one with a
+warning, so moving them would change bytes an app or a fleet sees. tests/test_core_config.py
+pins what already agrees and each of those differences.
+tests/test_product.py holds every value here to the constant the engine uses today, so the
+two cannot drift apart while both exist.
+
+Later stages fill in the rest: the discovery, template and gate hooks, which raise until
+then, the handlers and the sync hooks (F3); ``ci`` (F4); and the fleet hooks (F5). Fields
+not set here keep the core's defaults.
 """
 
+from collections.abc import Mapping
 from importlib.resources import files
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
+from standards_core.common import config as core_config
 from standards_core.product import Engine, Hooks, Identity, Markers, Modules, Pins, Product
+from standards_core.scaffold.context import Checkout, default_load_checkout
 
 from frappe_nix_tools import __version__
+from frappe_nix_tools.common import config, pyproject
+from frappe_nix_tools.common.report import ConfigError
+from frappe_nix_tools.scaffold import fixtures
 
 DATA = Path(str(files("frappe_nix_tools") / "data"))
 DOCS = "https://github.com/Avunu/frappe-nix/tree/main/docs/app-standards"
@@ -71,6 +88,12 @@ ENGINE = Engine(
 	rollout_workflow=".github/workflows/rollout.yml",
 )
 
+
+def _beyond(keys: tuple[str, ...], core: tuple[str, ...]) -> tuple[str, ...]:
+	"""``keys`` without the ones the core adds itself."""
+	return tuple(k for k in keys if k not in core)
+
+
 # The inputs frappe-nix pins for every app (spec S20), read only through its node.
 PINS = Pins(
 	dir=".dev-dist/pins",
@@ -85,72 +108,73 @@ PINS = Pins(
 	managed_inputs=lambda ctx: ("frappe-nix", "nixpkgs", "frappe", "standards-profile"),
 )
 
-# The modules of spec §8.2, in its order.
-MODULE_NAMES = (
-	"dev-shell",
-	"editorconfig",
-	"metadata",
-	"python-lint",
-	"ssort",
-	"python-types",
-	"js",
-	"typescript",
-	"stylelint",
-	"tests",
-	"semgrep",
-	"workflow-lint",
-	"shell-lint",
-	"nix-lint",
-	"hygiene",
-	"commits",
-	"releases",
-	"dependabot",
-	"ci",
-	"repo-policy",
-	"vite-register",
-	"pilot-assets",
-	"listing",
-	"readme",
-	"icons",
-	"screenshots",
-	"demo",
-	"test-utils",
-	"docs-site",
+# The modules of spec §8.2 and their rules: common/config.py's data, which frappe-nix's own
+# resolution reads too. The core adds its own top-level keys (standards_core.common.config:
+# name, description, extends, requires-frappe-nix, retire, extra-files; profile, repo,
+# integration-branch, retire-keep), so only frappe-nix's are given.
+MODULES = Modules(
+	names=config.MODULES,
+	needs=MappingProxyType(dict(config.NEEDS)),
+	github_only=config.GITHUB_ONLY,
+	profile_only=_beyond(
+		config.PROFILE_ONLY, (*core_config.CORE_PROFILE_ONLY, "requires-frappe-nix", "schema")
+	),
+	app_only=_beyond(config.APP_ONLY, (*core_config.CORE_APP_ONLY, "schema")),
+	resolved_from_profile=_beyond(config.RESOLVED_FROM_PROFILE, core_config.CORE_RESOLVED_FROM_PROFILE),
+	required="dev-shell",
 )
 
-MODULES = Modules(
-	names=MODULE_NAMES,
-	needs=MappingProxyType(
-		{
-			"releases": ("commits",),
-			"pilot-assets": ("ci", "releases"),
-			"listing": ("metadata",),
-			"readme": ("listing",),
-			"screenshots": ("demo",),
-			"docs-site": ("dependabot",),
-		}
-	),
-	github_only=("ci", "releases", "dependabot", "repo-policy", "pilot-assets", "docs-site"),
-	# Beyond the core's own (standards_core.common.config: name, description, extends,
-	# requires-frappe-nix, retire, extra-files; profile, repo, integration-branch,
-	# retire-keep).
-	profile_only=("replace-apps",),
-	app_only=(
-		"frappe-major",
-		"siblings",
-		"site",
-		"nightly-suites",
-		"generated",
-		"build",
-		"shell-checks",
-		"frappe-node-modules",
-		"untested",
-		"coverage-omit",
-		"unchecked-js",
-		"override-doctype-class",
-	),
-	resolved_from_profile=("replace-apps",),
-	required="dev-shell",
+
+# --- configuration hooks (spec §8.4), in the order frappe-nix's resolution applies them ----
+
+
+def integration_default(cfg: Mapping[str, Any]) -> str:
+	"""``integration-branch`` when the table names none: ``main`` under ``main+tags``,
+	else ``develop``."""
+	return "main" if cfg["releases"]["branching"] == "main+tags" else "develop"
+
+
+def derive(cfg: dict[str, Any], checkout: Checkout | None) -> None:
+	"""``site`` when the table names none: ``<app-name>.localhost``, from ``[project].name``."""
+	name = pyproject.project_name(checkout.config) if checkout is not None else None
+	if "site" not in cfg and name:
+		cfg["site"] = f"{name.replace('_', '-')}.localhost"
+
+
+def host_rules(cfg: dict, app: Mapping[str, Any], on_github: bool, notices: list[str]) -> None:
+	"""Off GitHub, ``listing.publish`` is off: the app's own ``true`` is invalid (§8.2)."""
+	if on_github:
+		return
+	if app.get("listing", {}).get("publish") is True:
+		raise ConfigError("listing.publish is GitHub-only and this repository is hosted elsewhere")
+	if cfg.get("listing", {}).get("publish"):
+		cfg["listing"]["publish"] = False
+
+
+def load_checkout(root: Path) -> Checkout:
+	"""The app at ``root``: the core's checkout (named by ``[project].name`` first)."""
+	return default_load_checkout(PRODUCT, root)
+
+
+# --help texts frappe-nix words its own way (the core's ``help_text`` keys), for the
+# commands the core registers for it: ``pin-path``'s (F2), byte for byte frappe-nix's.
+HELP = MappingProxyType(
+	{
+		"pin-path": (
+			"Print a directory holding the tree flake.lock pins for <input>: the app's own input "
+			"(frappe, erpnext, standards-profile, …) or one frappe-nix pins (frappe-semgrep-rules, "
+			"marketplace, pilot). It is the Nix store path when present, else "
+			".dev-dist/pins/<name>-<rev>/, fetched (github, gitlab and git inputs) and verified "
+			"against the lock's narHash (exit 3 on a mismatch). FRAPPE_NIX_FETCH_TOKEN "
+			"authenticates the fetch of a private repository. --writable never prints the store path, "
+			"which is read-only: the tree is copied from the store into .dev-dist/pins/<name>-<rev>/ "
+			"(or fetched there), for a caller that writes into it."
+		),
+		"pin-path --writable": (
+			"a tree the caller may write into (yarn install in frappe's): .dev-dist/pins/<name>-<rev>/, "
+			"never the store path"
+		),
+	}
 )
 
 
@@ -172,9 +196,15 @@ PRODUCT = Product(
 	modules=MODULES,
 	data_root=DATA,
 	hooks=Hooks(
-		load_checkout=_later("load_checkout", "F3"),
+		load_checkout=load_checkout,
 		discover=_later("discover", "F3"),
 		gates=_later("gates", "F3"),
 		template_globals=_later("template_globals", "F3"),
+		integration_default=integration_default,
+		derive=derive,
+		host_rules=host_rules,
+		write_fixture=fixtures.write,
 	),
+	fixtures=fixtures.FIXTURES,
+	help=HELP,
 )

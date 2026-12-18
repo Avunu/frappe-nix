@@ -122,22 +122,13 @@ def show(args: argparse.Namespace) -> int:
 	return CLEAN
 
 
-def _throwaway(root: Path, profile: Path, extra: str, required: list[str], files: dict[str, str]) -> Path:
+def _throwaway(root: Path, profile: Path, name: str) -> Path:
 	"""An app in a git repository under ``root`` that uses the profile in ``profile`` in-repo,
-	shaped as one fixture context (``extra`` table lines, ``required`` apps, ``files``)."""
+	shaped as fixture context ``name`` (``fixtures.FIXTURES``)."""
 	app = root / f"app-{len(list(root.iterdir()))}"
-	name = fixtures.APP
-	(app / name).mkdir(parents=True)
+	app.mkdir(parents=True)
 	shutil.copytree(profile, app / ".standards-profile")
-	(app / "pyproject.toml").write_text(
-		f'[project]\nname = "{name}"\ndescription = "Ctx App"\ndynamic = ["version"]\n\n'
-		'[tool.frappe-nix]\nschema = 1\nprofile = "./.standards-profile"\nfrappe-major = 16\n' + extra
-	)
-	(app / name / "__init__.py").write_text('__version__ = "16.0.0"\n')
-	(app / name / "hooks.py").write_text(f'app_title = "Ctx App"\nrequired_apps = {json.dumps(required)}\n')
-	for rel, text in files.items():
-		(app / rel).parent.mkdir(parents=True, exist_ok=True)
-		(app / rel).write_text(text)
+	fixtures.write(app, name, fixtures.FIXTURES[name], "./.standards-profile")
 	# A repository of its own: none of the user's git configuration (commit signing, a global
 	# core.hooksPath, init templates) applies to it, and no hook runs.
 	env = {
@@ -201,12 +192,12 @@ def validate(args: argparse.Namespace) -> int:
 			rendering.template_files(templates)
 			shutil.copytree(templates, profile / "templates", symlinks=True)
 		plain: engine.Plan | None = None
-		for name, (extra, required, files) in fixtures.CONTEXTS.items():
-			if name == "pilot-assets" and plain is not None:
+		for name, fixture in fixtures.FIXTURES.items():
+			if fixture.requires and plain is not None:
 				# pilot-assets needs ci and releases: with one off, turning it on is exit 2 by design.
-				if not all(plain.resolved.modules.get(m) for m in config.NEEDS["pilot-assets"]):
+				if not all(plain.resolved.modules.get(m) for m in fixture.requires):
 					continue
-			app = _throwaway(Path(tmp), profile, extra, required, files)
+			app = _throwaway(Path(tmp), profile, name)
 			# Resolution checks the needs under the profile's own switches (the app sets none),
 			# and the plan checks [[extra-files]], every override's place and every [[retire]].
 			try:

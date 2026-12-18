@@ -1,4 +1,4 @@
-# The move onto devops-nix's standards-core, stage F1 (devops-nix docs/proposals,
+# The move onto devops-nix's standards-core, stages F1 and F2 (devops-nix docs/proposals,
 # "frappe-nix and frappe-standards-profile on standards-core"; the same checks as
 # odoo-nix's), offline:
 #
@@ -20,10 +20,21 @@
 #                        URL) and nothing commented out; the pins check refuses the
 #                        result until flake.lock names the same commit, then passes
 #
-# Not yet: standards-conformance (`python -m standards_core.testing.conformance
-# frappe_nix_tools.product:PRODUCT`, with git on PATH as odoo-nix runs it). The product's
-# data root has no modules.schema.json or fleet-entry.schema.json until stage F2, and its
-# hooks raise until F3, so it would fail on every row.
+#   standards-conformance-data
+#                        the static parts of standards-core's conformance check that F2
+#                        covers (standards_core.testing.conformance): the product builds,
+#                        its modules, schemas (app, modules and fleet-entry under the core's
+#                        names, by reference to frappe-nix's), built-in profiles, deprecation
+#                        table and variable names
+#
+# Not yet: standards-conformance itself (`python -m standards_core.testing.conformance
+# frappe_nix_tools.product:PRODUCT`, with git on PATH as odoo-nix runs it). Its other static
+# parts fail on what later stages bring: the manifest names handlers frappe-nix registers
+# in F3 (gitignore, pyproject, init-py, package-json, yarn-lock, stylelint,
+# release-please-manifest, semgrep-baseline, readme), and repo-policy.required-checks admits
+# gates (typecheck, marketplace) that are ci.gates only in F4; its render part syncs each
+# fixture, which needs the F3 discovery and template hooks. When F3 lands this check gives
+# way to it.
 {
   pkgs,
   checks,
@@ -51,6 +62,9 @@ let
     coreRev = inputs.devops-nix.rev or null;
   };
 
+  # frappe-nix-tools' own interpreter, with the package (and so standards-core) on it.
+  product = frappeNixTools.pythonModule.withPackages (_: [ frappeNixTools ]);
+
   core = pkgs.python3.withPackages (_: [ (base.standards.package { inherit pkgs; }) ]);
 in
 {
@@ -60,6 +74,38 @@ in
     owner = "Avunu";
     input = "devops-nix";
   };
+
+  standards-conformance-data =
+    checks.script "standards-conformance-data"
+      {
+        env.PYTHONDONTWRITEBYTECODE = "1";
+      }
+      ''
+        status=0
+        ${product}/bin/python - <<'EOF' >"$out" || status=$?
+        import sys
+
+        from standards_core.testing import conformance
+
+        from frappe_nix_tools.product import PRODUCT
+
+        parts = (
+            conformance._builds,
+            conformance._modules,
+            conformance._schemas,
+            conformance._profiles,
+            conformance._deprecations,
+            conformance._env_names,
+        )
+        problems = [p for part in parts for p in part(PRODUCT)]
+        for problem in problems:
+            print(problem)
+        print(f"frappe-nix: {len(parts)} static parts, {len(problems)} problem(s)")
+        sys.exit(1 if problems else 0)
+        EOF
+        cat "$out"
+        exit "$status"
+      '';
 
   standards-unit = checks.script "standards-unit" { } ''
     echo "python314: ${frappeNixTools}"

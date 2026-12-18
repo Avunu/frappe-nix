@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Avunu/frappe-nix/schema/modules.schema.json",
+  "title": "frappe-nix modules",
+  "$comment": "standards-core's name for the product's modules (devops-nix standards/DESIGN.md §4.1): each module's definition is profile.schema.json's, by reference, so the profile format has one source.",
+  "$defs": {
+    "modules": {
+      "dev-shell": {
+        "$ref": "profile.schema.json#/$defs/modules/dev-shell"
+      },
+      "editorconfig": {
+        "$ref": "profile.schema.json#/$defs/modules/editorconfig"
+      },
+      "metadata": {
+        "$ref": "profile.schema.json#/$defs/modules/metadata"
+      },
+      "python-lint": {
+        "$ref": "profile.schema.json#/$defs/modules/python-lint"
+      },
+      "ssort": {
+        "$ref": "profile.schema.json#/$defs/modules/ssort"
+      },
+      "python-types": {
+        "$ref": "profile.schema.json#/$defs/modules/python-types"
+      },
+      "js": {
+        "$ref": "profile.schema.json#/$defs/modules/js"
+      },
+      "typescript": {
+        "$ref": "profile.schema.json#/$defs/modules/typescript"
+      },
+      "stylelint": {
+        "$ref": "profile.schema.json#/$defs/modules/stylelint"
+      },
+      "tests": {
+        "$ref": "profile.schema.json#/$defs/modules/tests"
+      },
+      "semgrep": {
+        "$ref": "profile.schema.json#/$defs/modules/semgrep"
+      },
+      "workflow-lint": {
+        "$ref": "profile.schema.json#/$defs/modules/workflow-lint"
+      },
+      "shell-lint": {
+        "$ref": "profile.schema.json#/$defs/modules/shell-lint"
+      },
+      "nix-lint": {
+        "$ref": "profile.schema.json#/$defs/modules/nix-lint"
+      },
+      "hygiene": {
+        "$ref": "profile.schema.json#/$defs/modules/hygiene"
+      },
+      "commits": {
+        "$ref": "profile.schema.json#/$defs/modules/commits"
+      },
+      "releases": {
+        "$ref": "profile.schema.json#/$defs/modules/releases"
+      },
+      "dependabot": {
+        "$ref": "profile.schema.json#/$defs/modules/dependabot"
+      },
+      "ci": {
+        "$ref": "profile.schema.json#/$defs/modules/ci"
+      },
+      "repo-policy": {
+        "$ref": "profile.schema.json#/$defs/modules/repo-policy"
+      },
+      "vite-register": {
+        "$ref": "profile.schema.json#/$defs/modules/vite-register"
+      },
+      "pilot-assets": {
+        "$ref": "profile.schema.json#/$defs/modules/pilot-assets"
+      },
+      "listing": {
+        "$ref": "profile.schema.json#/$defs/modules/listing"
+      },
+      "readme": {
+        "$ref": "profile.schema.json#/$defs/modules/readme"
+      },
+      "icons": {
+        "$ref": "profile.schema.json#/$defs/modules/icons"
+      },
+      "screenshots": {
+        "$ref": "profile.schema.json#/$defs/modules/screenshots"
+      },
+      "demo": {
+        "$ref": "profile.schema.json#/$defs/modules/demo"
+      },
+      "test-utils": {
+        "$ref": "profile.schema.json#/$defs/modules/test-utils"
+      },
+      "docs-site": {
+        "$ref": "profile.schema.json#/$defs/modules/docs-site"
+      }
+    },
+    "module-name": {
+      "enum": [
+        "dev-shell",
+        "editorconfig",
+        "metadata",
+        "python-lint",
+        "ssort",
+        "python-types",
+        "js",
+        "typescript",
+        "stylelint",
+        "tests",
+        "semgrep",
+        "workflow-lint",
+        "shell-lint",
+        "nix-lint",
+        "hygiene",
+        "commits",
+        "releases",
+        "dependabot",
+        "ci",
+        "repo-policy",
+        "vite-register",
+        "pilot-assets",
+        "listing",
+        "readme",
+        "icons",
+        "screenshots",
+        "demo",
+        "test-utils",
+        "docs-site"
+      ]
+    }
+  }
+}
