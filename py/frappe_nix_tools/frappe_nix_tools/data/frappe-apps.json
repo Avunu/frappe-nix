@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-07",
+ "generated": "2026-12-14",
  "sources": [
   "github.com/frappe/marketplace",
   "github.com/frappe"
@@ -42,6 +42,37 @@
    "default_branch": "main",
    "branches": [
     "version-15"
+   ]
+  },
+  {
+   "name": "ai_resume_shortener",
+   "repo": "invento-software-limited/ai_resume_shortener",
+   "title": "AI Resume Shortener",
+   "description": "AI-powered resume screening, ATS scoring and interview questions for Frappe HR",
+   "category": "Extensions",
+   "categories": [
+    "Human Resources",
+    "AI"
+   ],
+   "stars": 0,
+   "website": "https://invento-software-limited.github.io/ai_resume_shortener/",
+   "documentation": "https://invento-software-limited.github.io/ai_resume_shortener/",
+   "logo": "https://cloud.frappe.io/files/logoc6b1c9.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.0.0",
+     "branch": "main",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "hrms": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "main",
+   "branches": [
+    "version-16"
    ]
   },
   {
@@ -670,6 +701,15 @@
    "listed": true,
    "releases": [
     {
+     "version": "0.3.0",
+     "branch": "main",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "0.2.1",
      "branch": "main",
      "frappe_core": ">=16.0.0,<17.0.0",
@@ -681,6 +721,96 @@
    ],
    "default_branch": "develop",
    "branches": []
+  },
+  {
+   "name": "cloudflare_email_delivery",
+   "repo": "Avunu/cloudflare_email_delivery",
+   "title": "Cloudflare Email Delivery",
+   "description": "Send and receive Frappe email through Cloudflare, with no SMTP or IMAP server",
+   "category": "Integrations",
+   "categories": [
+    "Email",
+    "Communication"
+   ],
+   "stars": 0,
+   "website": "https://avunu.net/open-source/cloudflare_email_delivery/",
+   "documentation": "https://docs.avunu.net/cloudflare-email-delivery/",
+   "logo": "https://raw.githubusercontent.com/Avunu/cloudflare_email_delivery/version-16/cloudflare_email_delivery/public/images/cloudflare_email_delivery-logo.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "16.1.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "develop",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
+   "name": "commera",
+   "repo": "bwhtech/commera",
+   "title": "Commera",
+   "description": "Open Source E-commerce Platform, powered by ERPNext",
+   "category": "Applications",
+   "categories": [
+    "E-Commerce",
+    "Business"
+   ],
+   "stars": 0,
+   "website": "https://github.com/bwhtech/commera",
+   "documentation": "https://docs.bwh.tech/commera",
+   "logo": "https://raw.githubusercontent.com/bwhtech/commera/develop/commera/public/images/commera.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "16.0.0-beta.9",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<18.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<18.0.0",
+      "builder": ">=1.40.0,<2.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "develop",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
+   "name": "company_global_filter",
+   "repo": "invento-software-limited/Company-Global-Filter",
+   "title": "Company Global Filter",
+   "description": "Automatically applies company-level filters across Frappe and ERPNext",
+   "category": "Utilities",
+   "categories": [
+    "Utilities"
+   ],
+   "stars": 0,
+   "website": "https://invento-software-limited.github.io/Company-Global-Filter/",
+   "documentation": "https://invento-software-limited.github.io/Company-Global-Filter/",
+   "logo": "https://cloud.frappe.io/files/logo-cgf-removebg-preview.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "2.0.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<=17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16",
+    "version-15"
+   ]
   },
   {
    "name": "crm",
@@ -700,6 +830,13 @@
    "logo": "https://cloud.frappe.io/files/FrappeCRM.png",
    "listed": true,
    "releases": [
+    {
+     "version": "16.8.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "16.7.0",
      "branch": "version-16",
@@ -787,7 +924,7 @@
     {
      "version": "2.0.0-dev",
      "branch": "develop",
-     "frappe_core": ">=16.0.0-dev,<=17.0.0-dev",
+     "frappe_core": ">=16.63.0,<=17.0.0-dev",
      "dependencies": {},
      "channel": "nightly"
     },
@@ -897,7 +1034,7 @@
      "channel": "stable"
     }
    ],
-   "default_branch": "version-15-hotfix",
+   "default_branch": "version-16-hotfix",
    "branches": [
     "version-16",
     "version-15",
@@ -1211,6 +1348,36 @@
    "branches": []
   },
   {
+   "name": "epcforge",
+   "repo": "invento-software-limited/epcforge",
+   "title": "EPCForge: BOQ & Project Control for ERPNext",
+   "description": "Connect BOQs, project tasks, material requests and milestone billing in ERPNext",
+   "category": "Extensions",
+   "categories": [
+    "Business"
+   ],
+   "stars": 0,
+   "website": "https://invento.com.bd/epcforge-erpnext-boq-project-control/",
+   "documentation": "https://invento-software-limited.github.io/epcforge/",
+   "logo": "https://cloud.frappe.io/files/epcforge-icon-contrast.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.1.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "eps",
    "repo": "frappe/eps",
    "title": "Energy Point System",
@@ -1265,6 +1432,13 @@
      "channel": "nightly"
     },
     {
+     "version": "16.63.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.60.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
      "version": "16.62.0",
      "branch": "version-16",
      "frappe_core": ">=16.60.0,<17.0.0",
@@ -1291,6 +1465,13 @@
      "frappe_core": ">=16.55.0,<17.0.0",
      "dependencies": {},
      "channel": "stable"
+    },
+    {
+     "version": "16.51.2",
+     "branch": "version-16-hotfix",
+     "frappe_core": ">=16.60.0,<17.0.0",
+     "dependencies": {},
+     "channel": "nightly"
     },
     {
      "version": "16.37.0",
@@ -1893,6 +2074,37 @@
    ]
   },
   {
+   "name": "export_lc",
+   "repo": "invento-software-limited/export-lc",
+   "title": "Export LC",
+   "description": "Track export and back to back LCs inside ERPNext, end to end",
+   "category": "Extensions",
+   "categories": [
+    "Accounting",
+    "Business"
+   ],
+   "stars": 0,
+   "website": "https://invento.com.bd/import-export-lc-management-erpnext/",
+   "documentation": "https://github.com/invento-software-limited/export-lc/blob/version-16/README.md",
+   "logo": "https://cloud.frappe.io/files/export_lc_logo.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.1.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0-dev,<17.0.0-dev",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "fbr_e_invoicing",
    "repo": "DeliveryDevs-ERP/Pakistan-Compliance",
    "title": "Pak Compliance",
@@ -2115,17 +2327,40 @@
    "name": "frappe_books",
    "repo": "frappe/frappe-books",
    "title": "Frappe Books",
-   "description": "Frappe Books for Frappe Framework (develop)",
-   "category": "",
+   "description": "Simple accounting, invoicing and point of sale for small businesses",
+   "category": "Applications",
    "categories": [
+    "Accounting",
     "Official"
    ],
-   "stars": 97,
-   "website": "",
-   "documentation": "",
-   "logo": "",
-   "listed": false,
-   "releases": [],
+   "stars": 0,
+   "website": "https://frappe.io/books",
+   "documentation": "https://docs.frappe.io/books",
+   "logo": "https://raw.githubusercontent.com/frappe/frappe-books/develop/frappe_books/public/pwa/icon-512.png",
+   "listed": true,
+   "releases": [
+    {
+     "version": "17.0.0-dev",
+     "branch": "develop",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "nightly"
+    },
+    {
+     "version": "16.3.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.56.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "16.2.5",
+     "branch": "version-16",
+     "frappe_core": ">=16.56.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
    "default_branch": "develop",
    "branches": [
     "version-16"
@@ -2166,7 +2401,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 2650,
+   "stars": 2656,
    "website": "https://frappe.github.io/frappe_docker/",
    "documentation": "",
    "logo": "",
@@ -2434,6 +2669,36 @@
    ]
   },
   {
+   "name": "frappe_seo",
+   "repo": "invento-software-limited/frappe_seo",
+   "title": "Frappe SEO",
+   "description": "All-in-one SEO suite for Frappe websites",
+   "category": "Extensions",
+   "categories": [
+    "Website"
+   ],
+   "stars": 0,
+   "website": "https://invento-software-limited.github.io/frappe_seo/",
+   "documentation": "https://invento-software-limited.github.io/frappe_seo/",
+   "logo": "https://cloud.frappe.io/files/seo_logo.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.0.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<=17.0.0",
+     "dependencies": {
+      "blog": ">=0.0.1,<1.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "frappe_slack_connector",
    "repo": "rtCamp/frappe-slack-connector",
    "title": "Frappe Slack Connector",
@@ -2607,6 +2872,20 @@
    "logo": "https://cloud.frappe.io/files/tg_image_1025626910.jpeg",
    "listed": true,
    "releases": [
+    {
+     "version": "0.1.54",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.53",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "0.1.52",
      "branch": "develop",
@@ -2975,6 +3254,35 @@
    "branches": []
   },
   {
+   "name": "global_tree_view",
+   "repo": "invento-software-limited/global-tree-search",
+   "title": "Global Tree View",
+   "description": "Shows the full hierarchy path in link field suggestions for tree DocTypes",
+   "category": "Utilities",
+   "categories": [
+    "Utilities",
+    "Productivity"
+   ],
+   "stars": 0,
+   "website": "https://invento-software-limited.github.io/global-tree-search/",
+   "documentation": "https://invento-software-limited.github.io/global-tree-search/",
+   "logo": "https://cloud.frappe.io/files/logo9dee80.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "0.0.2",
+     "branch": "main",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "main",
+   "branches": [
+    "version-15"
+   ]
+  },
+  {
    "name": "go1_cms",
    "repo": "TridotsTech/go1cms",
    "title": "Go1 CMS",
@@ -3216,6 +3524,15 @@
      "channel": "nightly"
     },
     {
+     "version": "16.60.3",
+     "branch": "version-16",
+     "frappe_core": ">=16.60.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.50.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "16.60.1",
      "branch": "version-16",
      "frappe_core": ">=16.60.0,<17.0.0",
@@ -3223,6 +3540,15 @@
       "erpnext": ">=16.50.0,<17.0.0"
      },
      "channel": "stable"
+    },
+    {
+     "version": "16.60.1",
+     "branch": "version-16-hotfix",
+     "frappe_core": ">=16.60.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.50.0,<17.0.0"
+     },
+     "channel": "nightly"
     },
     {
      "version": "16.60.0",
@@ -3241,15 +3567,6 @@
       "erpnext": ">=16.0.0,<17.0.0"
      },
      "channel": "stable"
-    },
-    {
-     "version": "15.64.2",
-     "branch": "version-15",
-     "frappe_core": ">=15.0.0,<16.0.0",
-     "dependencies": {
-      "erpnext": ">=15.0.0,<16.0.0"
-     },
-     "channel": "stable"
     }
    ],
    "default_branch": "develop",
@@ -3257,6 +3574,37 @@
     "version-16",
     "version-15",
     "version-14"
+   ]
+  },
+  {
+   "name": "import_lc",
+   "repo": "invento-software-limited/import-lc",
+   "title": "Import LC",
+   "description": "Track import letters of credit inside ERPNext, from PO to invoice",
+   "category": "Extensions",
+   "categories": [
+    "Accounting",
+    "Business"
+   ],
+   "stars": 0,
+   "website": "https://invento.com.bd/import-export-lc-management-erpnext/",
+   "documentation": "https://github.com/invento-software-limited/import-lc/blob/version-16/README.md",
+   "logo": "https://cloud.frappe.io/files/import_lc_logo.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.1.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0-dev,<17.0.0-dev",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16"
    ]
   },
   {
@@ -3325,7 +3673,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 32,
+   "stars": 33,
    "website": "",
    "documentation": "",
    "logo": "",
@@ -3353,6 +3701,13 @@
    "logo": "https://cloud.frappe.io/files/Layer_1InsightsLogoNew.svg",
    "listed": true,
    "releases": [
+    {
+     "version": "3.51.0",
+     "branch": "version-3",
+     "frappe_core": ">=15.0.0,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "3.50.0-dev",
      "branch": "develop",
@@ -3597,6 +3952,15 @@
      "channel": "nightly"
     },
     {
+     "version": "16.8.5",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "16.6.0",
      "branch": "version-16",
      "frappe_core": ">=16.0.0,<17.0.0",
@@ -3629,6 +3993,15 @@
    "logo": "https://cloud.frappe.io/files/learning.png",
    "listed": true,
    "releases": [
+    {
+     "version": "16.7.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "payments": ">=0.0.1,<17.0.0"
+     },
+     "channel": "stable"
+    },
     {
      "version": "16.6.0",
      "branch": "version-16",
@@ -4015,7 +4388,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 27,
+   "stars": 28,
    "website": "",
    "documentation": "",
    "logo": "",
@@ -4773,7 +5146,9 @@
      "version": "2.0.2",
      "branch": "version-16",
      "frappe_core": ">=16.0.0,<17.0.0",
-     "dependencies": {},
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
      "channel": "stable"
     },
     {
@@ -5078,7 +5453,9 @@
     }
    ],
    "default_branch": "develop",
-   "branches": []
+   "branches": [
+    "version-16"
+   ]
   },
   {
    "name": "simple_subscription",
@@ -5151,6 +5528,32 @@
     "version-14",
     "version-13"
    ]
+  },
+  {
+   "name": "sketchboard",
+   "repo": "jeshani/sketchboard",
+   "title": "Sketchboard",
+   "description": "Excalidraw whiteboards inside the Frappe desk",
+   "category": "Utilities",
+   "categories": [
+    "Productivity"
+   ],
+   "stars": 0,
+   "website": "https://github.com/jeshani/sketchboard",
+   "documentation": "https://github.com/jeshani/sketchboard/blob/main/README.md",
+   "logo": "https://raw.githubusercontent.com/jeshani/sketchboard/main/sketchboard/public/images/logo.png",
+   "listed": true,
+   "releases": [
+    {
+     "version": "0.1.0",
+     "branch": "main",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "main",
+   "branches": []
   },
   {
    "name": "statement_importer",
@@ -5448,6 +5851,15 @@
    "listed": true,
    "releases": [
     {
+     "version": "2.3.3",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "2.0.1",
      "branch": "version-16",
      "frappe_core": ">=16.0.0,<=17.0.0",
@@ -5510,7 +5922,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 219,
+   "stars": 220,
    "website": "",
    "documentation": "",
    "logo": "",
