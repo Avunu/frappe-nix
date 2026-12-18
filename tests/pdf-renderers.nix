@@ -34,8 +34,20 @@ let
   linkDir = "${siteDir}/bench/chromium/chrome-linux";
   probeText = "frappe-nix pdf probe";
 
+  # pdfkit is Frappe's own dependency (its uv.lock pins 1.0.0); nixpkgs dropped its
+  # package, so the probe takes the same wheel from PyPI.
+  pdfkit = pkgs.python3Packages.buildPythonPackage {
+    pname = "pdfkit";
+    version = "1.0.0";
+    format = "wheel";
+    src = pkgs.fetchurl {
+      url = "https://files.pythonhosted.org/packages/64/1b/26c080096dd93936dccfd32c682bed3d5630a84aae9d493ff68afb2ae0fb/pdfkit-1.0.0-py3-none-any.whl";
+      hash = "sha256-p6TKDZeORPqDEMSQnwhwUkMKbo4LHdfO72V/E5eJ+W8=";
+    };
+  };
+
   probePython = pkgs.python3.withPackages (ps: [
-    ps.pdfkit
+    pdfkit
     ps.websockets
   ]);
 

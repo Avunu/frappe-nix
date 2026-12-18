@@ -39,6 +39,11 @@ updates:
       default-days: 7
     commit-message:
       prefix: "fix(deps)"
+    # devops-nix is standards-core too: its lock node moves with frappe-nix-tools'
+    # standards-core URL and the actions' SHAs, all at once (`nix run .#bump-base`;
+    # checks.standards-core-pins fails a lone bump).
+    ignore:
+      - dependency-name: devops-nix
     groups:
       nix:
         patterns: ["*"]
@@ -103,6 +108,8 @@ updates:
         patterns: ["*"]
 
   # GitHub Actions used by the workflows in .github/workflows. Never auto-merged (above).
+  # devops-nix's actions and reusable workflows move with its other pins
+  # (`nix run .#bump-base`).
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -111,6 +118,8 @@ updates:
       default-days: 7
     commit-message:
       prefix: "fix(deps)"
+    ignore:
+      - dependency-name: "Avunu/devops-nix*"
     groups:
       github-actions:
         patterns: ["*"]

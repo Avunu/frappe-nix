@@ -409,6 +409,8 @@ def _days_since(stamp: str | None) -> float:
 	if not stamp:
 		return 0.0
 	when = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+	if when.tzinfo is None:
+		when = when.replace(tzinfo=dt.UTC)
 	return (dt.datetime.now(dt.UTC) - when).total_seconds() / 86400
 
 
