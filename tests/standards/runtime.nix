@@ -790,7 +790,8 @@ in
         if (cd template && uv lock --check -v) > template.log 2>&1; then
           fail "uv lock --check passed on the template's root: this check cannot see the regression"
         fi
-        grep -q 'Resolving despite existing lockfile due to mismatched dependency groups' template.log \
+        # uv up to 0.13.9 says "due to mismatched dependency groups"; 0.13.10 names the group.
+        grep -qE 'Resolving despite existing lockfile( due to mismatched dependency groups|: Dependency group `(bench-dev|dev)`)' template.log \
           || { cat template.log; fail "uv lock --check failed on the template's root for another reason"; }
         echo "ok   the template's root (coverage and unittest-xml-reporting) would make that lock stale"
         touch "$out"
