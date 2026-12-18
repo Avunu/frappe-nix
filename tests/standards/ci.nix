@@ -152,6 +152,17 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         doc, _ = load("release.yml")
         steps = " ".join(s.get("run", "") for s in doc["jobs"]["dispatch-ci"]["steps"])
         assert "--context lint=check.yml --context pr-policy=pr-policy.yml" in steps, steps
+        # frappe-nix's own release moves `release` through devops-nix's standards-release-ff,
+        # naming the scheme and the prefix (it has no [tool.frappe-nix]), after the vX.Y.Z check.
+        steps = doc["jobs"]["fast-forward"]["steps"]
+        ff = [i for i, s in enumerate(steps) if s.get("uses", "").startswith("Avunu/devops-nix/.github/actions/standards-release-ff@")]
+        assert len(ff) == 1, ff
+        w = steps[ff[0]]["with"]
+        assert {k: w.get(k) for k in ("cli", "release-branch", "version-scheme", "tag-prefix")} == {
+            "cli": "frappe-nix", "release-branch": "release", "version-scheme": "semver", "tag-prefix": "v"}, w
+        assert w["tag"] == "''${{ needs.release-please.outputs.tag_name }}", w
+        assert "^v[0-9]+" in steps[ff[0] - 1].get("run", ""), steps[ff[0] - 1]
+        assert not any("ci fast-forward" in s.get("run", "") for s in steps), steps
 
         doc, _ = load("app-deps.yml")
         plan = doc["jobs"]["relock-plan"]

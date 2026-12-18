@@ -288,17 +288,26 @@ jobs:
           permission-contents: write
           permission-workflows: write
 
-      - name: Fast-forward release to the new tag, and check it
+      # semver's tag rule takes any tag, so frappe-nix's vX.Y.Z is checked here first.
+      - name: Check release-please's tag
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ needs.release-please.outputs.sha }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
-          set -euo pipefail
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::release-please's tag ${TAG@Q} is not vX.Y.Z"
             exit 1
           fi
-          frappe-nix ci fast-forward --repo "$REPO" --release-branch release \
-            --sha "$SHA" --tag "$TAG" --version-scheme semver --tag-prefix v
+
+      # `frappe-nix ci fast-forward` (devops-nix's standards-release-ff, the tags flow), outside
+      # an opted-in checkout: frappe-nix has no [tool.frappe-nix], so the scheme and the prefix
+      # are named.
+      - name: Fast-forward release to the new tag, and check it
+        uses: Avunu/devops-nix/.github/actions/standards-release-ff@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
+        with:
+          cli: frappe-nix
+          release-branch: release
+          sha: ${{ needs.release-please.outputs.sha }}
+          tag: ${{ needs.release-please.outputs.tag_name }}
+          version-scheme: semver
+          tag-prefix: v
+          token: ${{ steps.app-token.outputs.token || github.token }}
