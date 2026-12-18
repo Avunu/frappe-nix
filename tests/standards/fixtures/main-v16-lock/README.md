@@ -19,7 +19,9 @@ It has `coverage` and `unittest-xml-reporting` as packages, through the app's
   `setuptools==84.2.1`, `httpx>=0.28.1`, `python-youtube>=0.6.0` and
   `lxml>=6.0.2`. Written by uv 0.13.10 (format revision 5). The only package
   that moved is `setuptools` (81.0.0 to 84.2.1). frappe-runtime stays at
-  e97d588. uv also records all five overrides in the manifest.
+  e97d588. uv records all five overrides in the manifest, and it writes no
+  `dependency-metadata` entry for `pypika-stubs`: with `UV_NO_CONFIG=1`, which
+  the check sets, uv would report that entry as removed.
 
 ## What this means for apps
 
@@ -33,4 +35,5 @@ it moves, so they get this in the upgrade PR.
 Only when the version-16 overrides change again, and say why in the commit.
 Regenerate it with the repo's `lib/frappe-workspace.py` and the bench template
 (the same steps as `lib/app-workspace.nix`), seeded from the old lock, with
-`uv lock` and no `--upgrade`.
+`UV_NO_CONFIG=1 uv lock` and no `--upgrade`. The setting matters: the lock
+written without it passes under a normal uv but fails the check.

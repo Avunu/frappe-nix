@@ -19,10 +19,6 @@ overrides = [
     { name = "setuptools", specifier = "==84.2.1" },
 ]
 
-[[manifest.dependency-metadata]]
-name = "pypika-stubs"
-requires-dist = ["pypika"]
-
 [[package]]
 name = "a2wsgi"
 version = "1.10.10"
