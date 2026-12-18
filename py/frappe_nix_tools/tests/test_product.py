@@ -27,7 +27,7 @@ class TestProduct(unittest.TestCase):
 	def test_identity(self):
 		ident = PRODUCT.identity
 		self.assertEqual(ident.version, __version__)
-		self.assertEqual(ident.docs_url, cli.DOCS)
+		self.assertEqual(ident.docs_url, "https://github.com/Avunu/frappe-nix/tree/main/docs/app-standards")
 		self.assertEqual(ident.description, cli.build_parser().description)
 		self.assertEqual(ident.opt_in_hint, pyproject.OPT_IN_HINT)
 		self.assertEqual(ident.requires_key, "requires-frappe-nix")

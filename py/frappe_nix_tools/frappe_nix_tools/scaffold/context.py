@@ -307,7 +307,7 @@ def app_globals(app: App, resolved: Any, facts: dict, listing: dict) -> dict[str
 		"vite_register_shipped": manifest.ships(manifest.VITE_REGISTER),
 		# Whether this package has `frappe-nix policy` (N4): the commit-msg hook that runs
 		# it is rendered only then, or every commit of a frappe-major app would fail.
-		"policy_shipped": importlib.util.find_spec("frappe_nix_tools.commands.policy") is not None,
+		"policy_shipped": importlib.util.find_spec("standards_core.commands.policy") is not None,
 		# Whether this package renders the CI callers (N4's release.yml and deps.yml): an
 		# app's own release-please and auto-merge workflows are retired only for them.
 		"release_workflow_shipped": manifest.ships(".github/workflows/release.yml"),

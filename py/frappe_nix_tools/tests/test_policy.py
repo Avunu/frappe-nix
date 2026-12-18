@@ -1,11 +1,25 @@
-"""``frappe-nix policy`` (spec §5.9, §4.3, §7 N4 "policy")."""
+"""``frappe-nix policy`` (spec §5.9, §4.3, §7 N4 "policy"): standards-core's
+(``standards_core.commands.policy``) with frappe-nix's product, its ``frappe-major`` rules
+(``plugin/release.py``) and its release-please compat check (``hooks.pr_checks``)."""
 
 import os
 import unittest
 from unittest import mock
 
-from frappe_nix_tools.commands import policy
+from frappe_nix_tools.plugin import release
+from frappe_nix_tools.product import PRODUCT
 from scaffold_helpers import AppCase, git
+from standards_core.commands import policy
+
+
+def problems(text: str, major: int | None) -> list[str]:
+	"""What the commit-msg hook refuses in ``text``: the ``frappe-major`` scheme's rules
+	with ``major``, none under semver (``None``)."""
+	rules = policy.Rules()
+	if major is not None:
+		rules = policy.Rules(scheme=release.VERSION_SCHEMES["frappe-major"], cfg={"frappe-major": major})
+	return policy.message_problems(PRODUCT, text, rules)
+
 
 FRAPPE_MAJOR = '\n[tool.frappe-nix.releases]\nversion-scheme = "frappe-major"\n'
 
@@ -19,7 +33,7 @@ class TestMessageRules(unittest.TestCase):
 			"fix: y\n\nBREAKING-CHANGE: z",
 			"chore: x\n\nRelease-As: 17.0.0",
 		):
-			self.assertTrue(policy.message_problems(msg, 16), msg)
+			self.assertTrue(problems(msg, 16), msg)
 
 	def test_frappe_major_accepts(self) -> None:
 		for msg in (
@@ -27,14 +41,14 @@ class TestMessageRules(unittest.TestCase):
 			"chore(develop): release 16.1.0",
 			"feat: x\n\nRelease-As: 16.0.0",
 		):
-			self.assertEqual(policy.message_problems(msg, 16), [], msg)
+			self.assertEqual(problems(msg, 16), [], msg)
 
 	def test_semver_accepts_bang(self) -> None:
-		self.assertEqual(policy.message_problems("feat!: x", None), [])
-		self.assertEqual(policy.message_problems("feat: x\n\nBREAKING CHANGE: y", None), [])
+		self.assertEqual(problems("feat!: x", None), [])
+		self.assertEqual(problems("feat: x\n\nBREAKING CHANGE: y", None), [])
 
 	def test_comment_lines_are_ignored(self) -> None:
-		self.assertEqual(policy.message_problems("# feat!: in a comment\nfix: x", 16), [])
+		self.assertEqual(problems("# feat!: in a comment\nfix: x", 16), [])
 
 
 class PolicyCase(AppCase):
@@ -217,23 +231,24 @@ class TestMajorFree(PolicyCase):
 		code, out, err = self.major_free("feat: fine", sha)
 		self.assertEqual(code, 0, out + err)
 
-	def test_bang_title_fails(self) -> None:
+	# One rolling release channel (devops-nix DESIGN §16.D, G14): `feat!` is how frappe-nix
+	# ships a major, so --major-free no longer refuses `!` or BREAKING CHANGE.
+	def test_bang_title_passes(self) -> None:
 		sha = self.branch("feature", "feat: fine")
-		code, _out, err = self.major_free("feat!: break it", sha)
-		self.assertEqual(code, 1)
-		self.assertIn("Release-As", err)
+		code, out, err = self.major_free("feat!: break it", sha)
+		self.assertEqual(code, 0, out + err)
 
-	def test_bang_commit_and_breaking_footer_fail(self) -> None:
+	def test_bang_commit_and_breaking_footer_pass(self) -> None:
 		sha = self.branch("feature", "fix(api)!: break it")
-		self.assertEqual(self.major_free("fix: fine", sha)[0], 1)
+		self.assertEqual(self.major_free("fix: fine", sha)[0], 0)
 		git(self.root, "checkout", "-q", "main")
 		sha = self.branch("other", "fix: x\n\nBREAKING CHANGE: y")
-		self.assertEqual(self.major_free("fix: x", sha)[0], 1)
+		self.assertEqual(self.major_free("fix: x", sha)[0], 0)
 
 	def test_release_as_any_major_passes(self) -> None:
 		sha = self.branch("feature", "feat: first release\n\nRelease-As: 1.0.0")
 		self.assertEqual(self.major_free("feat: first release", sha)[0], 0)
-		self.assertEqual(policy.message_problems("chore: x\n\nRelease-As: 2.0.0", None, no_bang=True), [])
+		self.assertEqual(problems("chore: x\n\nRelease-As: 2.0.0", None), [])
 
 
 LONG = (
@@ -251,7 +266,7 @@ class TestDependabotSubjectLength(PolicyCase):
 		super().setUp()
 		self.committed.side_effect = self.fake_committed
 
-	def fake_committed(self, root, *args: str, long_subject: bool = False) -> tuple[bool, str]:
+	def fake_committed(self, product, root, *args: str, long_subject: bool = False) -> tuple[bool, str]:
 		"""``committed`` under a conventional, subject_length = 100 configuration."""
 		if args[0] == "--commit-file":
 			text = open(args[1]).read()
@@ -299,21 +314,6 @@ class TestDependabotSubjectLength(PolicyCase):
 		self.assertEqual(code, 1)
 		self.assertIn("too long", err)
 
-	def test_dependabot_bang_title_fails(self) -> None:
-		git(self.root, "branch", "main")
-		sha = self.dependabot_branch("fix(deps): bump x")
-		values = {
-			"EVENT_NAME": "pull_request",
-			"BASE_REF": "main",
-			"PR_TITLE": "fix(deps)!: bump x",
-			"HEAD_SHA": sha,
-			"PR_AUTHOR": "dependabot[bot]",
-		}
-		with mock.patch.dict(os.environ, values):
-			code, _out, err = self.fn("policy", "--pr", "--major-free")
-		self.assertEqual(code, 1)
-		self.assertIn("`!` marks a major bump", err)
-
 	def test_dependabot_commit_with_bad_type_fails(self) -> None:
 		sha = self.dependabot_branch("bump: x from 1 to 2")
 		code, _out, err = self.pr("develop", "fix(deps): bump x", sha, PR_AUTHOR="dependabot[bot]")
@@ -339,6 +339,19 @@ class TestDependabotSubjectLength(PolicyCase):
 		self.prs[0]["author"] = {"login": "someone"}
 		with mock.patch.dict(os.environ, env):
 			self.assertEqual(self.fn("policy", "--pr")[0], 1)
+
+
+class TestDependabotFrappeMajor(PolicyCase):
+	"""A Dependabot PR is exempt from ``subject_length`` alone: under frappe-major its `!` title
+	is still refused."""
+
+	extra_pyproject = FRAPPE_MAJOR
+
+	def test_dependabot_bang_title_fails(self) -> None:
+		sha = self.branch("dependabot/x", "fix(deps): bump x")
+		code, _out, err = self.pr("develop", "fix(deps)!: bump x", sha, PR_AUTHOR="dependabot[bot]")
+		self.assertEqual(code, 1)
+		self.assertIn("`!` marks a major bump", err)
 
 
 class TestAnySubjectLength(unittest.TestCase):

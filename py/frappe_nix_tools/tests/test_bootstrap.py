@@ -16,7 +16,6 @@ from typing import ClassVar
 from unittest import mock
 
 import frappe_nix_tools
-from frappe_nix_tools.commands import sync
 from frappe_nix_tools.common.report import EnvError
 from frappe_nix_tools.frappe_init.args import parse_args
 from frappe_nix_tools.product import PRODUCT
@@ -263,7 +262,7 @@ class TestPassthrough(unittest.TestCase):
 
 	def setUp(self) -> None:
 		parser = argparse.ArgumentParser()
-		sync.register(parser.add_subparsers())
+		core_sync.register(parser.add_subparsers(), PRODUCT)
 		self.parser = parser
 		self.args = parser.parse_args(
 			[

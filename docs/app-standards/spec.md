@@ -126,18 +126,14 @@ frappe-nix/
 │   │                                                  [project.scripts] frappe-nix = "frappe_nix_tools.cli:main";
 │   │                                                  flit's include ships frappe_nix_tools/data/**
 │   ├── frappe_nix_tools/__init__.py           [N3a]  release-please version block (N6 adds it to extra-files)
-│   ├── frappe_nix_tools/cli.py                [N3a]  `frappe-nix <command>`; imports every module in commands/;
-│   │                                                  `repo` is a command group (apply, audit, rollout)
+│   ├── frappe_nix_tools/cli.py                [N3a]  `frappe-nix <command>`: standards-core's dispatcher with PRODUCT;
+│   │                                                  its ci, config, data-path, pin-path, policy, profile, repo and
+│   │                                                  sync, and the Frappe-only commands in commands/ (EXTRA_COMMANDS)
 │   ├── frappe_nix_tools/common/               [N3a]  repo.py, flakelock.py, pyproject.py ([tool.frappe-nix] loader),
 │   │                                                  config.py (profile resolution and the merge, §8.4),
-│   │                                                  known_apps.py, gh.py (thin `gh api` wrapper), report.py,
+│   │                                                  known_apps.py, report.py,
 │   │                                                  pins.py (fetch a flake-locked GitHub tree into .dev-dist/pins/
 │   │                                                  and verify its narHash), nar.py
-│   ├── frappe_nix_tools/commands/paths.py     [N3a]  `frappe-nix data-path <rel>` (importlib.resources over
-│   │                                                  frappe_nix_tools/data), `frappe-nix pin-path <input>` for any locked
-│   │                                                  GitHub input: frappe-nix's (frappe-semgrep-rules, marketplace,
-│   │                                                  pilot), the app's own (frappe, erpnext, …) or `standards-profile`
-│   ├── frappe_nix_tools/commands/config.py    [N3a]  `frappe-nix config <key>` (prints a resolved value, §8.4)
 │   ├── frappe_nix_tools/data/                 everything sync, listing and the hooks read at run time (S10):
 │   │   ├── profiles/minimal.toml              [N3a creates both in full from §8.5; then N3; others ask N3]
 │   │   ├── profiles/recommended@1.0.toml      [N3a, then N3]  frozen once v1.0.0 is tagged; a later MINOR that
@@ -157,17 +153,12 @@ frappe-nix/
 │   │   ├── semgrep/test-correctness.yml       [N4]   (carbon_frappe's semgrep/test-correctness.yml)
 │   │   ├── ci/nightly.sh                      [N4]   (§4.6)
 │   │   └── shots/shots.d.ts                   [N5]   (copy of lib/shots/shots.d.ts; a nix check asserts equality)
-│   ├── frappe_nix_tools/commands/sync.py      [N3]   `frappe-nix sync --write|--check`
-│   ├── frappe_nix_tools/commands/profile.py   [N3]   `frappe-nix profile show|validate` (§5.13)
 │   ├── frappe_nix_tools/commands/compat.py    [N3]
 │   ├── frappe_nix_tools/commands/unchecked_js.py [N3] `frappe-nix unchecked-js --stale` (§2.9)
 │   ├── frappe_nix_tools/commands/testmap.py   [N1]   plus frappe_nix_tools/bench/{testmap_probe,composition}.py [N1]
-│   ├── frappe_nix_tools/commands/policy.py    [N4]
 │   ├── frappe_nix_tools/commands/ratchet.py   [N4]
 │   ├── frappe_nix_tools/commands/minibench.py [N4]
 │   ├── frappe_nix_tools/commands/gate.py      [N4]   `frappe-nix gate lint|typecheck|marketplace` (S43, §4.2)
-│   ├── frappe_nix_tools/commands/repo.py      [N4]   `frappe-nix repo apply|audit|rollout|doctor|targets`: standards-core's,
-│   │                                                  with plugin/fleet.py's hooks
 │   ├── frappe_nix_tools/commands/listing.py   [N5]   plus frappe_nix_tools/listing/** [N5]
 │   ├── frappe_nix_tools/commands/icon.py      [N5]   plus frappe_nix_tools/icon/** [N5]
 │   └── tests/test_<module>.py                 [owner of <module>]

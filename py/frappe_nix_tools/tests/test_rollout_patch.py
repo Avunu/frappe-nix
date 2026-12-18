@@ -18,13 +18,14 @@ from unittest import mock
 
 import frappe_nix_tools
 from frappe_nix_tools.ci import lockcheck, rolloutpatch
-from frappe_nix_tools.common import appgates, data_path, github
+from frappe_nix_tools.common import appgates, data_path
 from frappe_nix_tools.product import PRODUCT
 from frappe_nix_tools.scaffold import manifest
 from helpers import run_cli
 from repo_helpers import FakeGitHub
 from scaffold_helpers import REV, AppCase, flake_lock, git
 from standards_core.ci import rolloutpatch as core_rolloutpatch
+from standards_core.common import github
 
 R = "example/demo_app"
 TAG = f"v{frappe_nix_tools.__version__}"
@@ -513,7 +514,7 @@ class TestReject(VerifyCase):
 
 	def test_tools_from_another_release(self):
 		older = dataclasses.replace(PRODUCT, identity=dataclasses.replace(PRODUCT.identity, version="0.0.1"))
-		with mock.patch("frappe_nix_tools.commands.ci.PRODUCT", older):
+		with mock.patch("frappe_nix_tools.cli.PRODUCT", older):
 			self.assertDecision(self.verify(self.plan()), "reject", "not " + TAG)
 
 	def test_bad_arguments_are_exit_2(self):

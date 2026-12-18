@@ -7,13 +7,14 @@ root holds frappe-nix's schemas under the core's names too (``app.schema.json``,
 ``modules.schema.json``, ``fleet-entry.schema.json``, by reference to frappe-nix's own) and
 its built-in profiles; ``fixtures`` are ``profile validate``'s contexts; the configuration
 hooks (``integration_default``, ``derive``, ``host_rules``) and ``load_checkout`` are
-frappe-nix's resolution rules; and ``help`` words the core's ``pin-path`` as frappe-nix does.
+frappe-nix's resolution rules; and ``help`` words the core's commands as frappe-nix does.
 
-``config``, ``profile`` and ``pin-path`` still run on frappe-nix-tools' own engine: the core
-words some messages for a "checkout" where frappe-nix says "app", orders the resolved lists
-its own way, and resolves a named snapshot (``recommended@1.0``) to the newest one with a
-warning, so moving them would change bytes an app or a fleet sees. tests/test_core_config.py
-pins what already agrees and each of those differences.
+Every command but the Frappe-only ones is the core's (``cli.py``): ``config``, ``profile``,
+``data-path``, ``pin-path`` and ``policy`` too, since the core names the unit with
+``identity.noun`` ("app"). What still differs from frappe-nix-tools' own engine is the
+core's order of the resolved lists and the rolling channel's named snapshots (devops-nix
+DESIGN §16.D): tests/test_core_config.py pins what agrees and those differences.
+``hooks.pr_checks`` is the release-please PR's compat check.
 tests/test_product.py holds every value here to the constant the engine uses today, so the
 two cannot drift apart while both exist.
 
@@ -49,7 +50,7 @@ from standards_core.scaffold.context import Checkout
 from frappe_nix_tools import __version__
 from frappe_nix_tools.common import config, pyproject
 from frappe_nix_tools.common.report import ConfigError
-from frappe_nix_tools.plugin import ci, fleet, handlers, hooks, release, sync
+from frappe_nix_tools.plugin import ci, fleet, handlers, help_texts, hooks, release, sync
 from frappe_nix_tools.scaffold import fixtures
 
 DATA = Path(str(files("frappe_nix_tools") / "data"))
@@ -171,12 +172,14 @@ def host_rules(cfg: dict, app: Mapping[str, Any], on_github: bool, notices: list
 
 
 # --help texts frappe-nix words its own way (the core's ``help_text`` keys), for the
-# commands the core registers for it: ``pin-path``'s (F2), byte for byte frappe-nix's.
+# commands the core registers for it: ``pin-path``'s (F2), byte for byte frappe-nix's, and
+# ``config``'s, ``data-path``'s, ``policy``'s and ``profile``'s (plugin/help_texts.py).
 HELP = MappingProxyType(
 	{
 		**sync.HELP,
 		**ci.HELP,
 		**fleet.HELP,
+		**help_texts.HELP,
 		"pin-path": (
 			"Print a directory holding the tree flake.lock pins for <input>: the app's own input "
 			"(frappe, erpnext, standards-profile, …) or one frappe-nix pins (frappe-semgrep-rules, "
@@ -257,6 +260,7 @@ PRODUCT = Product(
 		fleet_table=fleet.fleet_table,
 		documentation_url=fleet.documentation_url,
 		doctor_rows=fleet.doctor_rows,
+		pr_checks=release.pr_checks,
 	),
 	sync=sync.SYNC,
 	ci=ci.CI,

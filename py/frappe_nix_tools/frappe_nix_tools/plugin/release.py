@@ -19,10 +19,31 @@ from standards_core.common.report import ConfigError
 from standards_core.product import Branching, Facts, Level
 
 _SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+_BANG = re.compile(r"^[a-z]+(\([^)]*\))?!:")
+_BREAKING = re.compile(r"^BREAKING[ -]CHANGE:", re.M)
+_RELEASE_AS = re.compile(r"^Release-As:\s*v?(\d+)\.\d+\.\d+\S*\s*$", re.M | re.I)
 
 
 def _major(cfg: Mapping[str, Any]) -> int:
 	return int(cfg["frappe-major"])
+
+
+def major_problems(text: str, major: int) -> list[str]:
+	"""The major rules (S12) a commit message or PR title breaks under ``frappe-major``: no
+	``!``, no ``BREAKING CHANGE`` footer, and a ``Release-As`` only on the Frappe major.
+	``text`` comes without its comment lines (``policy.message_problems``)."""
+	lines = text.splitlines()
+	subject = next((line for line in lines if line.strip()), "")
+	why = f"the major is the Frappe major ({major})"
+	out = []
+	if _BANG.match(subject):
+		out.append(f"{subject!r}: `!` marks a major bump, and {why}")
+	if _BREAKING.search(text):
+		out.append(f"a BREAKING CHANGE footer marks a major bump, and {why}")
+	for m in _RELEASE_AS.finditer(text):
+		if int(m[1]) != major:
+			out.append(f"Release-As: {m[0].split(':', 1)[1].strip()} — its major must be {major}")
+	return out
 
 
 class FrappeMajor:
@@ -50,9 +71,7 @@ class FrappeMajor:
 		return f"{major}.{minor}.{patch + 1}"
 
 	def message_problems(self, text: str, cfg: Mapping[str, Any], facts: Facts) -> list[str]:
-		from frappe_nix_tools.commands import policy
-
-		return policy.message_problems(text, _major(cfg))
+		return major_problems(text, _major(cfg))
 
 	def tag_problem(self, tag: str, cfg: Mapping[str, Any], facts: Facts) -> str | None:
 		want = f"{cfg.get('releases', {}).get('tag-prefix', 'v')}{_major(cfg)}."
@@ -81,3 +100,23 @@ BRANCHING = MappingProxyType(
 		),
 	}
 )
+
+
+def pr_checks(pr: Any) -> list[str]:
+	"""``policy --pr``'s own check (``hooks.pr_checks``): a release-please PR's head passes
+	``frappe-nix compat`` (spec §5.9, check 4), with ``GITHUB_HEAD_REF`` naming that branch."""
+	if not pr.head_ref.startswith("release-please--"):
+		return []
+	import os
+
+	from frappe_nix_tools.commands import compat
+
+	old = os.environ.get("GITHUB_HEAD_REF")
+	os.environ["GITHUB_HEAD_REF"] = pr.head_ref
+	try:
+		return [f"compat: {v}" for v in compat.violations(pr.root)]
+	finally:
+		if old is None:
+			os.environ.pop("GITHUB_HEAD_REF", None)
+		else:
+			os.environ["GITHUB_HEAD_REF"] = old

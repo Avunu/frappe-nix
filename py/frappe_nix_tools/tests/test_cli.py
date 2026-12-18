@@ -8,10 +8,9 @@ from unittest import mock
 import frappe_nix_tools
 import frappe_nix_tools.commands
 from frappe_nix_tools import cli
-from frappe_nix_tools.commands import paths
 from frappe_nix_tools.common.report import ConfigError
 from helpers import run_cli
-from standards_core.commands import CORE_COMMANDS
+from standards_core.commands import CORE_COMMANDS, paths
 
 
 class TestCli(unittest.TestCase):
@@ -66,15 +65,15 @@ class TestCli(unittest.TestCase):
 			return real(name, *args)
 
 		with mock.patch.object(cli.importlib, "import_module", side_effect=broken):
-			code, _, err = run_cli("config", "modules.ci")
+			code, _, err = run_cli("gate", "lint")
 		self.assertEqual(code, 3)
 		self.assertEqual(
 			err, "frappe-nix: internal error: ModuleNotFoundError: No module named 'packaging'\n"
 		)
 
 	def test_every_command_module_is_listed(self):
-		"""A module in commands/ is a command only through cli.py's lists, each once."""
-		listed = [c.sort_key for c in (*cli.CORE_COMMANDS, *cli.EXTRA_COMMANDS, *cli.OWN_COMMANDS)]
+		"""A module in commands/ is a command only through cli.py's EXTRA_COMMANDS, each once."""
+		listed = [c.sort_key for c in cli.EXTRA_COMMANDS]
 		self.assertEqual(sorted(listed), sorted(set(listed)))
 		modules = {m.name for m in pkgutil.iter_modules(frappe_nix_tools.commands.__path__)}
 		self.assertEqual(set(listed), modules)

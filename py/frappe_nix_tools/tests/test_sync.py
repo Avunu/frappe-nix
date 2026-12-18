@@ -1140,7 +1140,7 @@ class TestCommitMsgPolicyHook(AppCase):
 		hidden = mock.patch.object(
 			importlib.util,
 			"find_spec",
-			lambda name, *a: None if name == "frappe_nix_tools.commands.policy" else real(name, *a),
+			lambda name, *a: None if name == "standards_core.commands.policy" else real(name, *a),
 		)
 		with hidden:
 			self.synced()
