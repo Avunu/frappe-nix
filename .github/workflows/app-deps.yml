@@ -256,7 +256,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/devops-nix/.github/actions/nix-cache@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -1206,7 +1206,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/devops-nix/.github/actions/nix-cache@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}

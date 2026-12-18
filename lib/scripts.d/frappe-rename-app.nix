@@ -18,12 +18,13 @@
   lib,
   pkgs,
   base,
+  coreRev,
   pythonBin,
   ...
 }:
 let
   tool = ../rename/frappe_rename_app.py;
-  inherit (import ../standards/outputs.nix { inherit pkgs base; }) frappeNixTools;
+  inherit (import ../standards/outputs.nix { inherit pkgs base coreRev; }) frappeNixTools;
   # The interpreter frappe-nix-tools is built for, with it importable.
   codePython = frappeNixTools.pythonModule.withPackages (_: [ frappeNixTools ]);
 in

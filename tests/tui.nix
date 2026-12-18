@@ -36,6 +36,7 @@ let
       inherit (pkgs) lib;
       inherit pkgs;
       base = inputs.devops-nix.lib;
+      coreRev = inputs.devops-nix.rev or null;
       appMode = true;
       appsWithNode = [ ];
       tui = "/menu";

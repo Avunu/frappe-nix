@@ -53,6 +53,7 @@ let
   outputs = import ./outputs.nix {
     inherit pkgs;
     base = devops-nix.lib;
+    coreRev = devops-nix.rev or null;
   };
   frappeInit = import ../init.nix { inherit pkgs devops-nix; };
 

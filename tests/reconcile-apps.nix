@@ -14,11 +14,17 @@
 let
   inherit (pkgs) lib;
   base = devops-nix.lib;
-  inherit (import ../lib/standards/outputs.nix { inherit pkgs base; }) frappeNixTools;
+  coreRev = devops-nix.rev or null;
+  inherit (import ../lib/standards/outputs.nix { inherit pkgs base coreRev; }) frappeNixTools;
 
   render =
     (import ../lib/scripts.nix {
-      inherit lib pkgs base;
+      inherit
+        lib
+        pkgs
+        base
+        coreRev
+        ;
       appsWithNode = [ ];
       benchBin = "bench";
       # The Python command the shim execs (frappe-nix-bench, lib/bench-cli.nix).

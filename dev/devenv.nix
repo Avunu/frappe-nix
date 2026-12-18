@@ -100,6 +100,11 @@ in
     # the editor see the packages a bench ships. .gitignore lists them.
     ${grafts.copyVendored ''"${root}"''}
 
+    # standards-core at the devops-nix commit flake.lock pins, which
+    # frappe-nix-tools depends on (a sourceRoot and a ty extra-path). .gitignore
+    # lists it.
+    ln -sfn ${inputs.devops-nix}/standards "${root}/dev/standards-core"
+
     # The commit hook for .pre-commit-config.yaml. Idempotent; a failure (say a
     # core.hooksPath of your own) is shown and does not stop the shell.
     if git rev-parse --git-dir >/dev/null 2>&1; then

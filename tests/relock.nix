@@ -12,6 +12,7 @@ let
     (import ../lib/standards/outputs.nix {
       inherit pkgs;
       base = devops-nix.lib;
+      coreRev = devops-nix.rev or null;
     })
     frappeNixTools
     ;

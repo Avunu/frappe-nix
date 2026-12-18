@@ -9,17 +9,21 @@
 # Python package's bin/, see tools/frappe-nix.nix); adding a tool is adding a
 # file, and neither flake.nix nor this loader changes. `toolsDir` is a parameter
 # only so that tests/standards/hookpoints.nix can point it at a fixture directory.
-# `base` is devops-nix's lib, for the package's rich (./package.nix).
+# `base` is devops-nix's lib, for the package's rich and standards-core
+# (./package.nix); `coreRev` is the devops-nix input's rev, which standards-core
+# records. Every caller passes `<devops-nix input>.rev or null`, so that the
+# package is one derivation across the flake, the dev shell and the checks.
 {
   pkgs,
   base,
+  coreRev ? null,
   toolsDir ? ./tools,
 }:
 
 let
   inherit (pkgs) lib;
 
-  frappeNixTools = pkgs.python314Packages.callPackage ./package.nix { inherit base; };
+  frappeNixTools = pkgs.python314Packages.callPackage ./package.nix { inherit base coreRev; };
 
   toolFiles = lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".nix" name) (
     builtins.readDir toolsDir

@@ -538,6 +538,7 @@ let
     (import ../../lib/scripts.d/frappe-test.nix {
       inherit lib pkgs;
       base = inputs.devops-nix.lib;
+      coreRev = inputs.devops-nix.rev or null;
       appMode = true;
     }).frappe-test.exec;
 in

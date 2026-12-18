@@ -17,11 +17,12 @@
   lib,
   pkgs,
   base,
+  coreRev,
   appMode,
   ...
 }:
 let
-  inherit (import ../standards/outputs.nix { inherit pkgs base; }) tools frappeNixTools;
+  inherit (import ../standards/outputs.nix { inherit pkgs base coreRev; }) tools frappeNixTools;
   python = frappeNixTools.pythonModule.withPackages (_: [ frappeNixTools ]);
   frappeTest = pkgs.writeShellApplication {
     name = "frappe-test";

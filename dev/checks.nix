@@ -50,7 +50,8 @@ in
   # another. --python is explicit because the sandbox has no ./env link for
   # ty.toml's default to find. The graft packages are checked as a build
   # merges them: devops-nix's devguard core and _hook.py copied in
-  # (lib/grafts.nix), so their imports resolve.
+  # (lib/grafts.nix), so their imports resolve; and standards-core, which
+  # frappe-nix-tools imports, linked where ty.toml's extra-paths name it.
   ty =
     checks.script "ty"
       {
@@ -59,6 +60,7 @@ in
       }
       ''
         ${grafts.copyVendored "."}
+        ln -s ${inputs.devops-nix}/standards dev/standards-core
         ty check --python ${dev.devPythonEnv}
         touch "$out"
       '';

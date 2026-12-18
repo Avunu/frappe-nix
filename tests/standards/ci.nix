@@ -346,8 +346,12 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # docs.yml, and its dependabot-* workflows and every action under .github/actions that
         # they use are byte-identical to e76d5d8's. 19c28d0 (1.8.0) is 7e15da6 plus release changes
         # outside those two workflows: they and every action under .github/actions are
-        # byte-identical to 7e15da6's, read at 19c28d0.
-        HOSTED_PINS = {"19c28d07fc29d5d9495893eea65251ebad0baba1"}
+        # byte-identical to 7e15da6's, read at 19c28d0. 7af5d1b (1.15.0) differs from 19c28d0 in
+        # those two workflows only by the repository's new name in comments and
+        # actions/create-github-app-token v3.3.0 to v3.4.0, and they use no action under
+        # .github/actions: every job is still on ubuntu-latest, the key job still after `policy`
+        # and `diff`, read at 7af5d1b.
+        HOSTED_PINS = {"7af5d1bff12ad92fb0063ff38b9e08d2d1317658"}
         key_pins = set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             for name, job in yaml.safe_load(open(path))["jobs"].items():

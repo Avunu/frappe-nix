@@ -2556,6 +2556,7 @@ in
         scripts = import ../lib/scripts.nix {
           inherit lib pkgs;
           base = inputs.devops-nix.lib;
+          coreRev = inputs.devops-nix.rev or null;
           inherit (benchInfra) appsWithNode;
           benchBin = "${pythonEnvs.devPythonEnv}/bin/bench";
           secrets = secretsTools;
@@ -2626,6 +2627,7 @@ in
         standardsOutputs = import ../lib/standards/outputs.nix {
           inherit pkgs;
           base = inputs.devops-nix.lib;
+          coreRev = inputs.devops-nix.rev or null;
         };
 
         # The object-store half of `bench restore`: devops-nix's backup

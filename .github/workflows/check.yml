@@ -23,6 +23,9 @@ name: check
 # runs them only with `vm-tests: true`: the release flow (release.yml) dispatches
 # this workflow on its release PR without inputs, and gets `lint` and `flake` alone.
 #
+# The `standards-core-pins` job is checks.standards-core-pins with the network: the devops-nix
+# commit frappe-nix pins three ways is on devops-nix's main or a release tag.
+#
 # A failed `flake` or VM test uploads the failed derivations and the end of their logs, and
 # `report` comments them, with every job's result, on the pull request (devops-nix's
 # nix-failures and check-report actions). A passing run only edits an earlier comment.
@@ -171,7 +174,7 @@ jobs:
             | tee -a "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/devops-nix/.github/actions/nix-failures@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
+        uses: Avunu/devops-nix/.github/actions/nix-failures@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: flake
@@ -219,7 +222,7 @@ jobs:
         run: nix build ".#checks.x86_64-linux.$TEST" -L --show-trace 2>&1 | tee "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/devops-nix/.github/actions/nix-failures@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
+        uses: Avunu/devops-nix/.github/actions/nix-failures@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: vm-tests (${{ matrix.test }})
@@ -232,8 +235,55 @@ jobs:
           path: ${{ runner.temp }}/failures/vm-${{ matrix.test }}.md
           if-no-files-found: ignore
 
+  # The three pins of devops-nix's standards-core (flake.lock, the standards-core URL
+  # frappe-nix-tools declares, the actions' SHAs) name one commit, and that commit is on
+  # devops-nix's main or a v* tag, so `uv tool install` of frappe-nix-tools never resolves
+  # a commit that only lived on a pull request's branch (devops-nix standards/DESIGN.md
+  # §10.3). checks.standards-core-pins is the offline half; this adds the reachability,
+  # which needs the network.
+  standards-core-pins:
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","nixos"]') }}
+    timeout-minutes: 15
+    permissions:
+      contents: read # the checkout
+    steps:
+      # A self-hosted runner reuses $RUNNER_TEMP and the workspace, and an interrupted job leaves
+      # read-only files there (copies out of the Nix store) that the runner's cleanup and checkout
+      # cannot remove: clear $RUNNER_TEMP, keeping the runner's _* files, and make the workspace
+      # writable for checkout to clean. The working directory is $RUNNER_TEMP, which always exists.
+      - if: runner.environment != 'github-hosted'
+        name: Clear what an earlier job left in the runner's temp dir and workspace
+        working-directory: ${{ runner.temp }}
+        run: |
+          find "$RUNNER_TEMP" -mindepth 1 -maxdepth 1 ! -name '_*' ! -type l -exec chmod -R u+w {} +
+          find "$RUNNER_TEMP" -mindepth 1 -maxdepth 1 ! -name '_*' -exec rm -rf {} +
+          if [ -d "$GITHUB_WORKSPACE" ]; then
+            find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 ! -type l -exec chmod -R u+w {} +
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+        if: runner.environment == 'github-hosted'
+        with:
+          determinate: false
+
+      - name: The core's pins agree and are released
+        shell: bash
+        run: |
+          set -uo pipefail
+          url=https://github.com/Avunu/devops-nix
+          nix run .#standards-core-pins -- --reachable "$url" | tee "$RUNNER_TEMP/pins.txt"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ] && grep -q 'is on neither' "$RUNNER_TEMP/pins.txt"; then
+            echo "::error::frappe-nix pins a devops-nix commit that is on neither its main nor a v* tag. Move every pin to a release with \`nix run .#bump-base -- <tag>\`."
+          fi
+          exit "$rc"
+
   report:
-    needs: [lint, flake, vm-tests]
+    needs: [lint, flake, vm-tests, standards-core-pins]
     # `!cancelled()`: a run a newer push superseded has nothing to say. A fork's pull
     # request gets a read-only token, so no comment. A dispatched run (release.yml's,
     # autofix.yml's) finds its pull request by branch.
@@ -245,6 +295,6 @@ jobs:
     permissions:
       pull-requests: write # the comment
     steps:
-      - uses: Avunu/devops-nix/.github/actions/check-report@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
+      - uses: Avunu/devops-nix/.github/actions/check-report@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
         with:
           needs: ${{ toJSON(needs) }}
