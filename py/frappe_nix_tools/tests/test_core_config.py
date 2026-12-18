@@ -133,7 +133,7 @@ class TestWhatKeepsConfigOnFrappeNix(unittest.TestCase):
 		with self.assertRaises(ConfigError) as core:
 			core_config.validate_profile(PRODUCT, doc, "profile x", org=True)
 		self.assertIn("the app's [tool.frappe-nix]", str(frappe.exception))
-		self.assertIn("the checkout's [tool.frappe-nix]", str(core.exception))
+		self.assertIn("the app's [tool.frappe-nix]", str(core.exception))
 
 	def test_resolved_list_order(self):
 		# The core puts its own resolved lists (retire, extra-files) before the product's
@@ -158,7 +158,7 @@ class TestWhatKeepsConfigOnFrappeNix(unittest.TestCase):
 			with self.assertRaises(ConfigError) as core:
 				core_pins.pin_path(PRODUCT, "pilot", lock)
 		self.assertIn("neither the app's nor frappe-nix's", str(frappe.exception))
-		self.assertIn("neither the checkout's nor frappe-nix's", str(core.exception))
+		self.assertIn("neither the app's nor frappe-nix's", str(core.exception))
 
 	def test_unknown_builtin_lists(self):
 		with self.assertRaises(ConfigError) as frappe:

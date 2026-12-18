@@ -72,6 +72,7 @@ IDENTITY = Identity(
 	opt_in_hint=OPT_IN_HINT,
 	docs_url=DOCS,
 	description=f"frappe-nix's app standards tools. See {DOCS}.",
+	noun="app",
 )
 
 MARKERS = Markers(
