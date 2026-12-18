@@ -71,7 +71,10 @@ jobs:
         actions/create-github-app-token actions/checkout actions/download-artifact
         actions/upload-artifact astral-sh/setup-uv dependabot/fetch-metadata
         googleapis/release-please-action DeterminateSystems/nix-installer-action
-        Avunu/devops-nix
+        Avunu/devops-nix Avunu/devops-nix/.github/actions/standards-install
+        Avunu/devops-nix/.github/actions/standards-deps-automerge
+        Avunu/devops-nix/.github/actions/standards-release-ff
+        Avunu/devops-nix/.github/actions/standards-update-branches
     # A Dependabot run sees only Dependabot secrets: the App's ID may be one too.
     secrets:
       APP_ID: ${{ vars.AVUNU_CI_APP_ID || secrets.AVUNU_CI_APP_ID }}

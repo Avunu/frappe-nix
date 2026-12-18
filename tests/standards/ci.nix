@@ -29,8 +29,9 @@
 #                           ancestor and a commit that is not; the hosted jobs compute
 #                           whether a rollout input moved themselves, with one jq program
 #                           run here against relock.moved_inputs; every job that can hold
-#                           the App's key installs frappe-nix-tools hash-locked, with a
-#                           pinned uv and no uv cache; the
+#                           the App's key installs frappe-nix-tools hash-locked through
+#                           devops-nix's standards-install (`hardened`), at the one devops-nix
+#                           pin, with no other uv or pip; the
 #                           relock push jobs, and auto-merge on a nix PR with nothing to
 #                           relock, run `frappe-nix ci verify-relock` (what the lock files say,
 #                           ci/lockcheck.py) before the token is minted, hold the PR before a
@@ -136,7 +137,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         assert "edited" in triggers["pull_request"]["types"], triggers
         run = " ".join(step.get("run", "") for step in job["steps"])
         assert "uv tool install --python 3.14 ./py/frappe_nix_tools" in run, run
-        assert "frappe-nix policy --pr --major-free" in run, run
+        policy = [s for s in job["steps"] if s.get("uses", "").startswith("Avunu/devops-nix/.github/actions/standards-pr-policy@")]
+        assert [s["with"] for s in policy] == [{"cli": "frappe-nix", "integration": "main", "major-free": "true", "base-branch": "main"}], policy
 
         doc, triggers = load("check.yml")
         pull = triggers["pull_request"] or {}
@@ -370,45 +372,57 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         }, key_pins
 
         # Every job that can hold the App's key installs frappe-nix-tools with nothing resolved
-        # at run time: uv pinned and without the Actions cache, every dependency from the
-        # committed uv.lock by hash and as a wheel, frappe-nix-tools built offline against a
-        # hashed flit_core, and (from an app's lock) only Avunu/frappe-nix at a full revision.
+        # at run time, through devops-nix's standards-install at the one devops-nix pin, `hardened`:
+        # a pinned and checked uv without a cache, every dependency from the committed uv.lock by
+        # hash and as a wheel, standards-core only from Avunu/devops-nix, and only those two built,
+        # offline, against the action's hashed flit_core; from an app's lock only from the
+        # frappe-nix-repo input (Avunu/frappe-nix by default), and frappe-nix's own from its
+        # checkout. No other uv or pip runs in those jobs.
+        INSTALL = "Avunu/devops-nix/.github/actions/standards-install@"
         installers = {
             "app-deps.yml": {"relock-push", "auto-merge", "update-branches", "relock-upgrade-push"},
             "app-nightly.yml": {"shots-push"},
             "app-release.yml": {"fast-forward"},
             "release.yml": {"fixture", "fast-forward"},
         }
-        tails = set()
+        devops_pin = next(iter(pins)).rsplit("@", 1)[1]
+        HARDENED = {"cli": "frappe-nix", "engine-input": "frappe-nix", "env-prefix": "FRAPPE_NIX",
+                    "install-spec": "frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools",
+                    "python": "3.14", "hardened": "true", "project": "py/frappe_nix_tools",
+                    "git-sources": "Avunu/devops-nix"}
         for wf, names in holders.items():
             doc, _ = load(wf)
             for name in names:
                 job = doc["jobs"][name]
                 installs = []
                 for s in job["steps"]:
-                    if s.get("uses", "").startswith("astral-sh/setup-uv@"):
-                        w = s.get("with", {})
-                        assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(w.get("version", ""))), (wf, name, w)
-                        assert w.get("enable-cache") == "false", (wf, name, w)
-                    run = s.get("run", "")
-                    assert not re.search(r"\buv (tool|run)\b|\buvx\b|pip install(?! -q --python)", run), (wf, name, run)
-                    if "uv --no-config pip install" in run:
+                    assert not s.get("uses", "").startswith("astral-sh/setup-uv@"), (wf, name, s)
+                    assert not re.search(r"(?m)(^|[\s;&|(])(uv|uvx|pip|pip3)\s", s.get("run", "")), (wf, name, s["run"])
+                    if s.get("uses", "").startswith(INSTALL):
                         installs.append(s)
                 assert len(installs) == (name in installers.get(wf, ())), (wf, name, len(installs))
                 for s in installs:
-                    run = s["run"]
-                    assert re.fullmatch(r"flit-core==[0-9.]+ --hash=sha256:[0-9a-f]{64}", s["env"]["FLIT_CORE"]), s["env"]
-                    for want in ("uv --no-config export -q --frozen --no-dev --no-emit-project",
-                                 "--require-hashes --no-build", "--offline --no-deps --no-build-isolation"):
-                        assert want in run, (wf, name, want)
+                    assert s["uses"].rsplit("@", 1)[1] == devops_pin, (wf, name, s["uses"])
+                    w = dict(s["with"])
+                    assert {k: w.pop(k, None) for k in HARDENED} == HARDENED, (wf, name, s["with"])
                     if wf.startswith("app-"):
-                        assert '[ "''${src,,}" != "''${ALLOWED,,}" ]' in run, (wf, name)
-                        assert '^[0-9a-f]{40}$' in run and '"https://github.com/$ALLOWED.git" "$rev"' in run, (wf, name)
-                        assert s["env"]["ALLOWED"] == "''${{ inputs.frappe-nix-repo }}", (wf, name, s["env"])
+                        assert w.pop("source") == "''${{ inputs.frappe-nix-repo }}", (wf, name, s["with"])
+                        assert w.pop("override") == "''${{ inputs.frappe-nix-override }}", (wf, name, s["with"])
                         frappe_nix_repo = on_of(wf)["workflow_call"]["inputs"]["frappe-nix-repo"]
                         assert frappe_nix_repo["default"] == "Avunu/frappe-nix", (wf, frappe_nix_repo)
-                    tails.add(run[run.index("uv --no-config export"):])
-        assert len(tails) == 1, "one install, after the source is chosen"
+                    else:
+                        assert w.pop("override") == ".", (wf, name, s["with"])
+                    # Where the engine revision is read: the integration branch's flake.lock,
+                    # never the PR's, or the pushed commit's (app-release's fast-forward).
+                    assert set(w) <= {"working-directory", "fetch-token"}, (wf, name, s["with"])
+                    if wf in ("app-deps.yml", "app-nightly.yml"):
+                        assert w["working-directory"] == "''${{ runner.temp }}/integration", (wf, name, w)
+                        fetch = job["steps"][job["steps"].index(s) - 1]
+                        assert '"repos/$REPO/contents/flake.lock?ref=$INTEGRATION"' in fetch["run"], (wf, name, fetch)
+                        assert fetch["env"]["INTEGRATION"] == "''${{ inputs.integration-branch }}", (wf, name, fetch)
+                        assert fetch.get("if") == s.get("if"), (wf, name, fetch, s)
+                    else:
+                        assert "working-directory" not in w, (wf, name, w)
 
         # The split jobs: the half that runs the app or third-party code has no write token, no
         # App and only the read secrets; the half with the token runs after it on ubuntu-latest,
@@ -431,7 +445,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             steps = push["steps"]
             for s in steps:
                 action = s.get("uses", "").split("@")[0]
-                assert action in ("actions/checkout", "actions/download-artifact", "astral-sh/setup-uv",
+                assert action in ("actions/checkout", "actions/download-artifact", INSTALL[:-1],
                                   "actions/create-github-app-token", ""), (push_name, action)
                 for line in s.get("run", "").splitlines():
                     command = (line.split() or [""])[0]
@@ -479,8 +493,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         push = doc["jobs"]["relock-push"]["steps"]
         refuse = next(i for i, s in enumerate(push) if s.get("if") == "steps.moved.outputs.moved != '''")
         assert refuse < next(i for i, s in enumerate(push) if s.get("name", "").startswith("Check and apply")), push
-        decide = next(s for s in doc["jobs"]["auto-merge"]["steps"] if s.get("name") == "The decision table")
-        assert decide["env"]["MOVED"] == "''${{ steps.moved.outputs.moved }}", decide["env"]
+        verdict = next(s for s in doc["jobs"]["auto-merge"]["steps"] if s.get("id") == "verdict")
+        assert verdict["env"]["MOVED"] == "''${{ steps.moved.outputs.moved }}", verdict["env"]
         program = re.search(r"--slurpfile head \S+ '\n(.*?)'\)\"\n", moved_runs.pop(), re.S).group(1)
 
         # What the lock files say is checked in the job, before the token, by the integration
@@ -542,8 +556,18 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         ids = [s.get("id") for s in auto]
         assert auto[ids.index("locks")]["working-directory"] == ".head", auto[ids.index("locks")]
         assert "needs.relock-plan.outputs.empty == 'true'" in auto[ids.index("locks")]["if"], auto[ids.index("locks")]
-        assert decide["env"]["LOCKS"] == "''${{ steps.locks.outputs.decision }}", decide["env"]
-        assert '--relock empty --locks "$LOCKS"' in decide["run"] and '--head-sha "$HEAD_SHA"' in decide["run"], decide["run"]
+        assert verdict["env"]["LOCKS"] == "''${{ steps.locks.outputs.decision }}", verdict["env"]
+        assert 'relock="empty" locks="$LOCKS"' in verdict["run"], verdict["run"]
+        # The verdict itself is devops-nix's standards-deps-automerge, after the token, on the
+        # event's head, with what the verdict step computed before the token.
+        decide = auto[ids.index("decide")]
+        assert decide["uses"].startswith("Avunu/devops-nix/.github/actions/standards-deps-automerge@"), decide
+        assert ids.index("verdict") < ids.index("app-token") < ids.index("decide"), ids
+        assert decide["with"]["head-sha"] == "''${{ github.event.pull_request.head.sha }}", decide["with"]
+        for key in ("relock", "locks", "params"):
+            assert decide["with"][key] == f"''${{{{ steps.verdict.outputs.{key} }}}}", decide["with"]
+        assert decide["with"]["engine-repo"] == "''${{ steps.verdict.outputs.engine }}", decide["with"]
+        assert decide["with"]["moved"] == "''${{ steps.moved.outputs.moved }}", decide["with"]
 
         # Every `gh pr merge --auto` a workflow asks for names the head it was decided on.
         for path in sorted(glob.glob(".github/workflows/*.yml")):

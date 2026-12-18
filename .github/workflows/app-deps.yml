@@ -596,56 +596,46 @@ jobs:
           path: .base
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version: "0.13.6"
-          enable-cache: "false"
-
-      # This job can hold the App's key, so nothing it installs is resolved at run time:
-      # frappe-nix-tools from frappe-nix-repo alone, at the full revision the integration branch's
-      # flake.lock pins (never the PR's), every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel, and only frappe-nix-tools itself built,
-      # against a hashed flit_core. uv is pinned above, without its cache, and reads no
-      # configuration. Before the App's token is minted.
-      - name: Install frappe-nix-tools, hash-locked, at the frappe-nix revision the integration branch pins
+      # The integration branch's flake.lock, through the API (never the PR's): the frappe-nix
+      # revision standards-install reads. With frappe-nix-override there is none to read.
+      - name: The integration branch's flake.lock
         env:
           OVERRIDE: ${{ inputs.frappe-nix-override }}
           INTEGRATION: ${{ inputs.integration-branch }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          FLIT_CORE: flit-core==3.12.0 --hash=sha256:e7a0304069ea895172e3c7bb703292e992c5d1555dd1233ab7b5621b5b69e62c
-          ALLOWED: ${{ inputs.frappe-nix-repo }}
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          tools="$RUNNER_TEMP/frappe-nix-tools"
-          mkdir -p "$tools/bin"
-          if [ -n "$OVERRIDE" ]; then
-            project="$GITHUB_WORKSPACE/$OVERRIDE/py/frappe_nix_tools"
-          else
-            node="$(gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
-              | jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked')"
-            src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"
-            rev="$(jq -r .rev <<<"$node")"
-            if ! [[ "$ALLOWED" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] \
-              || [ "${src,,}" != "${ALLOWED,,}" ] || ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::flake.lock locks frappe-nix at ${src@Q} ${rev@Q}: a job that can hold the App's key installs frappe-nix-tools only from ${ALLOWED@Q} (the frappe-nix-repo input) at a full revision"
-              exit 1
-            fi
-            git init -q "$tools/src"
-            git -C "$tools/src" fetch -q --depth 1 --no-tags "https://github.com/$ALLOWED.git" "$rev"
-            git -C "$tools/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
-            project="$tools/src/py/frappe_nix_tools"
+          mkdir -p "$RUNNER_TEMP/integration"
+          if [ -z "$OVERRIDE" ]; then
+            gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
+              > "$RUNNER_TEMP/integration/flake.lock"
           fi
-          uv --no-config export -q --frozen --no-dev --no-emit-project --no-header --project "$project" \
-            -o "$tools/requirements.txt"
-          echo "$FLIT_CORE" > "$tools/build.txt"
-          uv --no-config venv -q --python 3.14 --no-project "$tools/venv"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --require-hashes --no-build \
-            -r "$tools/requirements.txt" -r "$tools/build.txt"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --offline --no-deps --no-build-isolation "$project"
-          ln -s "$tools/venv/bin/frappe-nix" "$tools/bin/frappe-nix"
-          echo "$tools/bin" >> "$GITHUB_PATH"
+
+      # This job can hold the App's key, so nothing it installs is resolved at run time
+      # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
+      # full revision the integration branch's flake.lock pins and only if frappe-nix-repo's
+      # protected default branch has it; every dependency from that revision's
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
+      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
+      # checked uv without its cache or configuration, under an empty environment, on the
+      # CPython it installs itself. Before the App's token is minted.
+      - uses: Avunu/devops-nix/.github/actions/standards-install@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        with:
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/devops-nix
+          source: ${{ inputs.frappe-nix-repo }}
+          override: ${{ inputs.frappe-nix-override }}
+          working-directory: ${{ runner.temp }}/integration
 
       # What the lock files say, before the App's token is minted: checked against a commit the
       # integration branch holds by its frappe-nix-tools (ci/lockcheck.py, which reads git only and
@@ -778,56 +768,46 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version: "0.13.6"
-          enable-cache: "false"
-
-      # This job can hold the App's key, so nothing it installs is resolved at run time:
-      # frappe-nix-tools from frappe-nix-repo alone, at the full revision the integration branch's
-      # flake.lock pins (never the PR's), every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel, and only frappe-nix-tools itself built,
-      # against a hashed flit_core. uv is pinned above, without its cache, and reads no
-      # configuration. Before the App's token is minted.
-      - name: Install frappe-nix-tools, hash-locked, at the frappe-nix revision the integration branch pins
+      # The integration branch's flake.lock, through the API (never the PR's): the frappe-nix
+      # revision standards-install reads. With frappe-nix-override there is none to read.
+      - name: The integration branch's flake.lock
         env:
           OVERRIDE: ${{ inputs.frappe-nix-override }}
           INTEGRATION: ${{ inputs.integration-branch }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          FLIT_CORE: flit-core==3.12.0 --hash=sha256:e7a0304069ea895172e3c7bb703292e992c5d1555dd1233ab7b5621b5b69e62c
-          ALLOWED: ${{ inputs.frappe-nix-repo }}
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          tools="$RUNNER_TEMP/frappe-nix-tools"
-          mkdir -p "$tools/bin"
-          if [ -n "$OVERRIDE" ]; then
-            project="$GITHUB_WORKSPACE/$OVERRIDE/py/frappe_nix_tools"
-          else
-            node="$(gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
-              | jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked')"
-            src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"
-            rev="$(jq -r .rev <<<"$node")"
-            if ! [[ "$ALLOWED" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] \
-              || [ "${src,,}" != "${ALLOWED,,}" ] || ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::flake.lock locks frappe-nix at ${src@Q} ${rev@Q}: a job that can hold the App's key installs frappe-nix-tools only from ${ALLOWED@Q} (the frappe-nix-repo input) at a full revision"
-              exit 1
-            fi
-            git init -q "$tools/src"
-            git -C "$tools/src" fetch -q --depth 1 --no-tags "https://github.com/$ALLOWED.git" "$rev"
-            git -C "$tools/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
-            project="$tools/src/py/frappe_nix_tools"
+          mkdir -p "$RUNNER_TEMP/integration"
+          if [ -z "$OVERRIDE" ]; then
+            gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
+              > "$RUNNER_TEMP/integration/flake.lock"
           fi
-          uv --no-config export -q --frozen --no-dev --no-emit-project --no-header --project "$project" \
-            -o "$tools/requirements.txt"
-          echo "$FLIT_CORE" > "$tools/build.txt"
-          uv --no-config venv -q --python 3.14 --no-project "$tools/venv"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --require-hashes --no-build \
-            -r "$tools/requirements.txt" -r "$tools/build.txt"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --offline --no-deps --no-build-isolation "$project"
-          ln -s "$tools/venv/bin/frappe-nix" "$tools/bin/frappe-nix"
-          echo "$tools/bin" >> "$GITHUB_PATH"
+
+      # This job can hold the App's key, so nothing it installs is resolved at run time
+      # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
+      # full revision the integration branch's flake.lock pins and only if frappe-nix-repo's
+      # protected default branch has it; every dependency from that revision's
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
+      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
+      # checked uv without its cache or configuration, under an empty environment, on the
+      # CPython it installs itself. Before the App's token is minted.
+      - uses: Avunu/devops-nix/.github/actions/standards-install@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        with:
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/devops-nix
+          source: ${{ inputs.frappe-nix-repo }}
+          override: ${{ inputs.frappe-nix-override }}
+          working-directory: ${{ runner.temp }}/integration
 
       - if: >-
           steps.meta.outputs.package-ecosystem == 'nix' && steps.moved.outputs.moved == ''
@@ -839,6 +819,47 @@ jobs:
           MERGE_BASE: ${{ steps.moved.outputs.merge-base }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: frappe-nix ci verify-relock --base "$MERGE_BASE" --head "$HEAD_SHA"
+
+      # What the decision table reads besides the PR's metadata, before the token: `$engine`,
+      # the frappe-nix repository the integration branch locks; `$param:docs-patterns`, with
+      # docs-site on; and for a nix PR the relock state. Whether a rollout input moved is this
+      # job's own answer (the moved step), not relock-plan's: that job ran the PR's code. A
+      # plan that says a rollout input moved when the PR's flake.lock moves none is left for
+      # review. An empty relock auto-merges only when verify-relock found the PR's lock files ok.
+      - id: verdict
+        name: The decision table's inputs
+        env:
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          RELOCK_STATE: ${{ needs.relock-plan.outputs.state }}
+          RELOCK_EMPTY: ${{ needs.relock-plan.outputs.empty }}
+          MOVED: ${{ steps.moved.outputs.moved }}
+          LOCKS: ${{ steps.locks.outputs.decision }}
+        run: |
+          set -euo pipefail
+          engine="$(jq -r '.nodes[.nodes.root.inputs["frappe-nix"]].locked | "\(.owner)/\(.repo)"' flake.lock)"
+          params=""
+          if [ "$(frappe-nix config modules.docs-site)" = true ]; then
+            params="docs-patterns=$(frappe-nix config docs-site.action-patterns --json | jq -c .)"
+          fi
+          relock="" locks="unset"
+          if [ "$ECOSYSTEM" = nix ]; then
+            if [ -n "$MOVED" ]; then
+              relock="rollout-input-moved"
+            elif [ "$RELOCK_STATE" = rollout-input-moved ]; then
+              echo "::error::relock-plan says the PR moves a rollout input, and the PR's flake.lock moves none: left for review"
+              exit 1
+            elif [ "$RELOCK_EMPTY" = true ]; then
+              relock="empty" locks="$LOCKS"
+            else
+              relock="patch"
+            fi
+          fi
+          {
+            echo "engine=$engine"
+            echo "params=$params"
+            echo "relock=$relock"
+            echo "locks=$locks"
+          } >> "$GITHUB_OUTPUT"
 
       # A GitHub App's token when the caller passes one (ci.github-app): what it pushes, opens
       # or merges starts workflows like any other push. Else GITHUB_TOKEN, and CI is dispatched.
@@ -858,51 +879,24 @@ jobs:
           permission-pull-requests: write
 
       # The verdict is made on the event's head, and GitHub arms auto-merge only while the PR's
-      # head is still that commit (--head-sha, gh pr merge --match-head-commit).
+      # head is still that commit (head-sha: --head-sha, gh pr merge --match-head-commit).
+      # `frappe-nix ci automerge` (devops-nix's standards-deps-automerge), from the integration
+      # branch's checkout, with the inputs the step before computed.
       - id: decide
         name: The decision table
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          INTEGRATION: ${{ inputs.integration-branch }}
-          METHOD: ${{ inputs.merge-method }}
-          POLICY: ${{ inputs.auto-merge-policy }}
-          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
-          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
-          GROUP: ${{ steps.meta.outputs.dependency-group }}
-          NAMES: ${{ steps.meta.outputs.dependency-names }}
-          DIRECTORY: ${{ steps.meta.outputs.directory }}
-          RELOCK_STATE: ${{ needs.relock-plan.outputs.state }}
-          RELOCK_EMPTY: ${{ needs.relock-plan.outputs.empty }}
-          MOVED: ${{ steps.moved.outputs.moved }}
-          LOCKS: ${{ steps.locks.outputs.decision }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          args=(--pr-url "$PR_URL" --integration "$INTEGRATION" --merge-method "$METHOD" --policy "$POLICY"
-            --head-sha "$HEAD_SHA"
-            --ecosystem "$ECOSYSTEM" --update-type "$UPDATE_TYPE" --dependency-group "$GROUP"
-            --dependency-names "$NAMES" --directory "$DIRECTORY"
-            --frappe-nix-repo "$(jq -r '.nodes[.nodes.root.inputs["frappe-nix"]].locked | "\(.owner)/\(.repo)"' flake.lock)")
-          if [ "$(frappe-nix config modules.docs-site)" = true ]; then
-            args+=(--docs-patterns "$(frappe-nix config docs-site.action-patterns --json)")
-          fi
-          if [ "$ECOSYSTEM" = nix ]; then
-            # Whether a rollout input moved is this job's own answer (the moved step), not
-            # relock-plan's: that job ran the PR's code.
-            if [ -n "$MOVED" ]; then
-              args+=(--relock rollout-input-moved --moved "$MOVED")
-            elif [ "$RELOCK_STATE" = rollout-input-moved ]; then
-              echo "::error::relock-plan says the PR moves a rollout input, and the PR's flake.lock moves none: left for review"
-              exit 1
-            elif [ "$RELOCK_EMPTY" = true ]; then
-              # Auto-merged only when verify-relock found the PR's lock files ok.
-              args+=(--relock empty --locks "$LOCKS")
-            else
-              args+=(--relock patch)
-            fi
-          fi
-          frappe-nix ci automerge "${args[@]}"
+        uses: Avunu/devops-nix/.github/actions/standards-deps-automerge@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        with:
+          cli: frappe-nix
+          integration: ${{ inputs.integration-branch }}
+          merge-method: ${{ inputs.merge-method }}
+          policy: ${{ inputs.auto-merge-policy }}
+          params: ${{ steps.verdict.outputs.params }}
+          engine-repo: ${{ steps.verdict.outputs.engine }}
+          relock: ${{ steps.verdict.outputs.relock }}
+          moved: ${{ steps.moved.outputs.moved }}
+          locks: ${{ steps.verdict.outputs.locks }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+          token: ${{ steps.app-token.outputs.token || github.token }}
 
   # A head no job reached a verdict on is held: relock-plan, relock-push or auto-merge failed
   # or was cancelled (relock-plan's own outputs, a false rollout-input-moved, a patch
@@ -1003,56 +997,46 @@ jobs:
           ref: ${{ inputs.integration-branch }}
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version: "0.13.6"
-          enable-cache: "false"
-
-      # This job can hold the App's key, so nothing it installs is resolved at run time:
-      # frappe-nix-tools from frappe-nix-repo alone, at the full revision the integration branch's
-      # flake.lock pins (never the PR's), every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel, and only frappe-nix-tools itself built,
-      # against a hashed flit_core. uv is pinned above, without its cache, and reads no
-      # configuration. Before the App's token is minted.
-      - name: Install frappe-nix-tools, hash-locked, at the frappe-nix revision the integration branch pins
+      # The integration branch's flake.lock, through the API (never the PR's): the frappe-nix
+      # revision standards-install reads. With frappe-nix-override there is none to read.
+      - name: The integration branch's flake.lock
         env:
           OVERRIDE: ${{ inputs.frappe-nix-override }}
           INTEGRATION: ${{ inputs.integration-branch }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          FLIT_CORE: flit-core==3.12.0 --hash=sha256:e7a0304069ea895172e3c7bb703292e992c5d1555dd1233ab7b5621b5b69e62c
-          ALLOWED: ${{ inputs.frappe-nix-repo }}
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          tools="$RUNNER_TEMP/frappe-nix-tools"
-          mkdir -p "$tools/bin"
-          if [ -n "$OVERRIDE" ]; then
-            project="$GITHUB_WORKSPACE/$OVERRIDE/py/frappe_nix_tools"
-          else
-            node="$(gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
-              | jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked')"
-            src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"
-            rev="$(jq -r .rev <<<"$node")"
-            if ! [[ "$ALLOWED" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] \
-              || [ "${src,,}" != "${ALLOWED,,}" ] || ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::flake.lock locks frappe-nix at ${src@Q} ${rev@Q}: a job that can hold the App's key installs frappe-nix-tools only from ${ALLOWED@Q} (the frappe-nix-repo input) at a full revision"
-              exit 1
-            fi
-            git init -q "$tools/src"
-            git -C "$tools/src" fetch -q --depth 1 --no-tags "https://github.com/$ALLOWED.git" "$rev"
-            git -C "$tools/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
-            project="$tools/src/py/frappe_nix_tools"
+          mkdir -p "$RUNNER_TEMP/integration"
+          if [ -z "$OVERRIDE" ]; then
+            gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
+              > "$RUNNER_TEMP/integration/flake.lock"
           fi
-          uv --no-config export -q --frozen --no-dev --no-emit-project --no-header --project "$project" \
-            -o "$tools/requirements.txt"
-          echo "$FLIT_CORE" > "$tools/build.txt"
-          uv --no-config venv -q --python 3.14 --no-project "$tools/venv"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --require-hashes --no-build \
-            -r "$tools/requirements.txt" -r "$tools/build.txt"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --offline --no-deps --no-build-isolation "$project"
-          ln -s "$tools/venv/bin/frappe-nix" "$tools/bin/frappe-nix"
-          echo "$tools/bin" >> "$GITHUB_PATH"
+
+      # This job can hold the App's key, so nothing it installs is resolved at run time
+      # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
+      # full revision the integration branch's flake.lock pins and only if frappe-nix-repo's
+      # protected default branch has it; every dependency from that revision's
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
+      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
+      # checked uv without its cache or configuration, under an empty environment, on the
+      # CPython it installs itself. Before the App's token is minted.
+      - uses: Avunu/devops-nix/.github/actions/standards-install@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        with:
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/devops-nix
+          source: ${{ inputs.frappe-nix-repo }}
+          override: ${{ inputs.frappe-nix-override }}
+          working-directory: ${{ runner.temp }}/integration
 
       # A GitHub App's token when the caller passes one (ci.github-app): the update it makes is a
       # push that starts CI. A merge that brings .github/workflows/ changes in needs Workflows
@@ -1084,19 +1068,15 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
+      # `frappe-nix ci update-branches` (devops-nix's standards-update-branches). A GITHUB_TOKEN
+      # update raises no event: then CI is dispatched on each new head.
       - name: Bring bot PRs that are behind up to date
-        env:
-          GH_TOKEN: ${{ steps.app-token-workflows.outputs.token || steps.app-token.outputs.token || github.token }}
-          APP: ${{ steps.app-token-workflows.outputs.token != '' || steps.app-token.outputs.token != '' }}
-          INTEGRATION: ${{ inputs.integration-branch }}
-        run: |
-          set -euo pipefail
-          args=(--repo "$GITHUB_REPOSITORY" --integration "$INTEGRATION")
-          if [ "$APP" != true ]; then
-            # A GITHUB_TOKEN update raises no event.
-            args+=(--dispatch-ci)
-          fi
-          frappe-nix ci update-branches "${args[@]}"
+        uses: Avunu/devops-nix/.github/actions/standards-update-branches@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        with:
+          cli: frappe-nix
+          integration: ${{ inputs.integration-branch }}
+          token: ${{ steps.app-token-workflows.outputs.token || steps.app-token.outputs.token || github.token }}
+          dispatch-ci: ${{ steps.app-token-workflows.outputs.token == '' && steps.app-token.outputs.token == '' }}
 
   # Resolves new third-party packages: no write token and no secret but the read ones; it
   # uploads the patch relock-upgrade-push checks and pushes.
@@ -1327,56 +1307,46 @@ jobs:
           fi
           git --no-pager diff --cached --stat HEAD
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version: "0.13.6"
-          enable-cache: "false"
-
-      # This job can hold the App's key, so nothing it installs is resolved at run time:
-      # frappe-nix-tools from frappe-nix-repo alone, at the full revision the integration branch's
-      # flake.lock pins (never the PR's), every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel, and only frappe-nix-tools itself built,
-      # against a hashed flit_core. uv is pinned above, without its cache, and reads no
-      # configuration. Before the App's token is minted.
-      - name: Install frappe-nix-tools, hash-locked, at the frappe-nix revision the integration branch pins
+      # The integration branch's flake.lock, through the API (never the PR's): the frappe-nix
+      # revision standards-install reads. With frappe-nix-override there is none to read.
+      - name: The integration branch's flake.lock
         env:
           OVERRIDE: ${{ inputs.frappe-nix-override }}
           INTEGRATION: ${{ inputs.integration-branch }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          FLIT_CORE: flit-core==3.12.0 --hash=sha256:e7a0304069ea895172e3c7bb703292e992c5d1555dd1233ab7b5621b5b69e62c
-          ALLOWED: ${{ inputs.frappe-nix-repo }}
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          tools="$RUNNER_TEMP/frappe-nix-tools"
-          mkdir -p "$tools/bin"
-          if [ -n "$OVERRIDE" ]; then
-            project="$GITHUB_WORKSPACE/$OVERRIDE/py/frappe_nix_tools"
-          else
-            node="$(gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
-              | jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked')"
-            src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"
-            rev="$(jq -r .rev <<<"$node")"
-            if ! [[ "$ALLOWED" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] \
-              || [ "${src,,}" != "${ALLOWED,,}" ] || ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::flake.lock locks frappe-nix at ${src@Q} ${rev@Q}: a job that can hold the App's key installs frappe-nix-tools only from ${ALLOWED@Q} (the frappe-nix-repo input) at a full revision"
-              exit 1
-            fi
-            git init -q "$tools/src"
-            git -C "$tools/src" fetch -q --depth 1 --no-tags "https://github.com/$ALLOWED.git" "$rev"
-            git -C "$tools/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
-            project="$tools/src/py/frappe_nix_tools"
+          mkdir -p "$RUNNER_TEMP/integration"
+          if [ -z "$OVERRIDE" ]; then
+            gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
+              > "$RUNNER_TEMP/integration/flake.lock"
           fi
-          uv --no-config export -q --frozen --no-dev --no-emit-project --no-header --project "$project" \
-            -o "$tools/requirements.txt"
-          echo "$FLIT_CORE" > "$tools/build.txt"
-          uv --no-config venv -q --python 3.14 --no-project "$tools/venv"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --require-hashes --no-build \
-            -r "$tools/requirements.txt" -r "$tools/build.txt"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --offline --no-deps --no-build-isolation "$project"
-          ln -s "$tools/venv/bin/frappe-nix" "$tools/bin/frappe-nix"
-          echo "$tools/bin" >> "$GITHUB_PATH"
+
+      # This job can hold the App's key, so nothing it installs is resolved at run time
+      # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
+      # full revision the integration branch's flake.lock pins and only if frappe-nix-repo's
+      # protected default branch has it; every dependency from that revision's
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
+      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
+      # checked uv without its cache or configuration, under an empty environment, on the
+      # CPython it installs itself. Before the App's token is minted.
+      - uses: Avunu/devops-nix/.github/actions/standards-install@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        with:
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/devops-nix
+          source: ${{ inputs.frappe-nix-repo }}
+          override: ${{ inputs.frappe-nix-override }}
+          working-directory: ${{ runner.temp }}/integration
 
       # What the lock files say, before the App's token is minted: checked against the commit the
       # plan relocked (on the integration branch) by its frappe-nix-tools (ci/lockcheck.py, which

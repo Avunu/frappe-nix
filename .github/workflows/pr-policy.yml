@@ -64,13 +64,12 @@ jobs:
           uv tool install --python 3.14 ./py/frappe_nix_tools
           uv tool install --python 3.14 committed==1.1.11
 
+      # `frappe-nix policy --pr --major-free --base-branch main`, from the event (devops-nix's
+      # standards-pr-policy).
       - name: frappe-nix policy --pr --major-free
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          REF_NAME: ${{ github.ref_name }}
-        run: frappe-nix policy --pr --major-free --base-branch main
+        uses: Avunu/devops-nix/.github/actions/standards-pr-policy@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        with:
+          cli: frappe-nix
+          integration: main
+          major-free: "true"
+          base-branch: main

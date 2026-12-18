@@ -199,59 +199,29 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # This job can hold the App's key, so nothing it installs is resolved at run time
+      # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
+      # full revision the pushed commit's flake.lock pins and only if frappe-nix-repo's
+      # protected default branch has it; every dependency from that revision's
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
+      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
+      # checked uv without its cache or configuration, under an empty environment, on the
+      # CPython it installs itself. Before the App's token is minted.
+      - uses: Avunu/devops-nix/.github/actions/standards-install@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
         with:
-          version: "0.13.6"
-          enable-cache: "false"
-
-      # This job can hold the App's key, so nothing it installs is resolved at run time:
-      # frappe-nix-tools from frappe-nix-repo alone, at the full revision the pushed commit's
-      # flake.lock pins, every dependency from that revision's py/frappe_nix_tools/uv.lock by hash
-      # and as a wheel, and only frappe-nix-tools itself built, against a hashed flit_core. uv is
-      # pinned above, without its cache, and reads no configuration. Before the App's token is
-      # minted.
-      - name: Install frappe-nix-tools, hash-locked, at the frappe-nix revision flake.lock pins
-        env:
-          OVERRIDE: ${{ inputs.frappe-nix-override }}
-          FETCH_TOKEN: ${{ secrets.FETCH_TOKEN }}
-          FLIT_CORE: flit-core==3.12.0 --hash=sha256:e7a0304069ea895172e3c7bb703292e992c5d1555dd1233ab7b5621b5b69e62c
-          ALLOWED: ${{ inputs.frappe-nix-repo }}
-        working-directory: ${{ runner.temp }}
-        run: |
-          set -euo pipefail
-          if [ -n "$FETCH_TOKEN" ]; then
-            echo "FRAPPE_NIX_FETCH_TOKEN=$FETCH_TOKEN" >> "$GITHUB_ENV"
-          fi
-          tools="$RUNNER_TEMP/frappe-nix-tools"
-          mkdir -p "$tools/bin"
-          if [ -n "$OVERRIDE" ]; then
-            project="$GITHUB_WORKSPACE/$OVERRIDE/py/frappe_nix_tools"
-            echo "FRAPPE_NIX_ALLOW_SKEW=1" >> "$GITHUB_ENV"      # self-test only (spec §3.7)
-            echo "FRAPPE_NIX_EXPECT_REV=" >> "$GITHUB_ENV"
-          else
-            node="$(jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked' "$GITHUB_WORKSPACE/flake.lock")"
-            src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"
-            rev="$(jq -r .rev <<<"$node")"
-            if ! [[ "$ALLOWED" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] \
-              || [ "${src,,}" != "${ALLOWED,,}" ] || ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::flake.lock locks frappe-nix at ${src@Q} ${rev@Q}: a job that can hold the App's key installs frappe-nix-tools only from ${ALLOWED@Q} (the frappe-nix-repo input) at a full revision"
-              exit 1
-            fi
-            git init -q "$tools/src"
-            git -C "$tools/src" fetch -q --depth 1 --no-tags "https://github.com/$ALLOWED.git" "$rev"
-            git -C "$tools/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
-            project="$tools/src/py/frappe_nix_tools"
-            echo "FRAPPE_NIX_EXPECT_REV=$rev" >> "$GITHUB_ENV"
-          fi
-          uv --no-config export -q --frozen --no-dev --no-emit-project --no-header --project "$project" \
-            -o "$tools/requirements.txt"
-          echo "$FLIT_CORE" > "$tools/build.txt"
-          uv --no-config venv -q --python 3.14 --no-project "$tools/venv"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --require-hashes --no-build \
-            -r "$tools/requirements.txt" -r "$tools/build.txt"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --offline --no-deps --no-build-isolation "$project"
-          ln -s "$tools/venv/bin/frappe-nix" "$tools/bin/frappe-nix"
-          echo "$tools/bin" >> "$GITHUB_PATH"
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/devops-nix
+          source: ${{ inputs.frappe-nix-repo }}
+          override: ${{ inputs.frappe-nix-override }}
+          fetch-token: ${{ secrets.FETCH_TOKEN }}
 
       # GitHub refuses a ref update from GITHUB_TOKEN onto commits that change .github/workflows/
       # (most releases: Dependabot action bumps, frappe-init --sync), so with the GitHub App the
@@ -274,14 +244,15 @@ jobs:
           permission-contents: write
           permission-workflows: write
 
+      # `frappe-nix ci fast-forward` (devops-nix's standards-release-ff, the tags flow).
       - name: Fast-forward the release branch to the new tag, and check it (D8)
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-          REPO: ${{ github.repository }}
-          VB: ${{ inputs.release-branch }}
-          SHA: ${{ needs.release-please.outputs.sha }}
-          TAG: ${{ needs.release-please.outputs.tag_name }}
-        run: frappe-nix ci fast-forward --repo "$REPO" --release-branch "$VB" --sha "$SHA" --tag "$TAG"
+        uses: Avunu/devops-nix/.github/actions/standards-release-ff@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        with:
+          cli: frappe-nix
+          release-branch: ${{ inputs.release-branch }}
+          sha: ${{ needs.release-please.outputs.sha }}
+          tag: ${{ needs.release-please.outputs.tag_name }}
+          token: ${{ steps.app-token.outputs.token || github.token }}
 
       # S14, with GITHUB_TOKEN (actions: write): the App asks for no Actions permission.
       - if: inputs.pilot-assets
