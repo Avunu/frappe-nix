@@ -29,13 +29,25 @@ from types import MappingProxyType
 from typing import Any
 
 from standards_core.common import config as core_config
-from standards_core.product import Engine, Hooks, Identity, Markers, Modules, Pins, Product
-from standards_core.scaffold.context import Checkout, default_load_checkout
+from standards_core.product import (
+	CiConfig,
+	Engine,
+	FirstOptIn,
+	Hooks,
+	Identity,
+	Markers,
+	Modules,
+	Paths,
+	Pins,
+	Product,
+)
+from standards_core.scaffold.context import Checkout
 
 from frappe_nix_tools import __version__
 from frappe_nix_tools.common import config, pyproject
 from frappe_nix_tools.common.report import ConfigError
-from frappe_nix_tools.scaffold import fixtures
+from frappe_nix_tools.plugin import handlers, hooks, sync
+from frappe_nix_tools.scaffold import context, fixtures
 
 DATA = Path(str(files("frappe_nix_tools") / "data"))
 DOCS = "https://github.com/Avunu/frappe-nix/tree/main/docs/app-standards"
@@ -151,15 +163,11 @@ def host_rules(cfg: dict, app: Mapping[str, Any], on_github: bool, notices: list
 		cfg["listing"]["publish"] = False
 
 
-def load_checkout(root: Path) -> Checkout:
-	"""The app at ``root``: the core's checkout (named by ``[project].name`` first)."""
-	return default_load_checkout(PRODUCT, root)
-
-
 # --help texts frappe-nix words its own way (the core's ``help_text`` keys), for the
 # commands the core registers for it: ``pin-path``'s (F2), byte for byte frappe-nix's.
 HELP = MappingProxyType(
 	{
+		**sync.HELP,
 		"pin-path": (
 			"Print a directory holding the tree flake.lock pins for <input>: the app's own input "
 			"(frappe, erpnext, standards-profile, …) or one frappe-nix pins (frappe-semgrep-rules, "
@@ -188,6 +196,36 @@ def _later(name: str, stage: str):
 	return hook
 
 
+# §2.5: an unmanaged flake.nix or .envrc that is not what ``frappe-init --app`` wrote is
+# the app's own, replaced only with --force.
+FIRST_OPT_IN_HINT = (
+	"Keep custom inputs in the flake.nix `inputs` local region, outputs in"
+	" nix/local.nix, systems and caches in [tool.frappe-nix.dev-shell] (direnv lines in"
+	" the .envrc `envrc` region),"
+)
+FIRST_OPT_IN_MESSAGE = (
+	"{path} is the app's own and differs from what frappe-init --app writes: sync would"
+	" replace it with the managed file. {hint} then pass --force to replace it. The"
+	" replacement:\n{diff}"
+)
+FIRST_OPT_IN = tuple(
+	FirstOptIn(path=path, hint=FIRST_OPT_IN_HINT, legacy=hooks.legacy(path), message=FIRST_OPT_IN_MESSAGE)
+	for path in ("flake.nix", ".envrc")
+)
+
+PATHS = Paths(
+	# Never a managed path (engine.UNMANAGED_DIRS).
+	never_write=frozenset({".direnv", ".frappe-nix", ".venv", "node_modules"}),
+	# ctx.unmanaged_dirs, in context.UNMANAGED_DIRS's order.
+	not_source=(".venv", "node_modules", ".frappe-nix", ".dev-dist", ".devenv", ".direnv"),
+	github_marks=(".github", "release-please-config.json", ".release-please-manifest.json"),
+)
+
+# The gates, in required-check order (scaffold.context.GATES): what repo-policy's
+# required-checks admits. The rest of CiConfig (contexts, labels, the decision table) is F4's.
+CI = CiConfig(gates=context.GATES)
+
+
 PRODUCT = Product(
 	identity=IDENTITY,
 	markers=MARKERS,
@@ -196,15 +234,28 @@ PRODUCT = Product(
 	modules=MODULES,
 	data_root=DATA,
 	hooks=Hooks(
-		load_checkout=load_checkout,
-		discover=_later("discover", "F3"),
-		gates=_later("gates", "F3"),
-		template_globals=_later("template_globals", "F3"),
+		load_checkout=hooks.load_checkout,
+		discover=hooks.facts,
+		gates=hooks.gates,
+		template_globals=hooks.template_globals,
+		render_helpers=hooks.render_helpers,
 		integration_default=integration_default,
+		release_branch=hooks.release_branch,
 		derive=derive,
 		host_rules=host_rules,
+		url_placeholders=hooks.url_placeholders,
+		preflight=hooks.preflight,
+		notices=hooks.notices,
+		checks=hooks.checks,
+		new_target_table=hooks.new_target_table,
+		semantic_compare=hooks.semantic_compare,
 		write_fixture=fixtures.write,
 	),
+	sync=sync.SYNC,
+	ci=CI,
+	paths=PATHS,
+	handlers=handlers.HANDLERS,
+	first_opt_in=FIRST_OPT_IN,
 	fixtures=fixtures.FIXTURES,
 	help=HELP,
 )

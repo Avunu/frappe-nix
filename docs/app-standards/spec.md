@@ -1789,6 +1789,8 @@ frappe-init --app   [--standards <profile>] …                      (the existi
 3. If `flake.lock` is missing, its input set differs from `flake.nix` (this covers adding, removing or re-pointing `standards-profile`), or its `frappe-nix` node's `original` doesn't match the rendered URL (`release`, or `dev-shell.frappe-nix-url` when set): `nix flake lock` (moving frappe-nix in the last case). A pinned tag, rev, fork or mirror in `frappe-nix-url` is therefore kept on every run. The lock now holds a `release` commit and, for an org profile, a `standards-profile` commit. Then read `profile.toml` from the locked `standards-profile` tree and finish resolving the configuration (§8.4); a resolution error is exit 2 before phase B writes anything. For frappe-nix's own self-tests only, `FRAPPE_NIX_URL_OVERRIDE` (e.g. `path:$GITHUB_WORKSPACE`) is passed as `--override-input frappe-nix <url>` to the lock step and every later `nix` call; it is never rendered into `flake.nix`, and sync refuses it unless `FRAPPE_NIX_ALLOW_SKEW=1`.
 4. Re-read `frappe_nix.rev` from the new lock. If it differs from the running frappe-nix-tools' own rev (a bootstrap from a newer or older release), sync re-executes itself as `nix run --no-pure-eval .#frappe-init -- --sync <same args>` once, so phase B always renders with the frappe-nix-tools that the lock pins. The environment variable `FRAPPE_NIX_SYNC_REEXEC=1` prevents a second re-exec.
 
+`--offline` and `--skip-lock` run steps 1 and 2 only: no release-branch check, no lock, no re-exec (standards-core's sync, which `frappe-nix sync` runs since F3).
+
 **Phase B: everything else.** If `yarn` or `uv` is missing from PATH, sync re-enters through `FRAPPE_NIX_CI=1 nix develop --no-pure-eval -c frappe-nix sync --write --phase b <same args>` once, so the lock steps below always run.
 
 5. Render every other live entry (module on and `when` true, §2.4), and apply its strategy. When this turns a module on that needs a repository setting (`releases`, `dependabot` with `auto-merge`), sync prints `run frappe-nix repo doctor` (§5.6).
@@ -1804,7 +1806,7 @@ frappe-init --app   [--standards <profile>] …                      (the existi
 10. Seed the missing `nix/node-locks/<key>` for each present sibling, where key ∈ {`frappe/ui`, `erpnext/banking`, `hrms/frontend`, `hrms/roster`}.
 11. If the `frappe-nix` or a sibling lock node changed since the last relock, and `--skip-lock` isn't given: `nix run --no-pure-eval .#relock`. The last relocked state is recorded in `nix/uv.lock`'s header comment, which relock writes.
 12. If `readme` is on and `discover.has_listing`: `frappe-nix listing readme --write`.
-13. `git add -A` every path written or deleted. Nothing is committed.
+13. `git add -A` every path written or deleted, except a tracked file that had unstaged changes when the run started: sync writes it, leaves it unstaged and says so (`<path>: left unstaged: it had changes of yours`). Nothing is committed.
 
 `--dry-run` prints the unified diff of steps 2, 5, 6 and 7 and the commands the other steps would run, and writes nothing. A dry run on an unbootstrapped app renders phase B against the rev phase A *would* lock, resolved with `git ls-remote https://github.com/Avunu/frappe-nix refs/heads/release`.
 

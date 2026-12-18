@@ -1,4 +1,4 @@
-# The move onto devops-nix's standards-core, stages F1 and F2 (devops-nix docs/proposals,
+# The move onto devops-nix's standards-core, stages F1 to F3 (devops-nix docs/proposals,
 # "frappe-nix and frappe-standards-profile on standards-core"; the same checks as
 # odoo-nix's), offline:
 #
@@ -20,21 +20,15 @@
 #                        URL) and nothing commented out; the pins check refuses the
 #                        result until flake.lock names the same commit, then passes
 #
-#   standards-conformance-data
-#                        the static parts of standards-core's conformance check that F2
-#                        covers (standards_core.testing.conformance): the product builds,
-#                        its modules, schemas (app, modules and fleet-entry under the core's
-#                        names, by reference to frappe-nix's), built-in profiles, deprecation
-#                        table and variable names
-#
-# Not yet: standards-conformance itself (`python -m standards_core.testing.conformance
-# frappe_nix_tools.product:PRODUCT`, with git on PATH as odoo-nix runs it). Its other static
-# parts fail on what later stages bring: the manifest names handlers frappe-nix registers
-# in F3 (gitignore, pyproject, init-py, package-json, yarn-lock, stylelint,
-# release-please-manifest, semgrep-baseline, readme), and repo-policy.required-checks admits
-# gates (typecheck, marketplace) that are ci.gates only in F4; its render part syncs each
-# fixture, which needs the F3 discovery and template hooks. When F3 lands this check gives
-# way to it.
+#   standards-conformance
+#                        frappe-nix-tools against standards-core's contract (devops-nix
+#                        standards/DESIGN.md §11.4): the static part (the product, its
+#                        modules, schemas, profiles, manifest and handlers, deprecations,
+#                        variable names, repo-policy's required checks against ci.gates)
+#                        and the render part (each of product.fixtures synced offline under
+#                        each built-in profile, then again: the second sync changes nothing
+#                        and `sync --check` passes), as odoo-nix runs it: with git on PATH
+#                        and a home for the throwaway checkouts.
 {
   pkgs,
   checks,
@@ -75,36 +69,14 @@ in
     input = "devops-nix";
   };
 
-  standards-conformance-data =
-    checks.script "standards-conformance-data"
+  standards-conformance =
+    checks.script "standards-conformance"
       {
-        env.PYTHONDONTWRITEBYTECODE = "1";
+        tools = [ pkgs.git ];
       }
       ''
-        status=0
-        ${product}/bin/python - <<'EOF' >"$out" || status=$?
-        import sys
-
-        from standards_core.testing import conformance
-
-        from frappe_nix_tools.product import PRODUCT
-
-        parts = (
-            conformance._builds,
-            conformance._modules,
-            conformance._schemas,
-            conformance._profiles,
-            conformance._deprecations,
-            conformance._env_names,
-        )
-        problems = [p for part in parts for p in part(PRODUCT)]
-        for problem in problems:
-            print(problem)
-        print(f"frappe-nix: {len(parts)} static parts, {len(problems)} problem(s)")
-        sys.exit(1 if problems else 0)
-        EOF
-        cat "$out"
-        exit "$status"
+        export HOME="$TMPDIR" PYTHONDONTWRITEBYTECODE=1
+        ${product}/bin/python -m standards_core.testing.conformance frappe_nix_tools.product:PRODUCT
       '';
 
   standards-unit = checks.script "standards-unit" { } ''

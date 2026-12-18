@@ -113,9 +113,13 @@ class TestProduct(unittest.TestCase):
 
 		self.assertEqual(pin_help(core_cli.build_parser(PRODUCT)), pin_help(cli.build_parser()))
 
-	def test_hooks_not_moved_yet(self):
-		with self.assertRaises(NotImplementedError):
-			PRODUCT.hooks.discover(None, {}, {})
+	def test_every_entry_has_a_handler(self):
+		from standards_core.scaffold import engine as core_engine
+
+		core_engine.check_handlers(PRODUCT)
+
+	def test_gates(self):
+		self.assertEqual(PRODUCT.ci.gates, context.GATES)
 
 
 if __name__ == "__main__":

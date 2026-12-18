@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from standards_core.scaffold import context as core_context
+
 import frappe_nix_tools
 from frappe_nix_tools.common import known_apps, repo
 from frappe_nix_tools.common.config import ORG_PROFILE_PREFIXES, Resolved
@@ -49,23 +51,9 @@ COMPAT_MODULES = ("metadata", "releases", "vite-register", "tests", "typescript"
 UNMANAGED_DIRS = (".venv", "node_modules", ".frappe-nix", ".dev-dist", ".devenv", ".direnv")
 
 
-class NS(dict):
-	"""A dict whose keys also read as attributes, for ``when`` expressions and templates."""
-
-	def __getattr__(self, name: str) -> Any:
-		try:
-			return self[name]
-		except KeyError as e:
-			raise AttributeError(name) from e
-
-
-def ns(value: Any) -> Any:
-	"""``value`` with every dict turned into an ``NS``, recursively."""
-	if isinstance(value, dict):
-		return NS({k: ns(v) for k, v in value.items()})
-	if isinstance(value, list):
-		return [ns(v) for v in value]
-	return value
+# The core's: one namespace type for frappe-nix-tools' code and the core engine's contexts.
+NS = core_context.NS
+ns = core_context.ns
 
 
 def default_frappe_nix_url() -> str:
@@ -261,6 +249,92 @@ def tools_deps(modules: dict, precommit_live: bool) -> list[str]:
 	return sorted(name for name, on in deps.items() if on)
 
 
+def app_globals(app: App, resolved: Any, facts: dict, listing: dict) -> dict[str, Any]:
+	"""The context keys only a Frappe app has: standards-core's context (the shared keys) gets
+	them through ``hooks.template_globals``, and ``build`` adds them to its own. ``resolved``
+	is either resolution's (``common.config.Resolved`` or the core's): both have ``cfg``,
+	``modules``, ``profile`` and ``source``."""
+	cfg = resolved.cfg
+	modules = resolved.modules
+	major = int(cfg["frappe-major"])
+	required = hooks.required_apps(app.hooks)
+	required_bare = {hooks.bare(r) for r in required}
+	frappe_sib = known_apps.resolve("frappe", major, known_apps.merged(cfg.get("known-apps")))
+	title = listing.get("title") or app.hooks.get("app_title") or app.name
+	tagline = listing.get("tagline") or app.hooks.get("app_description") or ""
+	precommit_live = any(
+		modules.get(m, False)
+		for m in (
+			"python-lint",
+			"ssort",
+			"js",
+			"workflow-lint",
+			"shell-lint",
+			"hygiene",
+			"commits",
+			"test-utils",
+			*COMPAT_MODULES,
+		)
+	) or (modules.get("stylelint", False) and bool(facts["scss"]))
+	return {
+		"app": app.name,
+		"app_hyphen": app.hyphen,
+		"dist": app.pyproject.get("project", {}).get("name", app.name),
+		"title": str(title),
+		"tagline": str(tagline),
+		"frappe": {
+			"major": major,
+			"next": major + 1,
+			"branch": frappe_sib.branch,
+			"preset": f"version-{major}",
+			"range": frappe_sib.range,
+			"python": python_for(major),
+		},
+		"siblings": siblings(cfg, major, required_bare),
+		"required_apps": required,
+		"site": cfg.get("site") or f"{app.hyphen}.localhost",
+		# The lock names the manager that installs the app (lib/bench.nix): a pnpm-lock.yaml
+		# makes pnpm the one the hooks and scripts.check run through.
+		"package_manager": "pnpm" if "pnpm-lock.yaml" in app.tracked else "yarn",
+		"listing": listing,
+		"app_type": facts["app_type"],
+		"version": app_version(app.root, app.name),
+		"lint_globals": lint_globals(app.root),
+		"committed_oxlintrc": committed_oxlintrc(app.root),
+		"precommit_live": precommit_live,
+		# Whether this package renders scripts/vite-register.mjs (N2): C8, the build append
+		# and retiring a Vite app's update-assets.mjs wait for it.
+		"vite_register_shipped": manifest.ships(manifest.VITE_REGISTER),
+		# Whether this package has `frappe-nix policy` (N4): the commit-msg hook that runs
+		# it is rendered only then, or every commit of a frappe-major app would fail.
+		"policy_shipped": importlib.util.find_spec("frappe_nix_tools.commands.policy") is not None,
+		# Whether this package renders the CI callers (N4's release.yml and deps.yml): an
+		# app's own release-please and auto-merge workflows are retired only for them.
+		"release_workflow_shipped": manifest.ships(".github/workflows/release.yml"),
+		"deps_workflow_shipped": manifest.ships(".github/workflows/deps.yml"),
+		"tools_deps": tools_deps(modules, precommit_live),
+		# Vue single-file components beside the typescript floor (native TypeScript 7, which
+		# has no JS API): the typescript5 alias and the scripts that point Vue's compiler
+		# and vue-tsc at it (manifest.d/core.json, package_json.dev_floors).
+		"vue_typescript5": bool(modules.get("typescript"))
+		and facts["vue_sfc"]
+		and (bool(facts["ts_projects"]) or bool(cfg.get("typescript", {}).get("spa"))),
+		"package_json_live": any(
+			modules.get(m, False)
+			for m in (
+				"metadata",
+				"js",
+				"stylelint",
+				"typescript",
+				"tests",
+				"python-lint",
+				"python-types",
+				"vite-register",
+			)
+		),
+	}
+
+
 def build(
 	app: App,
 	resolved: Resolved,
@@ -276,66 +350,25 @@ def build(
 	python_for(major)
 	facts = discover.facts(app.root, app.name, cfg, app.tracked, modules)
 	listing = facts.pop("listing")
-	required = hooks.required_apps(app.hooks)
-	required_bare = {hooks.bare(r) for r in required}
-	frappe_sib = known_apps.resolve("frappe", major, known_apps.merged(cfg.get("known-apps")))
-	title = listing.get("title") or app.hooks.get("app_title") or app.name
-	tagline = listing.get("tagline") or app.hooks.get("app_description") or ""
 	ver = frappe_nix_tools.__version__
 	lock = lock or {}
 	release = None
 	if modules.get("releases") and cfg["releases"]["branching"] == "develop+version":
 		release = f"version-{major}"
-	precommit_live = any(
-		modules.get(m, False)
-		for m in (
-			"python-lint",
-			"ssort",
-			"js",
-			"workflow-lint",
-			"shell-lint",
-			"hygiene",
-			"commits",
-			"test-utils",
-			*COMPAT_MODULES,
-		)
-	) or (modules.get("stylelint", False) and bool(facts["scss"]))
-	profile = dict(resolved.profile)
 	source = cfg.get("profile", "minimal")
-	org = dict(cfg.get("org", {}))
 	return ns(
 		{
-			"app": app.name,
-			"app_hyphen": app.hyphen,
-			"dist": app.pyproject.get("project", {}).get("name", app.name),
 			"repo": cfg.get("repo") or "",
 			"repo_host": resolved.repo_host or "",
-			"title": str(title),
-			"tagline": str(tagline),
-			"frappe": {
-				"major": major,
-				"next": major + 1,
-				"branch": frappe_sib.branch,
-				"preset": f"version-{major}",
-				"range": frappe_sib.range,
-				"python": python_for(major),
-			},
-			"siblings": siblings(cfg, major, required_bare),
-			"required_apps": required,
-			"site": cfg.get("site") or f"{app.hyphen}.localhost",
 			"cfg": cfg,
 			"modules": dict(modules),
-			"org": org,
-			"profile": profile,
+			"org": dict(cfg.get("org", {})),
+			"profile": dict(resolved.profile),
 			# The org profile's flake URL when it is one (§8.3): the standards-profile input.
 			"profile_input": source if source.startswith(ORG_PROFILE_PREFIXES) else "",
 			"branches": {"integration": cfg["integration-branch"], "release": release},
 			"gates": gates(modules, cfg, facts),
 			"discover": facts,
-			# The lock names the manager that installs the app (lib/bench.nix): a pnpm-lock.yaml
-			# makes pnpm the one the hooks and scripts.check run through.
-			"package_manager": "pnpm" if "pnpm-lock.yaml" in app.tracked else "yarn",
-			"listing": listing,
 			"frappe_nix": {
 				"rev": lock.get("rev") or "",
 				"version": ver,
@@ -344,43 +377,9 @@ def build(
 				"url": frappe_nix_url(cfg),
 			},
 			"floors": floors,
-			"app_type": facts["app_type"],
-			"version": app_version(app.root, app.name),
 			"first_commit_year": first_commit_year(app.root),
-			"lint_globals": lint_globals(app.root),
-			"committed_oxlintrc": committed_oxlintrc(app.root),
 			"options": options or {},
-			"precommit_live": precommit_live,
 			"unmanaged_dirs": list(UNMANAGED_DIRS),
-			# Whether this package renders scripts/vite-register.mjs (N2): C8, the build append
-			# and retiring a Vite app's update-assets.mjs wait for it.
-			"vite_register_shipped": manifest.ships(manifest.VITE_REGISTER),
-			# Whether this package has `frappe-nix policy` (N4): the commit-msg hook that runs
-			# it is rendered only then, or every commit of a frappe-major app would fail.
-			"policy_shipped": importlib.util.find_spec("frappe_nix_tools.commands.policy") is not None,
-			# Whether this package renders the CI callers (N4's release.yml and deps.yml): an
-			# app's own release-please and auto-merge workflows are retired only for them.
-			"release_workflow_shipped": manifest.ships(".github/workflows/release.yml"),
-			"deps_workflow_shipped": manifest.ships(".github/workflows/deps.yml"),
-			"tools_deps": tools_deps(modules, precommit_live),
-			# Vue single-file components beside the typescript floor (native TypeScript 7, which
-			# has no JS API): the typescript5 alias and the scripts that point Vue's compiler
-			# and vue-tsc at it (manifest.d/core.json, package_json.dev_floors).
-			"vue_typescript5": bool(modules.get("typescript"))
-			and facts["vue_sfc"]
-			and (bool(facts["ts_projects"]) or bool(cfg.get("typescript", {}).get("spa"))),
-			"package_json_live": any(
-				modules.get(m, False)
-				for m in (
-					"metadata",
-					"js",
-					"stylelint",
-					"typescript",
-					"tests",
-					"python-lint",
-					"python-types",
-					"vite-register",
-				)
-			),
+			**app_globals(app, resolved, facts, listing),
 		}
 	)

@@ -103,10 +103,36 @@ def pyproject(profile: str, extra: str) -> str:
 	)
 
 
+# A throwaway's flake.lock: frappe-nix locked at one made-up commit, as standards-core's
+# conformance check fakes it after the first sync (standards_core.testing.fakes.flake_lock: its
+# REV, the owner lowercased), so the
+# caller workflows pin the same commit on every render of the throwaway.
+LOCK_REV = "a" * 40
+_OWNER, _REPO = "Avunu/frappe-nix".lower().split("/")
+LOCK = {
+	"nodes": {
+		"frappe-nix": {
+			"locked": {
+				"type": "github",
+				"owner": _OWNER,
+				"repo": _REPO,
+				"rev": LOCK_REV,
+				"narHash": "sha256-x",
+			},
+			"original": {"type": "github", "owner": _OWNER, "repo": _REPO, "ref": "release"},
+		},
+		"root": {"inputs": {"frappe-nix": "frappe-nix"}},
+	},
+	"root": "root",
+	"version": 7,
+}
+
+
 def write(root: Path, name: str, fixture: Fixture, profile: str) -> None:
-	"""``hooks.write_fixture``: the app's ``pyproject.toml`` naming ``profile``, its package
-	and the context's files."""
+	"""``hooks.write_fixture``: the app's ``pyproject.toml`` naming ``profile``, its package,
+	a ``flake.lock`` (``LOCK``) and the context's files."""
 	(root / APP).mkdir(parents=True, exist_ok=True)
+	(root / "flake.lock").write_text(json.dumps(LOCK, indent=2) + "\n")
 	(root / "pyproject.toml").write_text(pyproject(profile, fixture.table))
 	(root / APP / "__init__.py").write_text('__version__ = "16.0.0"\n')
 	for rel, text in fixture.files.items():

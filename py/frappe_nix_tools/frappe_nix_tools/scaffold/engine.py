@@ -1159,7 +1159,7 @@ def _entry_item(
 		if entry.command and not no_yarn:
 			missing = current is None
 			problem = ""
-			if not missing and entry.handler == "uv-lock":
+			if not missing and entry.handler == "tools-uv-lock":
 				short = floors.lock_shortfalls(root / path, uv_floors(ctx))
 				if short:
 					problem = f"below its floor or missing from the lock: {', '.join(short)}"

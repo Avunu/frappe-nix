@@ -137,8 +137,9 @@
 				"test-utils"
 			],
 			"when": "tools_deps",
-			"handler": "uv-lock",
-			"command": "uv lock --project tools"
+			"handler": "tools-uv-lock",
+			"command": "uv lock --project tools",
+			"relock_when": ["tools/pyproject.toml"]
 		},
 		{
 			"path": "pyproject.toml",
@@ -200,7 +201,8 @@
 			],
 			"when": "package_json_live",
 			"handler": "yarn-lock",
-			"command": "yarn install --non-interactive"
+			"command": "yarn install --non-interactive",
+			"relock_when": ["package.json"]
 		},
 		{
 			"path": ".oxlintrc.json",
@@ -235,6 +237,7 @@
 		{
 			"path": "{{ discover.solution }}",
 			"template": "tsconfig.solution.json.j2",
+			"handler": "tsconfig",
 			"strategy": "whole",
 			"module": "typescript",
 			"header": "jsonc",
@@ -244,6 +247,7 @@
 		{
 			"path": "tsconfig.base.json",
 			"template": "tsconfig.base.json.j2",
+			"handler": "tsconfig",
 			"strategy": "whole",
 			"module": "typescript",
 			"uses": ["typescript.strict-extras", "typescript.preset", "typescript.paths"],
@@ -254,6 +258,7 @@
 		{
 			"path": "tsconfig.browser.json",
 			"template": "tsconfig.browser.json.j2",
+			"handler": "tsconfig",
 			"strategy": "whole",
 			"module": "typescript",
 			"uses": [
@@ -269,6 +274,7 @@
 		{
 			"path": "tsconfig.scripts.json",
 			"template": "tsconfig.scripts.json.j2",
+			"handler": "tsconfig",
 			"strategy": "whole",
 			"module": "typescript",
 			"uses": ["typescript.exclude"],
@@ -279,6 +285,7 @@
 		{
 			"path": "tsconfig.test.json",
 			"template": "tsconfig.test.json.j2",
+			"handler": "tsconfig",
 			"strategy": "whole",
 			"module": "typescript",
 			"uses": ["typescript.preset", "typescript.exclude"],
@@ -289,6 +296,7 @@
 		{
 			"path": "tsconfig.desk.json",
 			"template": "tsconfig.desk.json.j2",
+			"handler": "tsconfig",
 			"strategy": "whole",
 			"module": "typescript",
 			"uses": ["typescript.check-js", "typescript.web-include", "typescript.exclude"],
@@ -299,6 +307,7 @@
 		{
 			"path": "tsconfig.web.json",
 			"template": "tsconfig.web.json.j2",
+			"handler": "tsconfig",
 			"strategy": "whole",
 			"module": "typescript",
 			"uses": ["typescript.check-js", "typescript.web-include", "typescript.exclude"],

@@ -480,12 +480,13 @@ class TestDependabot(CallerCase):
 		self.assertEqual(files[".github/zizmor.yml"]["rules"]["dependabot-cooldown"]["config"]["days"], 5)
 		self.assertEqual(files[".github/dependabot.yml"]["updates"][0]["cooldown"]["default-days"], 5)
 
-	def test_plain_recommended_is_seven_days_and_the_pinned_snapshot_three(self) -> None:
-		# Plain recommended is the newest snapshot, recommended@2.10. An app that pins recommended@1.0
-		# keeps the three days that snapshot shipped with. The prefixes are the template's (spec §2.17):
+	def test_plain_recommended_and_the_named_snapshot_are_seven_days(self) -> None:
+		# Plain recommended is the newest snapshot. On standards-core's rolling channel a named
+		# snapshot (the org profile's extends = "recommended@1.0") resolves to the newest too
+		# (G14), so both get its seven days. The prefixes are the template's (spec §2.17):
 		# fix(deps) for nix, github-actions, pre-commit and gitsubmodule, npm devDependencies on chore(deps).
 		pinned = self.render()
-		self.assertEqual(pinned[".github/dependabot.yml"]["updates"][0]["cooldown"]["default-days"], 3)
+		self.assertEqual(pinned[".github/dependabot.yml"]["updates"][0]["cooldown"]["default-days"], 7)
 		self.base = self.base.replace('profile = "./.standards-profile"', 'profile = "recommended"')
 		plain = self.render()
 		self.assertEqual(plain[".github/dependabot.yml"]["updates"][0]["cooldown"]["default-days"], 7)

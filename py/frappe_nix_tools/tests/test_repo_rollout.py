@@ -170,14 +170,14 @@ class TestScrubbedEnv(unittest.TestCase):
 
 class TestYarnIgnoreScripts(unittest.TestCase):
 	def test_the_plan_job_runs_no_lifecycle_script(self):
-		from frappe_nix_tools.commands import sync
+		from frappe_nix_tools.plugin import handlers
 
 		with mock.patch.dict(os.environ, {"FRAPPE_NIX_YARN_IGNORE_SCRIPTS": "1"}):
 			self.assertEqual(
-				sync.yarn_install(), ["yarn", "install", "--non-interactive", "--ignore-scripts"]
+				handlers.yarn_install(), ["yarn", "install", "--non-interactive", "--ignore-scripts"]
 			)
 		with mock.patch.dict(os.environ, {"FRAPPE_NIX_YARN_IGNORE_SCRIPTS": ""}):
-			self.assertEqual(sync.yarn_install(), ["yarn", "install", "--non-interactive"])
+			self.assertEqual(handlers.yarn_install(), ["yarn", "install", "--non-interactive"])
 
 
 def push_commit(

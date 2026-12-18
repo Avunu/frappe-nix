@@ -1,6 +1,7 @@
 """The 1.2 acceptance cases of docs/app-standards/spec.md §7 N3: opt-in, ``minimal``, module
 toggles and retraction, profiles, and the review-round parameters (Appendix R2)."""
 
+import dataclasses
 import json
 import os
 import shutil
@@ -11,9 +12,11 @@ from typing import ClassVar
 from unittest import mock
 
 from frappe_nix_tools.common import config
+from frappe_nix_tools.product import PRODUCT
 from frappe_nix_tools.scaffold import defaults, engine, manifest
 from packaging.version import Version
-from scaffold_helpers import EXAMPLE_ORG, AppCase, flake_lock, git, write_profile
+from scaffold_helpers import CORE_UNIT, EXAMPLE_ORG, AppCase, flake_lock, git, write_profile
+from standards_core.scaffold import manifest as core_manifest
 
 BARE = """[project]
 name = "demo_app"
@@ -886,15 +889,14 @@ class TestOrgProfile(ProfileCase):
 	def test_an_overridable_template_renders_from_the_profile(self):
 		"""N3 ships no overridable template (the README blocks, the listing seed and the repo
 		policy JSON are N4's and N5's), so this marks .editorconfig's entry overridable."""
-		real = manifest.load()
+		real = core_manifest.load(PRODUCT)
 		entries = tuple(
-			manifest.Entry(**{**e.__dict__, "overridable": True}) if e.path == ".editorconfig" else e
-			for e in real.entries
+			dataclasses.replace(e, overridable=True) if e.path == ".editorconfig" else e for e in real.entries
 		)
 		self.write(".standards-profile/templates/editorconfig.j2", "root = true\n# {{ org.publisher }}'s\n")
 		self.commit()
 		with mock.patch.object(
-			manifest, "load", return_value=manifest.Manifest(entries, real.retire, real.floors)
+			core_manifest, "load", return_value=core_manifest.Manifest(entries, real.retire, real.floors)
 		):
 			code, _, err = self.fn("sync", "--write")
 		self.assertEqual(code, 0, err)
@@ -902,8 +904,8 @@ class TestOrgProfile(ProfileCase):
 		self.assertTrue(self.read(".editorconfig").startswith("# frappe-nix:managed"))
 
 	def test_an_empty_org_value_a_live_entry_needs(self):
-		real = manifest.load()
-		needy = manifest.Entry(
+		real = core_manifest.load(PRODUCT)
+		needy = core_manifest.Entry(
 			path="NOTICE",
 			strategy="seed",
 			fragment="test",
@@ -911,8 +913,8 @@ class TestOrgProfile(ProfileCase):
 			template="git-blame-ignore-revs.j2",
 			uses=("org.support-url",),
 		)
-		patched = manifest.Manifest((*real.entries, needy), real.retire, real.floors)
-		with mock.patch.object(manifest, "load", return_value=patched):
+		patched = core_manifest.Manifest((*real.entries, needy), real.retire, real.floors)
+		with mock.patch.object(core_manifest, "load", return_value=patched):
 			code, out = self.check()
 		self.assertEqual(code, 2, out)
 		self.assertIn("NOTICE needs org.support-url", out)
@@ -1213,7 +1215,7 @@ class TestUntrustedProfile(ProfileCase):
 				for argv in (("sync", "--check"), ("sync", "--write")):
 					code, out, err = self.fn(*argv)
 					self.assertEqual(code, 2, out + err)
-					self.assertIn("not a path inside the app", out + err)
+					self.assertIn(f"not a path inside the {CORE_UNIT}", out + err)
 				self.assertFalse(outside.exists())
 
 	def test_templates_are_sandboxed(self):

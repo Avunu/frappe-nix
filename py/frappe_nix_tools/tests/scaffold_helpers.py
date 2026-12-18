@@ -115,6 +115,11 @@ def git(root: Path, *args: str) -> str:
 
 REV = "a" * 40
 # The branch a rendered flake.nix tracks.
+# What standards-core calls the tree it syncs in its own messages ("not a path inside the
+# checkout", "the checkout's [tool.frappe-nix]"): frappe-nix's "app" once the core takes the
+# product's unit noun (the pin bump that routes config, profile and pin-path).
+CORE_UNIT = "checkout"
+
 RELEASE = context.RELEASE_BRANCH
 
 
