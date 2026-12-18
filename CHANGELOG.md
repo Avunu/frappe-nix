@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.0.0](https://github.com/Avunu/frappe-nix/compare/v2.11.1...v3.0.0) (2026-12-18)
+
+
+### Features
+
+* **standards:** frappe-nix-tools on devops-nix's standards-core ([#387](https://github.com/Avunu/frappe-nix/issues/387)) ([feb64d6](https://github.com/Avunu/frappe-nix/commit/feb64d67de0607e4317600824864632fe2febd34))
+
+
+### Bug Fixes
+
+* **deps:** bump https://github.com/astral-sh/uv-pre-commit ([#383](https://github.com/Avunu/frappe-nix/issues/383)) ([c6f62da](https://github.com/Avunu/frappe-nix/commit/c6f62daf7f1da0ab300318287ef832c60be4f2c3))
+* **deps:** bump the github-actions group across 1 directory with 5 updates ([#385](https://github.com/Avunu/frappe-nix/issues/385)) ([f4379ae](https://github.com/Avunu/frappe-nix/commit/f4379ae0ecec8987daed18651480a0abe6cd18fc))
+* **deps:** bump the nix group across 1 directory with 3 updates ([#375](https://github.com/Avunu/frappe-nix/issues/375)) ([47f99be](https://github.com/Avunu/frappe-nix/commit/47f99be92377bc26edb09ede689614e620a047e7))
+* **deps:** bump the nix group with 3 updates ([#389](https://github.com/Avunu/frappe-nix/issues/389)) ([d5f3330](https://github.com/Avunu/frappe-nix/commit/d5f3330861c6c1e51b678b844755c1b14eab8d50))
+* **deps:** unblock the open Dependabot updates ([#381](https://github.com/Avunu/frappe-nix/issues/381)) ([319e1ce](https://github.com/Avunu/frappe-nix/commit/319e1cedb5e433d8a1d0b931e88d825b4ed833dc))
+* **nixos:** give the bench wrapper the units' logging environment ([#391](https://github.com/Avunu/frappe-nix/issues/391)) ([795b7a5](https://github.com/Avunu/frappe-nix/commit/795b7a5f26dc2e2c0b1b1422cb8305e988ae62c8)), closes [#364](https://github.com/Avunu/frappe-nix/issues/364)
+
 ## [2.11.1](https://github.com/Avunu/frappe-nix/compare/v2.11.0...v2.11.1) (2026-12-17)
 
 
