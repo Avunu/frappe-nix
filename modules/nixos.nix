@@ -158,6 +158,20 @@ let
       LD_LIBRARY_PATH = libraryPath;
       # GitPython probes `git` on import; skip it, we ship git on PATH ourselves.
       GIT_PYTHON_REFRESH = "none";
+      # Frappe's loggers to stderr, never to logs/*.log: stderr is the journal,
+      # or the terminal of a `bench` run by hand. Without it Frappe opens
+      # <siteDir>/logs/<module>.log, which nothing creates (#364).
+      # frappe_journald (grafted into the bench's virtualenv) forces the same for
+      # a caller that asks for a file explicitly, and gives each line its <N>
+      # priority prefix; see services.frappe-nix.logging.
+      FRAPPE_STREAM_LOGGING = "1";
+      # Read by frappe_journald as Frappe's default logger level. Frappe's own
+      # production default is ERROR, which drops every frappe.logger().warning().
+      FRAPPE_NIX_LOG_LEVEL = lib.toUpper cfg.logging.level;
+      # A block-buffered stdout holds print() output back until the buffer fills
+      # or the process exits, so a crash loses exactly the lines that explain it,
+      # and what does arrive is out of order with stderr.
+      PYTHONUNBUFFERED = "1";
     };
 
   # services.frappe-nix.environmentFiles on a unit that runs Frappe code: read
@@ -182,18 +196,6 @@ let
       FRAPPE_BENCH_ROOT = "${siteCfg.siteDir}/bench";
       SITES_PATH = "${siteCfg.siteDir}/sites";
       FRAPPE_SITE = name;
-      # Frappe's loggers to stderr, never to logs/*.log: stderr is the journal.
-      # frappe_journald (grafted into the bench's virtualenv) forces the same for
-      # a caller that asks for a file explicitly, and gives each line its <N>
-      # priority prefix; see services.frappe-nix.logging.
-      FRAPPE_STREAM_LOGGING = "1";
-      # Read by frappe_journald as Frappe's default logger level. Frappe's own
-      # production default is ERROR, which drops every frappe.logger().warning().
-      FRAPPE_NIX_LOG_LEVEL = lib.toUpper cfg.logging.level;
-      # A block-buffered stdout holds print() output back until the buffer fills
-      # or the process exits, so a crash loses exactly the lines that explain it,
-      # and what does arrive is out of order with stderr.
-      PYTHONUNBUFFERED = "1";
       FRAPPE_TUNE_GC = "1";
 
       FRAPPE_DB_HOST = siteCfg.database.host;

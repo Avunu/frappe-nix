@@ -782,6 +782,7 @@
           # What services.frappe-nix.chromium and .wkhtmltopdf put in the units and the
           # bench wrapper.
           // import ./tests/pdf-renderers-unit.nix { inherit self pkgs checks; }
+          // import ./tests/bench-wrapper-env.nix { inherit self pkgs checks; }
           # The container image names, with and without containers.registry.
           // import ./tests/containers-registry.nix { inherit self pkgs checks; }
         )
