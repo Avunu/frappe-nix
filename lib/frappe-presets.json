@@ -17,6 +17,11 @@
       "click~=8.3.1",
       "requests>=2.34.2",
       "google-api-python-client~=2.188.0",
+      "pytest-cov~=6.0.0",
+      "setuptools==84.2.1",
+      "httpx>=0.28.1",
+      "python-youtube>=0.6.0",
+      "lxml>=6.0.2",
       "pypika-stubs; python_full_version < '3.14'"
     ]
   },

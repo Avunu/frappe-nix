@@ -6,8 +6,13 @@ requires-python = "==3.14.*"
 overrides = [
     { name = "click", specifier = "~=8.3.1" },
     { name = "google-api-python-client", specifier = "~=2.188.0" },
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "lxml", specifier = ">=6.0.2" },
     { name = "pypika-stubs", marker = "python_full_version < '3.14'" },
+    { name = "pytest-cov", specifier = "~=6.0.0" },
+    { name = "python-youtube", specifier = ">=0.6.0" },
     { name = "requests", specifier = ">=2.34.2" },
+    { name = "setuptools", specifier = "==84.2.1" },
 ]
 
 [[package]]

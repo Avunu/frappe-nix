@@ -36,15 +36,26 @@ dev = [
 
 [tool.uv]
 package = false
-# The version-16 row of lib/frappe-presets.json. The last entry drops
-# pypika-stubs: from 16.51 frappe pins its PyPika fork at 0.51.1 (which ships
-# py.typed) while its `dev` extra still lists the stubs, and every stubs release
-# pins pypika<0.49. A marker that never holds under requires-python >=3.14
-# removes the requirement; develop already dropped the stubs (frappe#42788).
+# The version-16 row of lib/frappe-presets.json. The first four settle conflicts
+# between apps' own pins that no version satisfies: pytest-cov (~=5.0.0 against
+# ~=6.0.0), setuptools (payments' ==84.2.1 against shipstation_integration's <81),
+# httpx (frappe's >=0.28.1 against shipstation-client's <0.28) and python-youtube
+# (erpnext's >=0.9.9 against shipengine's dataclasses-json <0.6). lxml overrides
+# authorizenet's cap (^4.9.3), which would otherwise pull lxml back to 4.9.4.
+# The last entry drops pypika-stubs: from 16.51 frappe pins its PyPika fork at
+# 0.51.1 (which ships py.typed) while its `dev` extra still lists the stubs, and
+# every stubs release pins pypika<0.49. A marker that never holds under
+# requires-python >=3.14 removes the requirement; develop already dropped the
+# stubs (frappe#42788).
 override-dependencies = [
 	"click~=8.3.1",
 	"requests>=2.34.2",
 	"google-api-python-client~=2.188.0",
+	"pytest-cov~=6.0.0",
+	"setuptools==84.2.1",
+	"httpx>=0.28.1",
+	"python-youtube>=0.6.0",
+	"lxml>=6.0.2",
 	"pypika-stubs; python_full_version < '3.14'",
 ]
 
