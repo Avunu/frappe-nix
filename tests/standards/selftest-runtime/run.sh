@@ -655,8 +655,11 @@ PY
 
   expect 0 "$WORK/parallel-down-a.log" dev "$a" frappe-test --down
   expect 0 "$WORK/parallel-down-b.log" dev "$b" frappe-test --down
-  [ "$(dev "$a" frappe-nix-ports who "$(jq -r .web <<< "$ja")")" = "$(jq -r .web <<< "$ja"): free" ] \
-    || fail "A's web port is still held after frappe-test --down"
+  # The dev shell prints its banner on stdout too: match who's own line.
+  local who_a
+  who_a="$(dev "$a" frappe-nix-ports who "$(jq -r .web <<< "$ja")")"
+  grep -qxF "$(jq -r .web <<< "$ja"): free" <<< "$who_a" \
+    || fail "A's web port is still held after frappe-test --down: $who_a"
   ok "down, each bench's lease is gone with it"
 
   group "a port held outside frappe-nix"
