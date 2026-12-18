@@ -4,7 +4,9 @@ name: app-release
 # integration branch with GITHUB_TOKEN, or with a GitHub App's token when the caller passes
 # APP_ID and APP_PRIVATE_KEY (ci.github-app); `dispatch-ci` runs ci.yml and pr-policy.yml on
 # its release PR when there is no App (a GITHUB_TOKEN push raises no event); `fast-forward`
-# moves the release branch to the new tag by a REST PATCH and checks it (D8); `publish` opens
+# derives a pnpm app's yarn.lock on the release commit (`derive-yarn-lock`, hosted, no secrets);
+# `fast-forward` moves the release branch to the new tag by a REST PATCH and checks it (D8), or
+# for a pnpm app to a commit on the tag that adds that yarn.lock; `publish` opens
 # the registry PR. The two jobs that can hold the App's key (release-please, fast-forward) run
 # on ubuntu-latest whatever `runs-on` says: a self-hosted runner is shared with other
 # repositories' jobs.
@@ -186,9 +188,56 @@ jobs:
           package="$(jq -r '.packages["."]["package-name"] // ""' release-please-config.json)"
           frappe-nix ci dispatch-ci --repo "$REPO" --integration "$INTEGRATION" --package "$package"
 
-  fast-forward:
+  # A pnpm app's release branch carries the yarn 1 lock that develop no longer does (S25, locks.md
+  # #pnpm-apps): derived here from the release commit's pnpm-lock.yaml by the frappe-nix revision
+  # the release's flake.lock pins, and handed to `fast-forward` as an artifact. Hosted and
+  # secret-free: it holds no App key and no write token, and a yarn app derives nothing.
+  derive-yarn-lock:
     needs: release-please
     if: needs.release-please.outputs.releases_created == 'true' && inputs.release-branch != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # the release commit's checkout
+    outputs:
+      pnpm: ${{ steps.pnpm.outputs.pnpm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+
+      - id: pnpm
+        name: Whether the release commit is a pnpm app
+        run: |
+          if [ -f pnpm-lock.yaml ]; then echo "pnpm=true" >> "$GITHUB_OUTPUT"; else echo "pnpm=false" >> "$GITHUB_OUTPUT"; fi
+
+      - if: steps.pnpm.outputs.pnpm == 'true'
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      # The frappe-nix revision the release's flake.lock pins (the same one `fast-forward`'s tools
+      # come from), so the lock is derived by the frappe-nix the app builds with.
+      - if: steps.pnpm.outputs.pnpm == 'true'
+        name: Derive yarn.lock from pnpm-lock.yaml
+        run: |
+          set -euo pipefail
+          node="$(jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked' flake.lock)"
+          rev="$(jq -r .rev <<<"$node")"
+          src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"
+          nix run "github:${src}/${rev}#pnpm-to-yarn" -- convert .
+          grep -q '^# derived-from: pnpm-lock.yaml sha256=' yarn.lock
+
+      - if: steps.pnpm.outputs.pnpm == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: derived-yarn-lock
+          path: yarn.lock
+          if-no-files-found: error
+          retention-days: 1
+
+  fast-forward:
+    needs: [release-please, derive-yarn-lock]
+    if: needs.release-please.outputs.releases_created == 'true' && inputs.release-branch != '' && needs.derive-yarn-lock.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -244,7 +293,18 @@ jobs:
           permission-contents: write
           permission-workflows: write
 
-      # `frappe-nix ci fast-forward` (devops-nix's standards-release-ff, the tags flow).
+      # The pnpm app's derived yarn.lock, from derive-yarn-lock of this run (the artifact's only
+      # reader; a yarn app has none).
+      - if: needs.derive-yarn-lock.outputs.pnpm == 'true'
+        name: The derived yarn.lock
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: derived-yarn-lock
+          path: ${{ runner.temp }}/derived
+
+      # `frappe-nix ci fast-forward` (devops-nix's standards-release-ff, the tags flow). A pnpm
+      # app's branch moves to a commit on the tag that adds the derived yarn.lock (D8 for that
+      # commit); any other app's moves to the tag itself.
       - name: Fast-forward the release branch to the new tag, and check it (D8)
         uses: Avunu/devops-nix/.github/actions/standards-release-ff@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
@@ -252,6 +312,7 @@ jobs:
           release-branch: ${{ inputs.release-branch }}
           sha: ${{ needs.release-please.outputs.sha }}
           tag: ${{ needs.release-please.outputs.tag_name }}
+          yarn-lock: ${{ needs.derive-yarn-lock.outputs.pnpm == 'true' && format('{0}/derived/yarn.lock', runner.temp) || '' }}
           token: ${{ steps.app-token.outputs.token || github.token }}
 
       # S14, with GITHUB_TOKEN (actions: write): the App asks for no Actions permission.

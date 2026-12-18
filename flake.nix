@@ -176,6 +176,11 @@
           frappe-init = frappeInit pkgs;
           default = frappe-init;
 
+          # The release flow's yarn.lock derivation (app-release.yml's derive-yarn-lock):
+          # `nix run github:Avunu/frappe-nix/<rev>#pnpm-to-yarn -- convert .` writes a pnpm
+          # app's yarn 1 lock beside its pnpm-lock.yaml, with the derived-from marker.
+          pnpm-to-yarn = inputs.devops-nix.lib.node.pnpmToYarn { inherit pkgs; };
+
           # The apps/ checkout, outside the dev shell: a bench's .envrc runs
           # bootstrap on a fresh clone, before Nix evaluates the bench's flake
           # (lib/bootstrap.sh), and bootstrap runs sources from the revision
