@@ -208,7 +208,7 @@ jobs:
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/devops-nix/.github/actions/standards-install@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+      - uses: Avunu/devops-nix/.github/actions/standards-install@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -246,7 +246,7 @@ jobs:
 
       # `frappe-nix ci fast-forward` (devops-nix's standards-release-ff, the tags flow).
       - name: Fast-forward the release branch to the new tag, and check it (D8)
-        uses: Avunu/devops-nix/.github/actions/standards-release-ff@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        uses: Avunu/devops-nix/.github/actions/standards-release-ff@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
           cli: frappe-nix
           release-branch: ${{ inputs.release-branch }}

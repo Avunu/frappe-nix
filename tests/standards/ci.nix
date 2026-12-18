@@ -352,8 +352,9 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # those two workflows only by the repository's new name in comments and
         # actions/create-github-app-token v3.3.0 to v3.4.0, and they use no action under
         # .github/actions: every job is still on ubuntu-latest, the key job still after `policy`
-        # and `diff`, read at 7af5d1b.
-        HOSTED_PINS = {"7af5d1bff12ad92fb0063ff38b9e08d2d1317658"}
+        # and `diff`, read at 7af5d1b. ce60b98 (1.16.0) leaves both workflows byte-identical to
+        # 7af5d1b's, and neither uses an action under .github/actions, read at ce60b98.
+        HOSTED_PINS = {"ce60b983671c2f829fab6339d4293df45918bd32"}
         key_pins = set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             for name, job in yaml.safe_load(open(path))["jobs"].items():

@@ -77,7 +77,7 @@ jobs:
       # job summary, the issues with GITHUB_TOKEN; without FRAPPE_NIX_AUDIT_TOKEN the rows that
       # need it read as unknown.
       - name: frappe-nix repo audit
-        uses: Avunu/devops-nix/.github/actions/standards-fleet-audit@7af5d1bff12ad92fb0063ff38b9e08d2d1317658 # v1.15.0
+        uses: Avunu/devops-nix/.github/actions/standards-fleet-audit@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
           cli: frappe-nix
           env-prefix: FRAPPE_NIX

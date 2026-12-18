@@ -32,7 +32,7 @@ requires-dist = [
     { name = "packaging", specifier = ">=24" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "rich", specifier = ">=13" },
-    { name = "standards-core", git = "https://github.com/Avunu/devops-nix?subdirectory=standards&rev=7af5d1bff12ad92fb0063ff38b9e08d2d1317658" },
+    { name = "standards-core", git = "https://github.com/Avunu/devops-nix?subdirectory=standards&rev=ce60b983671c2f829fab6339d4293df45918bd32" },
     { name = "tomlkit", specifier = ">=0.13" },
 ]
 
@@ -261,8 +261,8 @@ wheels = [
 
 [[package]]
 name = "standards-core"
-version = "1.15.0"
-source = { git = "https://github.com/Avunu/devops-nix?subdirectory=standards&rev=7af5d1bff12ad92fb0063ff38b9e08d2d1317658#7af5d1bff12ad92fb0063ff38b9e08d2d1317658" }
+version = "1.16.0"
+source = { git = "https://github.com/Avunu/devops-nix?subdirectory=standards&rev=ce60b983671c2f829fab6339d4293df45918bd32#ce60b983671c2f829fab6339d4293df45918bd32" }
 dependencies = [
     { name = "jinja2" },
     { name = "packaging" },
