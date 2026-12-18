@@ -1,13 +1,15 @@
-# The names 1.x renamed and kept as aliases (devops-nix
-# docs/conventions.md, Renames and the 1.x line), refused since 2.0.0, each
-# naming its replacement; and the names they moved to. At evaluation; nothing
-# is built.
+# Renamed and removed options (README.md, "Development"): the stock nixpkgs
+# helpers, lib.mkRenamedOptionModule and lib.mkRemovedOptionModule, in the
+# development shell's perSystem and in the NixOS module's site submodule, and
+# the names they moved to. At evaluation; nothing is built.
 #
-#   removed-devenv   frappe-nix.benchName, siteName, restore.withFiles and
-#                    containers.aliases each put a message on
-#                    frappe-nix.removals naming the new option, and the shell
-#                    does not evaluate; the new names set devenv's `name` and
-#                    FRAPPE_SITE. lib.overrides' 1.x no-ops are refused too.
+#   removed-devenv   frappe-nix.benchName, siteName, restore.withFiles,
+#                    containers.aliases and nodeOfflineHashes each fail an
+#                    assertion naming the replacement, and the shell does not
+#                    evaluate; the new names set devenv's `name` and
+#                    FRAPPE_SITE. A rename made with lib.mkRenamedOptionModule
+#                    warns and sets the new option. lib.overrides' no-ops are
+#                    refused too.
 #   option-tree      the development shell option tree (docs/conventions.md):
 #                    runtime.dev, assets.reassert.* and devguard.mail.{host,
 #                    port,httpPort,pop3} are refused naming watch.* and
@@ -17,7 +19,8 @@
 #                    and ports.* are per service.
 #   removed-nixos    services.frappe, and sites.<site>.extraConfig{,Files}: each
 #                    fails an assertion naming services.frappe-nix and
-#                    settings{,Files}, and a host on the new names has none.
+#                    settings{,Files}, and a host on the new names has none. A
+#                    rename inside a site warns, naming the site.
 {
   self,
   pkgs,
@@ -44,13 +47,15 @@ let
       // frappe-nix;
     });
 
+  # The messages of a perSystem config's failed assertions.
+  failed = config: map (a: a.message) (lib.filter (a: !a.assertion) config.assertions);
+  # The option a nixpkgs message names first: "… `<option>' …".
+  optionIn = message: lib.head (lib.splitString "'" (lib.elemAt (lib.splitString "`" message) 1));
   # For a bench that sets removed names: each message by the option it names,
   # and whether the shell evaluates.
   refused = config: {
     messages = lib.listToAttrs (
-      map (
-        message: lib.nameValuePair (builtins.head (builtins.match "The option `([^']*)'.*" message)) message
-      ) config.frappe-nix.removals
+      map (message: lib.nameValuePair (optionIn message) message) (failed config)
     );
     evaluates = (builtins.tryEval config.devenv.shells.default.env.FRAPPE_SITE).success;
   };
@@ -94,17 +99,13 @@ let
         (lib.setAttrByPath path module)
       ];
     }).config;
-  # The failed assertions that name a removed option: ours (removedSiteOption)
-  # and NixOS's (mkRemovedOptionModule).
+  # The failed assertions that name a removed option: NixOS's
+  # (mkRemovedOptionModule), at the top level and lifted from a site.
   removedAssertions =
     config:
     lib.sort builtins.lessThan (
       map (a: a.message) (
-        lib.filter (
-          a:
-          !a.assertion
-          && (lib.hasInfix "has been removed" a.message || lib.hasInfix "no longer has any effect" a.message)
-        ) config.assertions
+        lib.filter (a: !a.assertion && lib.hasInfix "no longer has any effect" a.message) config.assertions
       )
     );
   productionWith = siteSettings: {
@@ -121,7 +122,8 @@ let
   };
 
   identity = config: {
-    inherit (config.frappe-nix) name defaultSite removals;
+    inherit (config.frappe-nix) name defaultSite;
+    assertions = failed config;
     devenvName = config.devenv.shells.default.name;
     site = config.devenv.shells.default.env.FRAPPE_SITE or null;
   };
@@ -134,6 +136,17 @@ in
         "frappe-nix.siteName" = "`defaultSite`";
         "frappe-nix.restore.withFiles" = "restore.files";
         "frappe-nix.containers.aliases" = "container-<role>";
+        "frappe-nix.nodeOfflineHashes" = "node-offline-hashes.json";
+      };
+      # A rename as the convention makes one, on a real option.
+      renamed = import ./standards/fixtures/bench-flake.nix { inherit self pkgs; } {
+        imports = [ (lib.mkRenamedOptionModule [ "frappe-nix" "oldName" ] [ "frappe-nix" "name" ]) ];
+        frappe-nix = {
+          enable = true;
+          workspaceRoot = ./standards/fixtures/bench-dev-group;
+          python = pkgs.python314;
+          oldName = "renamed-bench";
+        };
       };
     in
     checks.eval "removed-devenv" {
@@ -144,7 +157,12 @@ in
           defaultSite = "new.localhost";
           devenvName = "new-bench";
           site = "new.localhost";
-          removals = [ ];
+          assertions = [ ];
+        };
+        renamed = {
+          name = "renamed-bench";
+          warns = [ true ];
+          assertions = [ ];
         };
         overrides = {
           pycups = false;
@@ -159,12 +177,20 @@ in
             siteName = "old.localhost";
             restore.withFiles = true;
             containers.aliases = false;
+            nodeOfflineHashes.erpnext = "sha256-";
           })
         );
         new = identity (benchWith {
           name = "new-bench";
           defaultSite = "new.localhost";
         });
+        renamed = {
+          inherit (renamed.frappe-nix) name;
+          warns = map (
+            w: lib.hasInfix "`frappe-nix.oldName'" w && lib.hasInfix "renamed to `frappe-nix.name'" w
+          ) renamed.warnings;
+          assertions = failed renamed;
+        };
         overrides = {
           pycups = (builtins.tryEval (self.lib.overrides.pycups { inherit pkgs; })).success;
           mysqlclient =
@@ -257,7 +283,7 @@ in
           };
           python = false;
           debounceMs = 500;
-          removals = [ ];
+          assertions = [ ];
         };
         ports = {
           http = 8123;
@@ -288,7 +314,8 @@ in
       actual = {
         old = namesEach removedNames (refused old);
         new = {
-          inherit (new.frappe-nix) mailpit removals;
+          inherit (new.frappe-nix) mailpit;
+          assertions = failed new;
           inherit (new.frappe-nix.watch) python;
           inherit (new.frappe-nix.watch.reassert) debounceMs;
         };
@@ -330,6 +357,10 @@ in
         true
       ];
       new = [ ];
+      renamed = {
+        warns = true;
+        settingsFiles = [ "/run/secrets/site-config" ];
+      };
     };
     actual = {
       # NixOS's own message, naming the option, then ours, naming the new one.
@@ -345,14 +376,16 @@ in
               extraConfigFiles = [ "/run/secrets/site-config" ];
             })
           );
+          # The site, the option it was and the one it is.
+          names =
+            from: to: m:
+            lib.hasPrefix "services.frappe-nix.sites.\"${site}\": " m
+            && lib.hasInfix "`${from}'" m
+            && lib.hasInfix "`${to}`" m;
         in
         [
-          (lib.any (
-            m: lib.hasInfix ".extraConfig'" m && lib.hasInfix "sites.\"${site}\".settings'" m
-          ) messages)
-          (lib.any (
-            m: lib.hasInfix ".extraConfigFiles'" m && lib.hasInfix "sites.\"${site}\".settingsFiles'" m
-          ) messages)
+          (lib.any (names "extraConfig" "settings") messages)
+          (lib.any (names "extraConfigFiles" "settingsFiles") messages)
         ];
       new = removedAssertions (
         nixosWith [ "services" "frappe-nix" ] (productionWith {
@@ -360,6 +393,31 @@ in
           settingsFiles = [ "/run/secrets/site-config" ];
         })
       );
+      # A rename inside a site, as the convention makes one: it warns, naming
+      # the site, and sets the new option.
+      renamed =
+        let
+          # A site's definition is a module, but types.submodule reads an
+          # attribute set as config only, so `imports` needs a function.
+          production = productionWith { oldSettingsFiles = [ "/run/secrets/site-config" ]; };
+          config = nixosWith [ "services" "frappe-nix" ] (
+            production
+            // {
+              sites.${site} = _: {
+                imports = [ (lib.mkRenamedOptionModule [ "oldSettingsFiles" ] [ "settingsFiles" ]) ];
+                config = production.sites.${site};
+              };
+            }
+          );
+        in
+        {
+          warns = lib.any (
+            w:
+            lib.hasPrefix "services.frappe-nix.sites.\"${site}\": " w
+            && lib.hasInfix "renamed to `settingsFiles'" w
+          ) config.warnings;
+          inherit (config.services.frappe-nix.sites.${site}) settingsFiles;
+        };
     };
   };
 }
