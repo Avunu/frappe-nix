@@ -19,7 +19,9 @@ version: 2
 # template, not a resolvable project — not even valid TOML until `frappe-init`
 # substitutes the @PLACEHOLDER@ tokens (`override-dependencies = @OVERRIDES@`), so a
 # uv/pip updater would only error. The generated bench gets its own uv.lock, which the
-# project owner updates with `uv lock`.
+# project owner updates with `uv lock`. Nor is py/frappe_nix_tools/uv.lock: should an entry
+# ever cover it, it must ignore standards-core, which moves with every other devops-nix pin
+# (`nix run .#bump-base`), never on its own.
 updates:
   # Nix flake inputs — nixpkgs, flake-parts, devenv, nix2container, pyproject-nix,
   # uv2nix, pyproject-build-systems. This is the real dependency set for this
@@ -39,6 +41,11 @@ updates:
       default-days: 7
     commit-message:
       prefix: "fix(deps)"
+    # devops-nix is standards-core too: its lock node moves with frappe-nix-tools'
+    # standards-core URL and the actions' SHAs, all at once (`nix run .#bump-base`;
+    # checks.standards-core-pins fails a lone bump).
+    ignore:
+      - dependency-name: devops-nix
     groups:
       nix:
         patterns: ["*"]
@@ -103,6 +110,8 @@ updates:
         patterns: ["*"]
 
   # GitHub Actions used by the workflows in .github/workflows. Never auto-merged (above).
+  # devops-nix's actions and reusable workflows move with its other pins
+  # (`nix run .#bump-base`).
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -111,6 +120,8 @@ updates:
       default-days: 7
     commit-message:
       prefix: "fix(deps)"
+    ignore:
+      - dependency-name: "Avunu/devops-nix*"
     groups:
       github-actions:
         patterns: ["*"]

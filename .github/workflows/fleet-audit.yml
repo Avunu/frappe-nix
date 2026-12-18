@@ -61,7 +61,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           tool-dir: ${{ runner.temp }}/uv-tool-dir
           tool-bin-dir: ${{ runner.temp }}/uv-tool-bin-dir
@@ -73,25 +73,15 @@ jobs:
           set -euo pipefail
           uv tool install --python 3.14 "frappe-nix-tools @ git+https://github.com/Avunu/frappe-nix@${VERSION}#subdirectory=py/frappe_nix_tools"
 
+      # `frappe-nix repo audit --all` (devops-nix's standards-fleet-audit): the scorecard in the
+      # job summary, the issues with GITHUB_TOKEN; without FRAPPE_NIX_AUDIT_TOKEN the rows that
+      # need it read as unknown.
       - name: frappe-nix repo audit
-        env:
-          AUDIT_TOKEN: ${{ secrets.FRAPPE_NIX_AUDIT_TOKEN }}
-          ISSUE_TOKEN: ${{ github.token }}
-          FLEET: ${{ inputs.fleet }}
-          ISSUE_REPO: ${{ inputs.issue-repo }}
-        run: |
-          set -euo pipefail
-          if [ -z "$AUDIT_TOKEN" ]; then
-            echo "::notice::FRAPPE_NIX_AUDIT_TOKEN is not set: rows that need it read as unknown"
-            AUDIT_TOKEN="$ISSUE_TOKEN"
-          fi
-          args=(--all --fleet "$FLEET" --format md --out "$RUNNER_TEMP/scorecard.md")
-          if [ -n "$ISSUE_REPO" ]; then
-            args+=(--issue --issue-repo "$ISSUE_REPO")
-          fi
-          rc=0
-          GH_TOKEN="$AUDIT_TOKEN" FRAPPE_NIX_ISSUE_TOKEN="$ISSUE_TOKEN" frappe-nix repo audit "${args[@]}" || rc=$?
-          if [ -f "$RUNNER_TEMP/scorecard.md" ]; then
-            cat "$RUNNER_TEMP/scorecard.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          exit "$rc"
+        uses: Avunu/devops-nix/.github/actions/standards-fleet-audit@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
+        with:
+          cli: frappe-nix
+          env-prefix: FRAPPE_NIX
+          fleet: ${{ inputs.fleet }}
+          issue-repo: ${{ inputs.issue-repo }}
+          audit-token: ${{ secrets.FRAPPE_NIX_AUDIT_TOKEN }}
+          issue-token: ${{ github.token }}

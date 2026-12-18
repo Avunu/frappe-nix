@@ -115,6 +115,10 @@ def git(root: Path, *args: str) -> str:
 
 REV = "a" * 40
 # The branch a rendered flake.nix tracks.
+# What standards-core calls the tree it syncs in its own messages ("not a path inside the
+# app", "the app's [tool.frappe-nix]"): the product's Identity.noun.
+CORE_UNIT = "app"
+
 RELEASE = context.RELEASE_BRANCH
 
 

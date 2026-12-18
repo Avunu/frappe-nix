@@ -29,8 +29,9 @@
 #                           ancestor and a commit that is not; the hosted jobs compute
 #                           whether a rollout input moved themselves, with one jq program
 #                           run here against relock.moved_inputs; every job that can hold
-#                           the App's key installs frappe-nix-tools hash-locked, with a
-#                           pinned uv and no uv cache; the
+#                           the App's key installs frappe-nix-tools hash-locked through
+#                           devops-nix's standards-install (`hardened`), at the one devops-nix
+#                           pin, with no other uv or pip; the
 #                           relock push jobs, and auto-merge on a nix PR with nothing to
 #                           relock, run `frappe-nix ci verify-relock` (what the lock files say,
 #                           ci/lockcheck.py) before the token is minted, hold the PR before a
@@ -58,7 +59,12 @@
 #                           workflow names; publish turns an earlier auto-merge off before it
 #                           pushes, enables auto-merge only for the commit it pushed
 #                           (--head-sha), and turns it off again before it labels
-#                           needs-review; report has issues write and no secret
+#                           needs-review; report has issues write and no secret; the binary
+#                           cache (S15) has no Attic left, niks3 is devops-nix's nix-cache
+#                           action at one pin after the step that writes NIX_CONFIG, only
+#                           app-test's test and app-nightly's integration push (on the
+#                           integration branch's pushes and schedules) and only they ask for
+#                           id-token: write, which every caller of theirs here grants
 #   standards-ci-gate       `frappe-nix gate lint|typecheck|marketplace` on the fixture with
 #                           no GITHUB_* variables (test_gate.py, which the package build
 #                           skips: its source is py/frappe_nix_tools alone)
@@ -131,7 +137,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         assert "edited" in triggers["pull_request"]["types"], triggers
         run = " ".join(step.get("run", "") for step in job["steps"])
         assert "uv tool install --python 3.14 ./py/frappe_nix_tools" in run, run
-        assert "frappe-nix policy --pr --major-free" in run, run
+        policy = [s for s in job["steps"] if s.get("uses", "").startswith("Avunu/devops-nix/.github/actions/standards-pr-policy@")]
+        assert [s["with"] for s in policy] == [{"cli": "frappe-nix", "integration": "main", "major-free": "true", "base-branch": "main"}], policy
 
         doc, triggers = load("check.yml")
         pull = triggers["pull_request"] or {}
@@ -145,6 +152,17 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         doc, _ = load("release.yml")
         steps = " ".join(s.get("run", "") for s in doc["jobs"]["dispatch-ci"]["steps"])
         assert "--context lint=check.yml --context pr-policy=pr-policy.yml" in steps, steps
+        # frappe-nix's own release moves `release` through devops-nix's standards-release-ff,
+        # naming the scheme and the prefix (it has no [tool.frappe-nix]), after the vX.Y.Z check.
+        steps = doc["jobs"]["fast-forward"]["steps"]
+        ff = [i for i, s in enumerate(steps) if s.get("uses", "").startswith("Avunu/devops-nix/.github/actions/standards-release-ff@")]
+        assert len(ff) == 1, ff
+        w = steps[ff[0]]["with"]
+        assert {k: w.get(k) for k in ("cli", "release-branch", "version-scheme", "tag-prefix")} == {
+            "cli": "frappe-nix", "release-branch": "release", "version-scheme": "semver", "tag-prefix": "v"}, w
+        assert w["tag"] == "''${{ needs.release-please.outputs.tag_name }}", w
+        assert "^v[0-9]+" in steps[ff[0] - 1].get("run", ""), steps[ff[0] - 1]
+        assert not any("ci fast-forward" in s.get("run", "") for s in steps), steps
 
         doc, _ = load("app-deps.yml")
         plan = doc["jobs"]["relock-plan"]
@@ -223,8 +241,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             if not path.endswith("/rollout.yml"):
                 assert "FRAPPE_NIX_ROLLOUT_PRIVATE_KEY" not in open(path).read(), path
         # `frappe-nix repo rollout` reads this env.BOT (rollout_bot) to know the rollout's commits.
-        from frappe_nix_tools.commands.repo import rollout as repo_rollout
-        assert repo_rollout.ROLLOUT_WORKFLOW == ".github/workflows/rollout.yml"
+        from frappe_nix_tools.product import PRODUCT
+        assert PRODUCT.engine.rollout_workflow == ".github/workflows/rollout.yml"
         assert doc["env"]["BOT"] == "avunu-release-manager[bot]", doc["env"]
         steps = jobs["publish"]["steps"]
         verify = next(i for i, s in enumerate(steps) if "ci verify-rollout-patch" in s.get("run", ""))
@@ -296,6 +314,41 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         doc, _ = load("app-deps.yml")
         assert doc["jobs"]["sweep"]["runs-on"] == "ubuntu-latest", doc["jobs"]["sweep"]
 
+        # The binary cache (S15): no Attic left; niks3 is devops-nix's nix-cache action, at one
+        # pin, after the step that writes NIX_CONFIG (it adds to it); only the jobs that push to
+        # the cache ask for id-token: write, and they push only on the integration branch's
+        # pushes and schedules. Every caller of their workflows here grants id-token: write, or
+        # GitHub would not start the run.
+        NIX_CACHE = "Avunu/devops-nix/.github/actions/nix-cache@"
+        TRUSTED = "github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')"
+        pushers, pins = {}, set()
+        for path in sorted(glob.glob(".github/workflows/*.yml")):
+            text = open(path).read()
+            assert "attic" not in text.lower(), path
+            wf = os.path.basename(path)
+            for name, job in yaml.safe_load(text)["jobs"].items():
+                steps = job.get("steps", [])
+                ids = [s.get("id") for s in steps]
+                for i, s in enumerate(steps):
+                    if not s.get("uses", "").startswith(NIX_CACHE):
+                        continue
+                    pins.add(s["uses"])
+                    assert "cache" in ids and ids.index("cache") < i, (wf, name)
+                    if "push" in s.get("with", {}):
+                        assert s["if"] == "success() && steps.cache.outputs.kind == 'niks3' && " + TRUSTED, (wf, name, s["if"])
+                        pushers.setdefault(wf, set()).add(name)
+                if "uses" not in job and (job.get("permissions") or {}).get("id-token"):
+                    assert name in pushers.get(wf, set()), (wf, name, job["permissions"])
+        assert pushers == {"app-test.yml": {"test"}, "app-nightly.yml": {"integration"}}, pushers
+        assert len(pins) == 1, pins
+        callers = 0
+        for path in sorted(glob.glob(".github/workflows/*.yml")):
+            for name, job in yaml.safe_load(open(path))["jobs"].items():
+                if os.path.basename(job.get("uses", "").split("@")[0]) in pushers:
+                    assert job["permissions"].get("id-token") == "write", (path, name, job["permissions"])
+                    callers += 1
+        assert callers, "selftest-ci calls app-test.yml"
+
         # A job that calls a reusable workflow from elsewhere passes the App's key only to a pin
         # whose jobs that hold it run on hosted runners, and never through `secrets: inherit`.
         # devops-nix 0c9a3a0 ran its dependabot-* jobs on ["self-hosted","nixos"];
@@ -306,8 +359,13 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # docs.yml, and its dependabot-* workflows and every action under .github/actions that
         # they use are byte-identical to e76d5d8's. 19c28d0 (1.8.0) is 7e15da6 plus release changes
         # outside those two workflows: they and every action under .github/actions are
-        # byte-identical to 7e15da6's, read at 19c28d0.
-        HOSTED_PINS = {"19c28d07fc29d5d9495893eea65251ebad0baba1"}
+        # byte-identical to 7e15da6's, read at 19c28d0. 7af5d1b (1.15.0) differs from 19c28d0 in
+        # those two workflows only by the repository's new name in comments and
+        # actions/create-github-app-token v3.3.0 to v3.4.0, and they use no action under
+        # .github/actions: every job is still on ubuntu-latest, the key job still after `policy`
+        # and `diff`, read at 7af5d1b. ce60b98 (1.16.0) leaves both workflows byte-identical to
+        # 7af5d1b's, and neither uses an action under .github/actions, read at ce60b98.
+        HOSTED_PINS = {"ce60b983671c2f829fab6339d4293df45918bd32"}
         key_pins = set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             for name, job in yaml.safe_load(open(path))["jobs"].items():
@@ -326,45 +384,57 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         }, key_pins
 
         # Every job that can hold the App's key installs frappe-nix-tools with nothing resolved
-        # at run time: uv pinned and without the Actions cache, every dependency from the
-        # committed uv.lock by hash and as a wheel, frappe-nix-tools built offline against a
-        # hashed flit_core, and (from an app's lock) only Avunu/frappe-nix at a full revision.
+        # at run time, through devops-nix's standards-install at the one devops-nix pin, `hardened`:
+        # a pinned and checked uv without a cache, every dependency from the committed uv.lock by
+        # hash and as a wheel, standards-core only from Avunu/devops-nix, and only those two built,
+        # offline, against the action's hashed flit_core; from an app's lock only from the
+        # frappe-nix-repo input (Avunu/frappe-nix by default), and frappe-nix's own from its
+        # checkout. No other uv or pip runs in those jobs.
+        INSTALL = "Avunu/devops-nix/.github/actions/standards-install@"
         installers = {
             "app-deps.yml": {"relock-push", "auto-merge", "update-branches", "relock-upgrade-push"},
             "app-nightly.yml": {"shots-push"},
             "app-release.yml": {"fast-forward"},
             "release.yml": {"fixture", "fast-forward"},
         }
-        tails = set()
+        devops_pin = next(iter(pins)).rsplit("@", 1)[1]
+        HARDENED = {"cli": "frappe-nix", "engine-input": "frappe-nix", "env-prefix": "FRAPPE_NIX",
+                    "install-spec": "frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools",
+                    "python": "3.14", "hardened": "true", "project": "py/frappe_nix_tools",
+                    "git-sources": "Avunu/devops-nix"}
         for wf, names in holders.items():
             doc, _ = load(wf)
             for name in names:
                 job = doc["jobs"][name]
                 installs = []
                 for s in job["steps"]:
-                    if s.get("uses", "").startswith("astral-sh/setup-uv@"):
-                        w = s.get("with", {})
-                        assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(w.get("version", ""))), (wf, name, w)
-                        assert w.get("enable-cache") == "false", (wf, name, w)
-                    run = s.get("run", "")
-                    assert not re.search(r"\buv (tool|run)\b|\buvx\b|pip install(?! -q --python)", run), (wf, name, run)
-                    if "uv --no-config pip install" in run:
+                    assert not s.get("uses", "").startswith("astral-sh/setup-uv@"), (wf, name, s)
+                    assert not re.search(r"(?m)(^|[\s;&|(])(uv|uvx|pip|pip3)\s", s.get("run", "")), (wf, name, s["run"])
+                    if s.get("uses", "").startswith(INSTALL):
                         installs.append(s)
                 assert len(installs) == (name in installers.get(wf, ())), (wf, name, len(installs))
                 for s in installs:
-                    run = s["run"]
-                    assert re.fullmatch(r"flit-core==[0-9.]+ --hash=sha256:[0-9a-f]{64}", s["env"]["FLIT_CORE"]), s["env"]
-                    for want in ("uv --no-config export -q --frozen --no-dev --no-emit-project",
-                                 "--require-hashes --no-build", "--offline --no-deps --no-build-isolation"):
-                        assert want in run, (wf, name, want)
+                    assert s["uses"].rsplit("@", 1)[1] == devops_pin, (wf, name, s["uses"])
+                    w = dict(s["with"])
+                    assert {k: w.pop(k, None) for k in HARDENED} == HARDENED, (wf, name, s["with"])
                     if wf.startswith("app-"):
-                        assert '[ "''${src,,}" != "''${ALLOWED,,}" ]' in run, (wf, name)
-                        assert '^[0-9a-f]{40}$' in run and '"https://github.com/$ALLOWED.git" "$rev"' in run, (wf, name)
-                        assert s["env"]["ALLOWED"] == "''${{ inputs.frappe-nix-repo }}", (wf, name, s["env"])
+                        assert w.pop("source") == "''${{ inputs.frappe-nix-repo }}", (wf, name, s["with"])
+                        assert w.pop("override") == "''${{ inputs.frappe-nix-override }}", (wf, name, s["with"])
                         frappe_nix_repo = on_of(wf)["workflow_call"]["inputs"]["frappe-nix-repo"]
                         assert frappe_nix_repo["default"] == "Avunu/frappe-nix", (wf, frappe_nix_repo)
-                    tails.add(run[run.index("uv --no-config export"):])
-        assert len(tails) == 1, "one install, after the source is chosen"
+                    else:
+                        assert w.pop("override") == ".", (wf, name, s["with"])
+                    # Where the engine revision is read: the integration branch's flake.lock,
+                    # never the PR's, or the pushed commit's (app-release's fast-forward).
+                    assert set(w) <= {"working-directory", "fetch-token"}, (wf, name, s["with"])
+                    if wf in ("app-deps.yml", "app-nightly.yml"):
+                        assert w["working-directory"] == "''${{ runner.temp }}/integration", (wf, name, w)
+                        fetch = job["steps"][job["steps"].index(s) - 1]
+                        assert '"repos/$REPO/contents/flake.lock?ref=$INTEGRATION"' in fetch["run"], (wf, name, fetch)
+                        assert fetch["env"]["INTEGRATION"] == "''${{ inputs.integration-branch }}", (wf, name, fetch)
+                        assert fetch.get("if") == s.get("if"), (wf, name, fetch, s)
+                    else:
+                        assert "working-directory" not in w, (wf, name, w)
 
         # The split jobs: the half that runs the app or third-party code has no write token, no
         # App and only the read secrets; the half with the token runs after it on ubuntu-latest,
@@ -380,18 +450,18 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             doc, _ = load(wf)
             plan, push = doc["jobs"][plan_name], doc["jobs"][push_name]
             assert plan["permissions"] == {"contents": "read"}, (plan_name, plan["permissions"])
-            assert secrets_of(plan) <= {"FETCH_TOKEN", "NIX_CACHE_READ_TOKEN"}, (plan_name, secrets_of(plan))
+            assert secrets_of(plan) <= {"FETCH_TOKEN", "NIX_CACHE_READ_TOKEN", "NIX_CACHE_URL"}, (plan_name, secrets_of(plan))
             assert not any(k in json.dumps(plan) for k in APP_KEY), plan_name
             assert push["needs"] == plan_name and push["runs-on"] == "ubuntu-latest", push_name
             assert secrets_of(push) <= {"APP_ID", "APP_PRIVATE_KEY"}, (push_name, secrets_of(push))
             steps = push["steps"]
             for s in steps:
                 action = s.get("uses", "").split("@")[0]
-                assert action in ("actions/checkout", "actions/download-artifact", "astral-sh/setup-uv",
+                assert action in ("actions/checkout", "actions/download-artifact", INSTALL[:-1],
                                   "actions/create-github-app-token", ""), (push_name, action)
                 for line in s.get("run", "").splitlines():
                     command = (line.split() or [""])[0]
-                    assert command not in ("nix", "attic", "frappe-shots", "yarn", "npm", "node", "bench"), (push_name, line)
+                    assert command not in ("nix", "niks3", "frappe-shots", "yarn", "npm", "node", "bench"), (push_name, line)
                     assert "relock-doctypes" not in line and "nix develop" not in line, (push_name, line)
             downloads = [s for s in steps if s.get("uses", "").startswith("actions/download-artifact@")]
             assert [s["with"]["name"] for s in downloads] == [artifact], (push_name, downloads)
@@ -435,8 +505,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         push = doc["jobs"]["relock-push"]["steps"]
         refuse = next(i for i, s in enumerate(push) if s.get("if") == "steps.moved.outputs.moved != '''")
         assert refuse < next(i for i, s in enumerate(push) if s.get("name", "").startswith("Check and apply")), push
-        decide = next(s for s in doc["jobs"]["auto-merge"]["steps"] if s.get("name") == "The decision table")
-        assert decide["env"]["MOVED"] == "''${{ steps.moved.outputs.moved }}", decide["env"]
+        verdict = next(s for s in doc["jobs"]["auto-merge"]["steps"] if s.get("id") == "verdict")
+        assert verdict["env"]["MOVED"] == "''${{ steps.moved.outputs.moved }}", verdict["env"]
         program = re.search(r"--slurpfile head \S+ '\n(.*?)'\)\"\n", moved_runs.pop(), re.S).group(1)
 
         # What the lock files say is checked in the job, before the token, by the integration
@@ -498,8 +568,18 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         ids = [s.get("id") for s in auto]
         assert auto[ids.index("locks")]["working-directory"] == ".head", auto[ids.index("locks")]
         assert "needs.relock-plan.outputs.empty == 'true'" in auto[ids.index("locks")]["if"], auto[ids.index("locks")]
-        assert decide["env"]["LOCKS"] == "''${{ steps.locks.outputs.decision }}", decide["env"]
-        assert '--relock empty --locks "$LOCKS"' in decide["run"] and '--head-sha "$HEAD_SHA"' in decide["run"], decide["run"]
+        assert verdict["env"]["LOCKS"] == "''${{ steps.locks.outputs.decision }}", verdict["env"]
+        assert 'relock="empty" locks="$LOCKS"' in verdict["run"], verdict["run"]
+        # The verdict itself is devops-nix's standards-deps-automerge, after the token, on the
+        # event's head, with what the verdict step computed before the token.
+        decide = auto[ids.index("decide")]
+        assert decide["uses"].startswith("Avunu/devops-nix/.github/actions/standards-deps-automerge@"), decide
+        assert ids.index("verdict") < ids.index("app-token") < ids.index("decide"), ids
+        assert decide["with"]["head-sha"] == "''${{ github.event.pull_request.head.sha }}", decide["with"]
+        for key in ("relock", "locks", "params"):
+            assert decide["with"][key] == f"''${{{{ steps.verdict.outputs.{key} }}}}", decide["with"]
+        assert decide["with"]["engine-repo"] == "''${{ steps.verdict.outputs.engine }}", decide["with"]
+        assert decide["with"]["moved"] == "''${{ steps.moved.outputs.moved }}", decide["with"]
 
         # Every `gh pr merge --auto` a workflow asks for names the head it was decided on.
         for path in sorted(glob.glob(".github/workflows/*.yml")):
@@ -536,7 +616,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         for name in ("auto-merge", "update-branches"):
             assert set(own[name]["secrets"]) == {"APP_ID", "APP_PRIVATE_KEY"}, own[name]
 
-        from frappe_nix_tools.ci import relock as relock_mod
+        from standards_core.ci import relock as relock_mod
+        from frappe_nix_tools.product import PRODUCT
 
         def jq_moved(base, head):
             with tempfile.TemporaryDirectory() as tmp:
@@ -566,7 +647,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             ({"nodes": {"root": {}}, "root": "root"}, lock()),
         ]
         for base, head in cases:
-            want = relock_mod.moved_inputs(json.dumps(base), json.dumps(head))
+            want = relock_mod.moved_inputs(PRODUCT, json.dumps(base), json.dumps(head))
             assert jq_moved(base, head) == want, (base, head, want)
         assert jq_moved(lock(), lock(fn="b", profile="q")) == ["frappe-nix", "standards-profile"]
         assert jq_moved(lock(), lock(owner="attacker")) == ["frappe-nix"]

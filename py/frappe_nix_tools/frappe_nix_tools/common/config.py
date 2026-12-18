@@ -70,6 +70,7 @@ MODULES = (
 	"demo",
 	"test-utils",
 	"docs-site",
+	"claude-code",
 )
 # §8.2's "Needs" column.
 NEEDS: dict[str, tuple[str, ...]] = {

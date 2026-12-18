@@ -655,8 +655,11 @@ PY
 
   expect 0 "$WORK/parallel-down-a.log" dev "$a" frappe-test --down
   expect 0 "$WORK/parallel-down-b.log" dev "$b" frappe-test --down
-  [ "$(python3 "$FN/lib/port-lease.py" who "$(jq -r .web <<< "$ja")")" = "$(jq -r .web <<< "$ja"): free" ] \
-    || fail "A's web port is still held after frappe-test --down"
+  # The dev shell prints its banner on stdout too: match who's own line.
+  local who_a
+  who_a="$(dev "$a" frappe-nix-ports who "$(jq -r .web <<< "$ja")")"
+  grep -qxF "$(jq -r .web <<< "$ja"): free" <<< "$who_a" \
+    || fail "A's web port is still held after frappe-test --down: $who_a"
   ok "down, each bench's lease is gone with it"
 
   group "a port held outside frappe-nix"
@@ -720,15 +723,18 @@ cmd_report_ports() {
 }
 
 # After a failure, outside any shell: every ports.json left on this host's
-# runtime directories, and who holds each of its ports, into $WORK/ports/.
+# runtime directories, and who holds each of its ports (frappe-nix-ports who,
+# in the dev shell of the checkout that wrote it), into $WORK/ports/.
 cmd_collect_ports() {
-  local out="$WORK/ports" f n=0 port
+  local out="$WORK/ports" f n=0 port root
   mkdir -p "$out"
   while IFS= read -r f; do
     n=$((n + 1))
     cp "$f" "$out/ports-$n.json"
+    root="$(jq -r '.root // empty' "$f")"
+    [ -d "$root" ] || { echo "$root: gone" > "$out/who-$n.txt"; continue; }
     for port in $(jq -r '[.web, .mailpit_smtp, .mailpit_ui, .mailpit_pop3] | map(select(. != null)) | .[]' "$f"); do
-      echo "$port: $(python3 "$FN/lib/port-lease.py" who "$port")"
+      echo "$port: $(dev "$root" frappe-nix-ports who "$port" 2>&1)"
     done >> "$out/who-$n.txt"
   done < <(find /tmp "${XDG_RUNTIME_DIR:-/nonexistent}" -maxdepth 3 -path '*/frappe-nix/ports.json' 2> /dev/null)
   echo "collect-ports: $n ports.json into $out"

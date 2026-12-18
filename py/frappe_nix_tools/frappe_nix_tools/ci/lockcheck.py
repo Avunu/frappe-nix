@@ -55,13 +55,12 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from packaging.version import InvalidVersion, Version
+from standards_core.ci.relock import OK, REJECT, REVIEW, Verification
 
 from frappe_nix_tools.ci import npmrange
 from frappe_nix_tools.common import data_path
 from frappe_nix_tools.common.repo import NO_AUTO_MAINTENANCE
 from frappe_nix_tools.common.report import ConfigError, EnvError
-
-OK, REVIEW, REJECT = "ok", "needs-review", "reject"
 
 UV_LOCK = "nix/uv.lock"
 NODE_LOCKS = "nix/node-locks/"
@@ -74,19 +73,8 @@ _HASH = re.compile(r"[0-9a-f]{64}")
 _STAMP_KEYS = frozenset({"package.json", "yarn.lock", "forced"})
 
 
-@dataclass
-class Result:
-	rejects: list[str] = field(default_factory=list)
-	reviews: list[str] = field(default_factory=list)
-
-	def decision(self) -> str:
-		if self.rejects:
-			return REJECT
-		return REVIEW if self.reviews else OK
-
-	def reasons(self) -> list[str]:
-		lines = [f"reject: {r}" for r in self.rejects] + [f"needs-review: {r}" for r in self.reviews]
-		return list(dict.fromkeys(lines))
+# What verify finds: standards-core's ``ci verify-relock`` prints and acts on it.
+Result = Verification
 
 
 # --- shared with rolloutpatch.py --------------------------------------------------------

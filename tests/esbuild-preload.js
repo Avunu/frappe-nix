@@ -688,6 +688,73 @@ check(
   ["a.bundle.AbC123.js", "a.bundle.A_b-C9xY.css", "a.bundle.min.js", "a.bundle.AbC123.map"].map((name) => vr.BUNDLE.test(name))
 );
 
+// Sass's include paths, with pnpm's hidden hoist: the shape of frappe's
+// sass_options.js over one pnpm app and one yarn app. A pnpm app's
+// node_modules/.pnpm/node_modules is searched after frappe's own paths; a yarn
+// app has no .pnpm, and a file other than frappe's esbuild.js is left alone.
+const sassRoot = path.join(root, "sassbench");
+const swrite = (rel, text) => {
+  fs.mkdirSync(path.dirname(path.join(sassRoot, rel)), { recursive: true });
+  fs.writeFileSync(path.join(sassRoot, rel), text);
+};
+swrite("apps/pnpm_app/node_modules/.pnpm/node_modules/@carbon/styles/index.scss", "$x: 1;\n");
+swrite("apps/yarn_app/node_modules/left-pad/index.scss", "$y: 1;\n");
+swrite(
+  "esbuild/sass_options.js",
+  `const path = require("path");
+const apps = ["pnpm_app", "yarn_app"].map((app) => path.resolve(__dirname, "..", "apps", app));
+module.exports = {
+  includePaths: [...apps.map((app) => path.resolve(app, "node_modules")), ...apps],
+  quietDeps: true,
+  importer: function (url) {
+    return { file: url };
+  },
+};
+`
+);
+swrite("esbuild/plain_options.js", "module.exports = { quietDeps: true };\n");
+const sassDriver = `const path = require("path");
+const opts = require("./sass_options");
+const plain = require("./plain_options");
+const rel = (p) => path.relative(path.join(__dirname, ".."), p);
+console.log(JSON.stringify({
+  includePaths: opts.includePaths.map(rel),
+  quietDeps: opts.quietDeps,
+  importer: typeof opts.importer,
+  plainKeys: Object.keys(plain),
+}));
+`;
+swrite("esbuild/esbuild.js", sassDriver);
+swrite("esbuild/other.js", sassDriver);
+const sassRun = (script) =>
+  JSON.parse(
+    execFileSync(process.execPath, ["--require", preload, script], {
+      cwd: sassRoot,
+      env: process.env,
+      encoding: "utf8",
+    })
+  );
+const pnpmSass = sassRun("esbuild/esbuild.js");
+const otherSass = sassRun("esbuild/other.js");
+check(
+  "a pnpm app's hidden hoist is searched after frappe's own paths, and a yarn app adds nothing",
+  [
+    "apps/pnpm_app/node_modules",
+    "apps/yarn_app/node_modules",
+    "apps/pnpm_app",
+    "apps/yarn_app",
+    "apps/pnpm_app/node_modules/.pnpm/node_modules",
+  ],
+  pnpmSass.includePaths
+);
+check("the other options are frappe's", [true, "function"], [pnpmSass.quietDeps, pnpmSass.importer]);
+check(
+  "a file other than frappe's esbuild.js gets frappe's paths unchanged",
+  ["apps/pnpm_app/node_modules", "apps/yarn_app/node_modules", "apps/pnpm_app", "apps/yarn_app"],
+  otherSass.includePaths
+);
+check("options with no includePaths are returned as they are", ["quietDeps"], pnpmSass.plainKeys);
+
 fs.rmSync(root, { recursive: true, force: true });
 console.log("");
 if (fails) {

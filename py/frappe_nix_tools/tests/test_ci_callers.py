@@ -90,9 +90,13 @@ class TestGates(CallerCase):
 			self.assertRegex(
 				job["uses"], rf"^Avunu/frappe-nix/\.github/workflows/app-{gate}\.yml@[0-9a-f]{{40}}$"
 			)
-			# test's own test-report job comments on the pull request.
-			comments = "write" if gate == "test" else "read"
-			self.assertEqual(job["permissions"], {"contents": "read", "pull-requests": comments})
+			# test's own test-report job comments on the pull request, and its test job pushes to
+			# a niks3 binary cache with its OIDC token (S15).
+			if gate == "test":
+				expected = {"contents": "read", "pull-requests": "write", "id-token": "write"}
+			else:
+				expected = {"contents": "read", "pull-requests": "read"}
+			self.assertEqual(job["permissions"], expected)
 			self.assertEqual(job["with"]["integration-branch"], "develop")
 		for name in ("pr-policy", "release", "deps", "nightly", "assets"):
 			self.assertIn(f"{WORKFLOWS}/{name}.yml", files)
@@ -163,6 +167,40 @@ class TestGates(CallerCase):
 		self.assertEqual(release["with"]["release-branch"], "")
 		self.assertEqual(on(files[f"{WORKFLOWS}/ci.yml"])["push"]["branches"], ["main"])
 		self.assertIn("refs/tags/v", files[f"{WORKFLOWS}/assets.yml"]["jobs"]["assets"]["if"])
+
+
+# The callers of the workflows that take `nix-cache`, and those whose workflow pushes to it.
+CACHE_CALLERS = {"ci.yml": "test", "nightly.yml": "nightly", "deps.yml": "deps"}
+CACHE_PUSHERS = {("ci.yml", "test"), ("nightly.yml", "nightly")}
+
+
+class TestBinaryCache(CallerCase):
+	"""The callers of the workflows that take ``nix-cache`` pass the cache's variables and
+	secrets (S15); those whose workflow pushes to a niks3 cache grant ``id-token: write``,
+	without which GitHub refuses to start the run, and only those."""
+
+	def test_the_cache_inputs_and_secrets(self) -> None:
+		files = self.render()
+		for name, job_name in CACHE_CALLERS.items():
+			with self.subTest(caller=name):
+				job = files[f"{WORKFLOWS}/{name}"]["jobs"][job_name]
+				self.assertEqual(job["with"]["nix-cache"], "${{ vars.FRAPPE_NIX_CACHE || '' }}")
+				self.assertEqual(job["with"]["nix-cache-key"], "${{ vars.FRAPPE_NIX_CACHE_KEY || '' }}")
+				self.assertEqual(job["secrets"]["NIX_CACHE_URL"], "${{ secrets.FRAPPE_NIX_CACHE_URL }}")
+				self.assertEqual(
+					job["secrets"]["NIX_CACHE_READ_TOKEN"], "${{ secrets.FRAPPE_NIX_CACHE_READ_TOKEN }}"
+				)
+
+	def test_only_the_pushers_grant_id_token(self) -> None:
+		files = self.render()
+		for path, doc in files.items():
+			for job_name, job in (doc.get("jobs") or {}).items():
+				granted = (job.get("permissions") or {}).get("id-token")
+				with self.subTest(caller=path, job=job_name):
+					if (Path(path).name, job_name) in CACHE_PUSHERS:
+						self.assertEqual(granted, "write")
+					else:
+						self.assertIsNone(granted)
 
 
 class TestFork(CallerCase):
@@ -442,12 +480,13 @@ class TestDependabot(CallerCase):
 		self.assertEqual(files[".github/zizmor.yml"]["rules"]["dependabot-cooldown"]["config"]["days"], 5)
 		self.assertEqual(files[".github/dependabot.yml"]["updates"][0]["cooldown"]["default-days"], 5)
 
-	def test_plain_recommended_is_seven_days_and_the_pinned_snapshot_three(self) -> None:
-		# Plain recommended is the newest snapshot, recommended@2.10. An app that pins recommended@1.0
-		# keeps the three days that snapshot shipped with. The prefixes are the template's (spec §2.17):
+	def test_plain_recommended_and_the_named_snapshot_are_seven_days(self) -> None:
+		# Plain recommended is the newest snapshot. On standards-core's rolling channel a named
+		# snapshot (the org profile's extends = "recommended@1.0") resolves to the newest too
+		# (G14), so both get its seven days. The prefixes are the template's (spec §2.17):
 		# fix(deps) for nix, github-actions, pre-commit and gitsubmodule, npm devDependencies on chore(deps).
 		pinned = self.render()
-		self.assertEqual(pinned[".github/dependabot.yml"]["updates"][0]["cooldown"]["default-days"], 3)
+		self.assertEqual(pinned[".github/dependabot.yml"]["updates"][0]["cooldown"]["default-days"], 7)
 		self.base = self.base.replace('profile = "./.standards-profile"', 'profile = "recommended"')
 		plain = self.render()
 		self.assertEqual(plain[".github/dependabot.yml"]["updates"][0]["cooldown"]["default-days"], 7)

@@ -70,7 +70,7 @@ let
   # The port each service ends up with is decided at `devenv up`, not here:
   # devenv's port allocator is the identity under its flake integration, so
   # what this module evaluates is the *preferred* port, where the lease
-  # (lib/port-lease.py, the frappe-ports process) starts looking. On a free
+  # (devops-nix's lib.portLease, the frappe-ports process) starts looking. On a free
   # port that is the port. On a taken one an app-mode bench moves up to
   # ports.span ports along, and a bench-mode one, whose web port is committed,
   # refuses (ports.strict). App mode also salts a linked worktree's offset with
@@ -2556,6 +2556,7 @@ in
         scripts = import ../lib/scripts.nix {
           inherit lib pkgs;
           base = inputs.devops-nix.lib;
+          coreRev = inputs.devops-nix.rev or null;
           inherit (benchInfra) appsWithNode;
           benchBin = "${pythonEnvs.devPythonEnv}/bin/bench";
           secrets = secretsTools;
@@ -2626,6 +2627,7 @@ in
         standardsOutputs = import ../lib/standards/outputs.nix {
           inherit pkgs;
           base = inputs.devops-nix.lib;
+          coreRev = inputs.devops-nix.rev or null;
         };
 
         # The object-store half of `bench restore`: devops-nix's backup
@@ -3184,122 +3186,111 @@ in
               wait_s=$((_up > 60 ? _up - 30 : 30))
             '';
 
-            # Runtime port leases (lib/port-lease.py). The frappe-ports process
-            # claims nginx's and Mailpit's ports host-wide before anything binds
-            # them and holds the claims for as long as the bench runs, moving
-            # past a taken one in app mode; nginx, Mailpit and frappe:config
-            # start after it and read ports.json. Every bench gets one: two
-            # copies of one app (CI legs on one host, two clones) hash to the
-            # same ports, and without the lease the second's nginx failed to
-            # bind while its readiness check answered from the first's.
-            portLease = rec {
-              tool = import ../lib/port-lease.nix { inherit pkgs; };
-              dir = "${runtime}/frappe-nix";
-              file = "${dir}/ports.json";
-              # Whether the lease is up: ports.json is there and its holder
-              # still holds ports.lock (lib/port-lease-ready.sh). The one check
-              # the frappe-ports probe, frappe:config's wait and the check
-              # before `devenv up` share. A shell test and a flock, not `tool
-              # ready`: those poll it several times a second per bench, and
-              # `ready` was a Python start-up each that asked the holder for
-              # its identity, seconds apiece on the loaded CI host (the tool
-              # runs isolated now; lib/port-lease.nix says why).
-              readyTool = import ../lib/port-lease-ready.nix { inherit pkgs; };
-              ready = "${lib.getExe readyTool} ${lib.escapeShellArg runtime}";
-              # Ours, beside the bench name: DEVENV_RUNTIME is a hash of this
-              # checkout's path, so two copies of one bench differ here. nginx
-              # answers it at /__frappe_nix/bench, which is how frappe-test
-              # knows the web port it found is this bench's.
-              benchId = "${cfg.name}/${baseNameOf runtime}";
-              # KEY/LABEL=HOST:PORT, preferred. KEY is the ports.json key, LABEL
-              # what the messages call it (the old check's names).
-              wants = [
-                "web/${if sockets then "nginx" else "web"}=127.0.0.1:${toString webPort}"
-              ]
-              ++ lib.optionals mailpitEnabled (
-                [
-                  "mailpit_smtp/mailpit-smtp=${mp.host}:${toString config.processes.mailpit.ports.smtp.value}"
-                  "mailpit_ui/mailpit-ui=${mp.host}:${toString config.processes.mailpit.ports.ui.value}"
-                ]
-                ++ lib.optional mp.pop3.enable "mailpit_pop3/mailpit-pop3=${mp.host}:${toString config.processes.mailpit.ports.pop3.value}"
-              );
-              # Strict unless this bench may move (ports.strict). With sockets
-              # off the ports are on the processes' command lines, fixed at
-              # evaluation, so they cannot move whatever the option says.
-              strictDefault =
-                if !sockets then
-                  true
-                else if cfg.ports.strict != null then
-                  cfg.ports.strict
-                else
-                  !appMode;
-              # `hold`, checking (`"" "--dry-run"`) or holding (`"exec " ""`):
-              # FRAPPE_NIX_STRICT_PORTS is read when `devenv up` runs. 1 makes
-              # any bench strict; 0 lets an app-mode bench move (bench mode
-              # moves only through the option, spec §5.12).
-              hold = prefix: mode: ''
-                _frappe_nix_strict=${lib.optionalString strictDefault "--strict"}
-                case "''${FRAPPE_NIX_STRICT_PORTS:-}" in
-                  1 | true | yes) _frappe_nix_strict=--strict ;;
-                  0 | false | no) ${if appMode && sockets then "_frappe_nix_strict=" else ":"} ;;
-                esac
-                ${prefix}${lib.getExe tool} hold ${mode} $_frappe_nix_strict ${
-                  lib.concatStringsSep " " (
+            # Runtime port leases (devops-nix's lib.portLease). The frappe-ports
+            # process claims nginx's and Mailpit's ports host-wide before
+            # anything binds them and holds the claims for as long as the bench
+            # runs, moving past a taken one in app mode; nginx, Mailpit and
+            # frappe:config start after it and read ports.json. Every bench gets
+            # one: two copies of one app (CI legs on one host, two clones) hash
+            # to the same ports, and without the lease the second's nginx failed
+            # to bind while its readiness check answered from the first's.
+            #
+            # What the module reads: `tool` (frappe-nix-port-lease) and
+            # `readyTool` (frappe-nix-lease-ready, the shell check the
+            # frappe-ports probe, frappe:config's wait and the check before
+            # `devenv up` share: a flock, not a Python start-up, since those
+            # poll it several times a second per bench); `dir`, `file`; `ready`;
+            # `hold { exec, dryRun }`; `command` (frappe-nix-ports); `read KEY`.
+            portLease =
+              let
+                # Ours, beside the bench name: DEVENV_RUNTIME is a hash of this
+                # checkout's path, so two copies of one bench differ here. nginx
+                # answers it at /__frappe_nix/bench, which is how frappe-test
+                # knows the web port it found is this bench's.
+                benchId = "${cfg.name}/${baseNameOf runtime}";
+                # ports.base pins the web port, unless ports.strict says otherwise.
+                pinned = cfg.ports.base != null && cfg.ports.strict == null;
+                lease = inputs.devops-nix.lib.portLease.mk {
+                  inherit pkgs runtime;
+                  product = "frappe-nix";
+                  noun = "bench";
+                  # frappe_nix_tools' devshell.bench_id() reads ports.json's bench_id.
+                  idField = "bench_id";
+                  holder = "frappe-ports";
+                  # `who` asks nginx which bench answers there.
+                  probePath = "/__frappe_nix/bench";
+                  id = benchId;
+                  inherit (cfg) name;
+                  root = config.devenv.root;
+                  span = cfg.ports.span;
+                  # Strict unless this bench may move (ports.strict). With sockets
+                  # off the ports are on the processes' command lines, fixed at
+                  # evaluation, so they cannot move whatever the option says.
+                  strict =
+                    if !sockets then
+                      true
+                    else if cfg.ports.strict != null then
+                      cfg.ports.strict
+                    else
+                      !appMode;
+                  # Read when `devenv up` runs: 1 makes any bench strict; 0 lets
+                  # an app-mode bench move (bench mode moves only through the
+                  # option, spec §5.12).
+                  strictVariable = "FRAPPE_NIX_STRICT_PORTS";
+                  relaxable = appMode && sockets;
+                  pins = lib.optional pinned "web";
+                  pinHints = lib.optionals pinned [
+                    "The web port is frappe-nix.ports.base (${toString cfg.ports.base}), which FRAPPE_NIX_PORT_OFFSET"
+                    "does not move: change ports.base in flake.nix for that one."
+                  ];
+                  # The FRAPPE_NIX_PORT_OFFSET hint, in app mode only: bench mode
+                  # ignores the variable (portOffsetOf), its offset is committed.
+                  hints =
+                    if appMode then
+                      [
+                        "Pick other ports for this shell (offset now ${toString portOffset}, 0 to 899):"
+                        "  FRAPPE_NIX_PORT_OFFSET=<n> nix develop --no-pure-eval   (or direnv reload)"
+                      ]
+                    else
+                      [ "Pick other ports for this bench: change ports.offset (or ports.base) in flake.nix." ];
+                  render = lib.optional sockets {
+                    template = config.services.nginx.configFile;
+                    out = "${runtime}/frappe-nix/nginx.conf";
+                  };
+                  # The preferred ports. `key` is the ports.json key, `label`
+                  # what the messages call it.
+                  wants = [
+                    {
+                      key = "web";
+                      label = if sockets then "nginx" else "web";
+                      port = webPort;
+                    }
+                  ]
+                  ++ lib.optionals mailpitEnabled (
                     [
-                      "--runtime ${lib.escapeShellArg runtime}"
-                      "--bench-id ${lib.escapeShellArg benchId}"
-                      "--name ${lib.escapeShellArg cfg.name}"
-                      "--root ${lib.escapeShellArg config.devenv.root}"
-                      "--span ${toString cfg.ports.span}"
+                      {
+                        key = "mailpit_smtp";
+                        label = "mailpit-smtp";
+                        inherit (mp) host;
+                        port = config.processes.mailpit.ports.smtp.value;
+                      }
+                      {
+                        key = "mailpit_ui";
+                        label = "mailpit-ui";
+                        inherit (mp) host;
+                        port = config.processes.mailpit.ports.ui.value;
+                      }
                     ]
-                    # The FRAPPE_NIX_PORT_OFFSET hint, in app mode only: bench
-                    # mode ignores the variable (portOffsetOf).
-                    ++ lib.optional appMode "--offset ${toString portOffset}"
-                    # ports.base pins the web port, unless ports.strict says otherwise.
-                    ++ lib.optionals (cfg.ports.base != null && cfg.ports.strict == null) [
-                      "--base ${toString cfg.ports.base}"
-                      "--pin web"
-                    ]
-                    ++ lib.optional sockets "--render ${lib.escapeShellArg "${config.services.nginx.configFile}=${dir}/nginx.conf"}"
-                    ++ map lib.escapeShellArg wants
-                  )
-                }'';
-              # `frappe-nix-ports`: the leased ports while the bench runs, else
-              # the preferred ones (exit 3).
-              command = pkgs.writeShellApplication {
-                name = "frappe-nix-ports";
-                text = ''
-                  lease=${lib.getExe tool}
-                  case "''${1:-}" in
-                    who)
-                      shift
-                      exec "$lease" who "$@"
-                      ;;
-                    --path)
-                      echo ${lib.escapeShellArg file}
-                      ;;
-                    -h | --help)
-                      echo "usage: frappe-nix-ports [--json | KEY]          the ports this bench serves on (exit 3: not up)"
-                      echo "       frappe-nix-ports who PORT [--host HOST]  which bench, or what, holds PORT"
-                      echo "       frappe-nix-ports --path                  where ports.json is"
-                      ;;
-                    *)
-                      exec "$lease" show --runtime ${lib.escapeShellArg runtime} ${
-                        lib.concatMapStringsSep " " (
-                          w:
-                          let
-                            m = builtins.match "([a-z0-9_]+)/[^=]*=.*:([0-9]+)" w;
-                          in
-                          lib.escapeShellArg "--preferred=${builtins.elemAt m 0}=${builtins.elemAt m 1}"
-                        ) wants
-                      } "$@"
-                      ;;
-                  esac
-                '';
-              };
-              # KEY's leased port, as a command substitution in a wrapper or a probe.
-              read = key: "$(${pkgs.jq}/bin/jq -er '.${key}' ${lib.escapeShellArg file})";
-            };
+                    ++ lib.optional mp.pop3.enable {
+                      key = "mailpit_pop3";
+                      label = "mailpit-pop3";
+                      inherit (mp) host;
+                      port = config.processes.mailpit.ports.pop3.value;
+                    }
+                  );
+                };
+              in
+              lease // { inherit benchId; };
 
             redisCli =
               "${config.services.redis.package}/bin/redis-cli "
@@ -4053,7 +4044,7 @@ in
               # after this. Not under the native manager, which has no `before`.
               (lib.mkIf (config.process.manager.implementation != "native") ''
                 if ! ${portLease.ready}; then
-                  ${portLease.hold "" "--dry-run"} || exit 1
+                  ${portLease.hold { dryRun = true; }} || exit 1
                   # A fresh start: the last run's readiness latches go (`latched`).
                   ${pkgs.coreutils}/bin/rm -rf ${lib.escapeShellArg latchDir}
                 fi
@@ -4241,10 +4232,10 @@ in
               in
               {
                 # The bench's TCP ports, leased before anything binds them and
-                # held until it stops (portLease, lib/port-lease.py). Nothing to
+                # held until it stops (portLease, devops-nix's lib.portLease). Nothing to
                 # wait for: it is the first thing that runs.
                 frappe-ports = {
-                  exec = startStamp "frappe-ports" + portLease.hold "exec " "";
+                  exec = startStamp "frappe-ports" + portLease.hold { exec = true; };
                   # Not the file alone: one a killed holder left behind would
                   # pass before this holder has written its own. Latched
                   # (`latched`): nginx and Mailpit read it long after it passed.
@@ -4416,21 +4407,26 @@ in
               }
               // lib.optionalAttrs mailpitEnabled {
                 mailpit = {
-                  # devenv's command, on the ports frappe-ports leased.
+                  # devops-nix's lib.mailpit, on the ports frappe-ports leased:
+                  # devenv's own command takes its ports at evaluation.
                   exec = lib.mkForce (
-                    lib.concatStringsSep " " (
-                      [
-                        (startStamp "mailpit" + "exec ${config.services.mailpit.package}/bin/mailpit")
-                        ''--db-file "$DEVENV_STATE/mailpit/db.sqlite3"''
-                        ''--listen "${mp.host}:${portLease.read "mailpit_ui"}"''
-                        ''--smtp "${mp.host}:${portLease.read "mailpit_smtp"}"''
-                      ]
-                      ++ lib.optionals mp.pop3.enable [
-                        ''--pop3 "${mp.host}:${portLease.read "mailpit_pop3"}"''
-                        "--pop3-auth-file ${mailpitPop3Auth}"
-                      ]
-                      ++ map lib.escapeShellArg config.services.mailpit.additionalArgs
-                    )
+                    startStamp "mailpit"
+                    + inputs.devops-nix.lib.mailpit.command {
+                      inherit pkgs;
+                      inherit (config.services.mailpit) package;
+                      database = "$DEVENV_STATE/mailpit/db.sqlite3";
+                      ui = "${mp.host}:${portLease.read "mailpit_ui"}";
+                      smtp = "${mp.host}:${portLease.read "mailpit_smtp"}";
+                      pop3 =
+                        if mp.pop3.enable then
+                          {
+                            listen = "${mp.host}:${portLease.read "mailpit_pop3"}";
+                            authFile = mailpitPop3Auth;
+                          }
+                        else
+                          null;
+                      extraArgs = config.services.mailpit.additionalArgs;
+                    }
                   );
                   after = [ "devenv:processes:frappe-ports" ];
                   # Everything that can send mail waits for the catcher, and

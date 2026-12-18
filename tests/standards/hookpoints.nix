@@ -62,6 +62,7 @@ let
   inherit (pkgs.stdenv.hostPlatform) system;
   inherit (inputs) devops-nix;
   base = devops-nix.lib;
+  coreRev = devops-nix.rev or null;
 
   version = lib.removeSuffix "\n" (builtins.readFile ../../version.txt);
 
@@ -74,6 +75,7 @@ let
         lib
         pkgs
         base
+        coreRev
         appMode
         scriptsDir
         ;
@@ -118,15 +120,15 @@ let
   ];
 
   fixtureTools = import ../../lib/standards/outputs.nix {
-    inherit pkgs base;
+    inherit pkgs base coreRev;
     toolsDir = ./fixtures/tools;
   };
-  realTools = import ../../lib/standards/outputs.nix { inherit pkgs base; };
+  realTools = import ../../lib/standards/outputs.nix { inherit pkgs base coreRev; };
   # A tool named like an output frappe-nix already has (frappe-init) is refused.
   toolClash = builtins.tryEval (
     builtins.attrNames
       (import ../../lib/standards/outputs.nix {
-        inherit pkgs base;
+        inherit pkgs base coreRev;
         toolsDir = ./fixtures/tools-clash;
       }).packages
   );

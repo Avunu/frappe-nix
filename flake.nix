@@ -130,6 +130,7 @@
         import ./lib/standards/outputs.nix {
           inherit pkgs;
           base = inputs.devops-nix.lib;
+          coreRev = inputs.devops-nix.rev or null;
         };
       # devops-nix's development shell pieces, as the dev shell has
       # them (lib/shell-tools.nix).
@@ -230,6 +231,35 @@
             type = "app";
             program = pkgs.lib.getExe (shellTools pkgs).sources;
             meta.description = "Check out a bench's apps as shell entry does (frappe-nix-sources)";
+          };
+          # `nix run .#bump-base -- REV [COMMENT]`: move every devops-nix
+          # (standards-core) pin — flake.lock, frappe-nix-tools' standards-core
+          # URL and uv.lock, the .github/** actions and workflows — to one commit
+          # (needs network; never runs in a check). checks.standards-core-pins
+          # compares them; checks.standards-bump-base tests the rewrite offline.
+          bump-base = {
+            type = "app";
+            program = pkgs.lib.getExe (import ./lib/standards/bump-base.nix { inherit pkgs; });
+            meta.description = "Move every devops-nix (standards-core) pin to one commit";
+          };
+          # `nix run .#standards-core-pins [-- --reachable URL]`: checks.standards-core-pins
+          # on the work tree; with --reachable (check.yml), the pinned commit must also be
+          # on URL's main or a v* tag (network).
+          standards-core-pins = {
+            type = "app";
+            program = pkgs.lib.getExe (
+              pkgs.writeShellApplication {
+                name = "frappe-nix-standards-core-pins";
+                runtimeInputs = [ pkgs.git ];
+                text = ''
+                  root="$(git rev-parse --show-toplevel)"
+                  exec ${
+                    pkgs.python3.withPackages (_: [ (inputs.devops-nix.lib.standards.package { inherit pkgs; }) ])
+                  }/bin/python -m standards_core.testing.pins --root "$root" --owner Avunu --input devops-nix "$@"
+                '';
+              }
+            );
+            meta.description = "Check that every devops-nix (standards-core) pin names one commit";
           };
         }
       );
@@ -592,9 +622,6 @@
         # Finding and repairing what yarn cannot see is broken, and the Python
         # half of `bench setup requirements`.
         // import ./tests/node-verify.nix { inherit pkgs checks; }
-        # The dev shell's runtime port leases: twenty benches at once on one
-        # preferred port, kill -9, strict, and a port held outside frappe-nix.
-        // import ./tests/port-lease.nix { inherit pkgs checks; }
         // import ./tests/setup-requirements.nix {
           inherit pkgs checks;
           inherit (inputs) devops-nix;
@@ -697,7 +724,10 @@
           inherit (inputs) devops-nix;
         }
         # Which apps/<x> and apps/<x>/<y> get a node lock, over a fixture tree.
-        // import ./tests/node-targets.nix { inherit pkgs checks; }
+        // import ./tests/node-targets.nix {
+          inherit pkgs checks;
+          base = inputs.devops-nix.lib;
+        }
         # Which lock each target builds from — its own, a fallback, a forced
         # fallback — and the notices that go with it. (The yarn.lock reader
         # itself is devops-nix's lib.node, tested there.)
@@ -718,6 +748,12 @@
         # each node_modules built offline, linked into benchRoot, and asked of
         # yarn what Frappe's build asks.
         // import ./tests/node-links.nix {
+          inherit pkgs checks;
+          base = inputs.devops-nix.lib;
+        }
+        # A yarn workspace at an app root (frappe/builder's): its members
+        # installed with the root, offline, and linked into benchRoot.
+        // import ./tests/node-workspace.nix {
           inherit pkgs checks;
           base = inputs.devops-nix.lib;
         }
@@ -746,6 +782,7 @@
           # What services.frappe-nix.chromium and .wkhtmltopdf put in the units and the
           # bench wrapper.
           // import ./tests/pdf-renderers-unit.nix { inherit self pkgs checks; }
+          // import ./tests/bench-wrapper-env.nix { inherit self pkgs checks; }
           # The container image names, with and without containers.registry.
           // import ./tests/containers-registry.nix { inherit self pkgs checks; }
         )

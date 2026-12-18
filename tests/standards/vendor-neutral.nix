@@ -7,6 +7,9 @@
 #                             tests/ and fixtures/ included),
 #                             templates/app/**, the repo-policy defaults and the
 #                             reusable app-*.yml and fleet-audit.yml workflows.
+#                             Not data/frappe-apps.json: the generated catalog of
+#                             every vendor's public Marketplace apps, which names
+#                             their publishers as data, not as defaults.
 #                             Then each planted variant must fail, naming its file
 #                             and line, so the scan can't go blind unnoticed.
 #   standards-docs            the docs index is titled "App standards and quality
@@ -24,7 +27,7 @@ let
   root = ../..;
   scoped = lib.fileset.toSource {
     inherit root;
-    fileset = lib.fileset.unions [
+    fileset = lib.fileset.difference (lib.fileset.unions [
       (root + "/py/frappe_nix_tools/frappe_nix_tools")
       (root + "/lib")
       (root + "/templates/app")
@@ -32,7 +35,7 @@ let
       (lib.fileset.fileFilter (f: lib.hasPrefix "app-" f.name || f.name == "fleet-audit.yml") (
         root + "/.github/workflows"
       ))
-    ];
+    ]) (root + "/py/frappe_nix_tools/frappe_nix_tools/data/frappe-apps.json");
   };
   docs = lib.fileset.toSource {
     inherit root;

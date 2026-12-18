@@ -3,6 +3,13 @@ name: app-test
 # The `test` gate (docs/app-standards/ci.md, spec §4.2), reusable: the caller job is
 # named `ci`, so the check reads `ci / test`. One Nix dev-shell entry runs
 # `frappe-test --ci`, which turns on exactly the stages whose modules are on (§5.1).
+#
+# The binary cache (spec S15, `nix-cache`): with `niks3:<audience>`, `test` pushes to the cache
+# on the integration branch's pushes and schedules, authenticated by the job's GitHub OIDC token,
+# so the job asks for `id-token: write`. A reusable workflow's job gets only what its caller
+# grants, and asking for more stops the run before it starts: the caller's `test` job grants
+# `id-token: write` whatever `nix-cache` is. The cache refuses a token from any other ref or
+# event, so a pull request's run can read the cache but never write it.
 
 on:
   workflow_call:
@@ -17,7 +24,13 @@ on:
         type: string
         default: develop
       nix-cache:
-        description: '"", "cachix:<name>" or "attic:<endpoint>/<cache>"'
+        description: '"", "cachix:<name>" or "niks3:<audience>" (spec S15)'
+        type: string
+        default: ""
+      nix-cache-key:
+        description: >-
+          niks3: the cache's public key, `<name>:<base64>`; empty when the app's flake
+          nixConfig already lists it
         type: string
         default: ""
       test-timeout-minutes:
@@ -35,7 +48,13 @@ on:
         default: '["ubuntu-latest"]'
     secrets:
       NIX_CACHE_TOKEN:
-        description: write; used only on pushes and schedules of the integration branch
+        description: cachix only, write; used only on pushes and schedules of the integration branch
+        required: false
+      NIX_CACHE_URL:
+        description: >-
+          niks3: the cache's URL, which is its read credential (the caller's
+          FRAPPE_NIX_CACHE_URL); empty when the app's flake nixConfig already lists it. A push
+          needs it.
         required: false
       NIX_CACHE_READ_TOKEN:
         required: false
@@ -60,6 +79,7 @@ jobs:
     permissions:
       contents: read # the checkout
       pull-requests: read # the dispatch guard looks up the open PR
+      id-token: write # niks3: the push to the binary cache (S15); the caller must grant it too
     defaults:
       run:
         shell: bash
@@ -111,8 +131,8 @@ jobs:
         with:
           determinate: false
 
-      # The binary cache (spec S15): none, cachix:<name> or attic:<endpoint>/<cache>. Only a
-      # push or schedule on the integration branch ever sees the write token.
+      # The binary cache (spec S15): none, cachix:<name> or niks3:<audience>. Only a push or
+      # schedule on the integration branch ever sees cachix's write token or pushes to niks3.
       - id: cache
         name: Binary cache and private sources
         env:
@@ -124,13 +144,8 @@ jobs:
           case "$CACHE" in
             "") echo "kind=none" >> "$GITHUB_OUTPUT" ;;
             cachix:*) echo "kind=cachix" >> "$GITHUB_OUTPUT"; echo "name=${CACHE#cachix:}" >> "$GITHUB_OUTPUT" ;;
-            attic:*/*)
-              rest="${CACHE#attic:}"
-              echo "kind=attic" >> "$GITHUB_OUTPUT"
-              echo "endpoint=${rest%/*}" >> "$GITHUB_OUTPUT"
-              echo "name=${rest##*/}" >> "$GITHUB_OUTPUT"
-              ;;
-            *) echo "::error::nix-cache must be empty, cachix:<name> or attic:<endpoint>/<cache>, not $CACHE"; exit 1 ;;
+            niks3:?*) echo "kind=niks3" >> "$GITHUB_OUTPUT"; echo "audience=${CACHE#niks3:}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::nix-cache must be empty, cachix:<name> or niks3:<audience>, not $CACHE"; exit 1 ;;
           esac
           if [ -n "$CACHE" ] && [ "$RUNNER_ENVIRONMENT" != github-hosted ]; then
             # A self-hosted runner's home outlives the job: the cache's credentials stay in the job's temp dir.
@@ -149,26 +164,20 @@ jobs:
           fi
 
       - if: steps.cache.outputs.kind == 'cachix'
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: ${{ steps.cache.outputs.name }}
           authToken: ${{ (github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')) && secrets.NIX_CACHE_TOKEN || secrets.NIX_CACHE_READ_TOKEN }}
           skipPush: ${{ !(github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')) }}
 
-      - if: steps.cache.outputs.kind == 'attic'
-        name: attic
-        env:
-          TOKEN: ${{ (github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')) && secrets.NIX_CACHE_TOKEN || secrets.NIX_CACHE_READ_TOKEN }}
-          ENDPOINT: ${{ steps.cache.outputs.endpoint }}
-          NAME: ${{ steps.cache.outputs.name }}
-        run: |
-          set -euo pipefail
-          # Not `nix profile install`: a self-hosted runner's profile outlives the job.
-          attic="$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#attic-client^out)/bin"
-          echo "$attic" >> "$GITHUB_PATH"
-          PATH="$attic:$PATH"
-          attic login ci "$ENDPOINT" ${TOKEN:+"$TOKEN"}
-          attic use "ci:$NAME"
+      # niks3: reads the cache from NIX_CACHE_URL and the key, else from the app's flake
+      # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
+      - if: steps.cache.outputs.kind == 'niks3'
+        name: niks3
+        uses: Avunu/devops-nix/.github/actions/nix-cache@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
+        with:
+          substituters: ${{ secrets.NIX_CACHE_URL }}
+          public-keys: ${{ inputs.nix-cache-key }}
 
       # frappe-nix's self-test only: its fixture app lives in a subdirectory of frappe-nix, and
       # commits no nix/uv.lock (it would pin every Python dependency of frappe in frappe-nix's
@@ -251,24 +260,31 @@ jobs:
           path: ${{ inputs.app-root }}/.dev-dist/test/
           if-no-files-found: ignore
 
-      - if: success() && steps.cache.outputs.kind == 'attic' && github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')
-        name: Push to the attic cache
+      - if: success() && steps.cache.outputs.kind == 'niks3' && github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')
+        name: The paths to push to the niks3 cache
         env:
-          TOKEN: ${{ secrets.NIX_CACHE_TOKEN }}
-          ENDPOINT: ${{ steps.cache.outputs.endpoint }}
-          NAME: ${{ steps.cache.outputs.name }}
+          URL: ${{ secrets.NIX_CACHE_URL }}
         run: |
           set -euo pipefail
-          attic login ci "$ENDPOINT" "$TOKEN"
-          paths=()
+          if [ -z "$URL" ]; then
+            echo "::error::nix-cache is niks3:, but the NIX_CACHE_URL secret (the cache's URL, FRAPPE_NIX_CACHE_URL in the caller) is unset: nothing to push to"
+            exit 1
+          fi
           for p in ./result .dev-dist/devshell-profile; do
             if [ -e "$p" ]; then
-              paths+=("$p")
+              readlink -f "$p"
             fi
-          done
-          if [ "${#paths[@]}" -gt 0 ]; then
-            attic push "ci:$NAME" "${paths[@]}"
-          fi
+          done > "$RUNNER_TEMP/nix-cache-push"
+
+      # With the job's OIDC token (id-token: write): the cache takes it only from this
+      # repository's integration branch, on a push or a schedule.
+      - if: success() && steps.cache.outputs.kind == 'niks3' && github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')
+        name: Push to the niks3 cache
+        uses: Avunu/devops-nix/.github/actions/nix-cache@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
+        with:
+          push: ${{ runner.temp }}/nix-cache-push
+          url: ${{ secrets.NIX_CACHE_URL }}
+          audience: ${{ steps.cache.outputs.audience }}
 
       - id: report
         if: always()
@@ -335,7 +351,7 @@ jobs:
             echo "_${SHA:0:7}, from [this run]($RUN_URL)._"
           } > "$RUNNER_TEMP/test-report/comment.md"
 
-      - uses: Avunu/devops-nix/.github/actions/sticky-comment@19c28d07fc29d5d9495893eea65251ebad0baba1 # devops-nix v1.8.0
+      - uses: Avunu/devops-nix/.github/actions/sticky-comment@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
           marker: frappe-test-${{ inputs.app }}
           body-file: ${{ runner.temp }}/test-report/comment.md

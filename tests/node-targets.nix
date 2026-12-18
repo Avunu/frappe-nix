@@ -1,20 +1,25 @@
 # Checks for lib/node-targets.nix — which apps/<x> and apps/<x>/<y> get a node
 # lock and a node_modules. Pure evaluation over tests/fixtures/node-targets,
 # the same tree tests/node-locks.sh drives the shell discovery over.
-{ pkgs, checks }:
+{
+  pkgs,
+  checks,
+  base,
+}:
 
 let
   inherit (pkgs) lib;
 
   targets = import ../lib/node-targets.nix { inherit lib; };
+  discover = args: targets.discover ({ inherit base; } // args);
 
   apps = ./fixtures/node-targets/apps;
   names = builtins.attrNames (builtins.readDir apps);
   appSrcOf = app: apps + "/${app}";
 
-  keysOf = args: map (t: t.key) (targets.discover ({ inherit names appSrcOf; } // args));
+  keysOf = args: map (t: t.key) (discover ({ inherit names appSrcOf; } // args));
 
-  all = targets.discover { inherit names appSrcOf; };
+  all = discover { inherit names appSrcOf; };
   desk = lib.findFirst (t: t.key == "alpha/desk") null all;
   panel = lib.findFirst (t: t.key == "alpha/tools/panel") null all;
 in
@@ -65,19 +70,30 @@ in
       "beta alpha alpha/desk alpha/tools/panel" \
       ${lib.escapeShellArg (
         lib.concatStringsSep " " (
-          map (t: t.key) (
-            targets.discover {
-              names = [
-                "beta"
-                "alpha"
-              ];
-              inherit appSrcOf;
-            }
-          )
+          map (t: t.key) (discover {
+            names = [
+              "beta"
+              "alpha"
+            ];
+            inherit appSrcOf;
+          })
         )
       )}
 
     if [ "$fails" -gt 0 ]; then echo "$fails check(s) failed"; exit 1; fi
     echo "all node-targets checks passed" | tee "$out"
+  '';
+
+  # py/frappe_nix_tools/frappe_nix_tools/devops_node.py is devops-nix's python/node.py,
+  # committed so the uv install (.github/workflows/app-deps.yml) has it too. This
+  # fails when the copy and the locked devops-nix part ways; refresh by copying
+  # base.node.module over it.
+  devops-node-copy = checks.script "devops-node-copy" { } ''
+    if cmp -s ${../py/frappe_nix_tools/frappe_nix_tools/devops_node.py} ${base.node.module}; then
+      echo "devops_node.py matches devops-nix's python/node.py" | tee "$out"
+    else
+      echo "devops_node.py differs from devops-nix's python/node.py" >&2
+      exit 1
+    fi
   '';
 }

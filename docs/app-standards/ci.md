@@ -190,11 +190,35 @@ A runner takes one job at a time, so one runner per repository runs that reposit
 
 The Nix jobs (`test`, the relock and the nightly jobs) use a binary cache when the organisation sets one, with no change to any app:
 
-- the Actions variable `FRAPPE_NIX_CACHE`: empty for none, `cachix:<name>`, or `attic:<endpoint>/<cache>`;
-- the secret `FRAPPE_NIX_CACHE_TOKEN`, which can write. It is an Actions secret only, and only a push or schedule on the integration branch ever sees it;
-- the secret `FRAPPE_NIX_CACHE_READ_TOKEN`, which can only read. It is an Actions and a Dependabot secret; leave it unset for a public cache.
+- the Actions variable `FRAPPE_NIX_CACHE`: empty for none, `cachix:<name>`, or `niks3:<audience>` for a [niks3](https://github.com/Mic92/niks3) cache, where `<audience>` is the cache's push audience (such as `https://cache.example.com/acme`; `avc cache show` prints it);
+- for Cachix, the secret `FRAPPE_NIX_CACHE_TOKEN`, which can write. It is an Actions secret only, and only a push or schedule on the integration branch ever sees it;
+- for Cachix, the secret `FRAPPE_NIX_CACHE_READ_TOKEN`, which can only read. It is an Actions and a Dependabot secret; leave it unset for a public cache;
+- for niks3, the secret `FRAPPE_NIX_CACHE_URL`, the cache's URL (`https://cache.<domain>/<path>`). The path is the cache's read credential, so the URL is a secret, an Actions and a Dependabot one;
+- for niks3, the Actions variable `FRAPPE_NIX_CACHE_KEY`, the cache's public key (`<name>:<base64>`).
 
-Pull requests, Dependabot runs and every job that resolves new third-party code get the read token or none, so nothing they run can poison the cache.
+An app whose flake already lists the cache in its `nixConfig` (`extra-substituters` and `extra-trusted-public-keys`) can leave `FRAPPE_NIX_CACHE_URL` and `FRAPPE_NIX_CACHE_KEY` unset for reading: the jobs turn on `accept-flake-config`, so Nix reads the flake's caches. Pushing needs `FRAPPE_NIX_CACHE_URL` all the same, and a push without it fails with an error that names it. A self-hosted runner reads a cache that `NIX_CONFIG` or a flake names only when the runner's user is in `trusted-users` (see [above](#a-self-hosted-nixos-runner)) or the cache is in the daemon's `trusted-substituters`.
+
+A niks3 cache needs no write secret: `test` and nightly's `integration` push with the job's GitHub OIDC token, and the cache accepts it only from the repositories, ref and events its push rule names (the integration branch's pushes and schedules). Those jobs ask for `id-token: write`, and a reusable workflow's job can have no more than its caller grants, so the callers frappe-nix generates grant `id-token: write` to the `test` job of `ci.yml` and to `nightly.yml`'s job, whatever `FRAPPE_NIX_CACHE` is. A caller written by hand, or one from a frappe-nix before 3.0, must add it, or GitHub refuses to start the run:
+
+```yaml
+jobs:
+  test:
+    name: ci
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write # app-test's push to a niks3 binary cache; its test job asks for it
+    uses: Avunu/frappe-nix/.github/workflows/app-test.yml@<rev> # v<version>
+    with:
+      nix-cache: ${{ vars.FRAPPE_NIX_CACHE || '' }}
+      nix-cache-key: ${{ vars.FRAPPE_NIX_CACHE_KEY || '' }}
+    secrets:
+      NIX_CACHE_URL: ${{ secrets.FRAPPE_NIX_CACHE_URL }}
+```
+
+Pull requests, Dependabot runs and every job that resolves new third-party code get the read token or none, and a niks3 cache refuses their OIDC token, so nothing they run can poison the cache. The pull request's own code still runs in a job that can mint an OIDC token, as it can for any workflow with `id-token: write`: a cloud account that trusts this repository's tokens should bind the ref and event too, as the cache does.
+
+Attic (`attic:<endpoint>/<cache>`) is no longer supported: a caller that still sets it fails in its first cache step. Move the cache to niks3 or Cachix and set `FRAPPE_NIX_CACHE` to match.
 
 ## Private sources
 
@@ -246,5 +270,5 @@ Unset (the default), or with the variable or the secret empty in a run, every jo
 - A [GitHub App](#a-github-app)'s token is minted only in the jobs that push, open PRs, label or enable auto-merge, after any step that runs the app's or third-party code, for the current repository alone and with Contents and Pull requests write only (`update-branches` asks for Workflows write too, and without it falls back to those two). It is revoked when the job ends.
 - Every workflow starts from `permissions: {}`, and each job asks for exactly what it uses.
 - frappe-nix's `rollout.yml` is the one workflow that changes another repository's workflow files. The app's code (its flake, relock, uv, yarn, sync) runs only in its `plan` job, which holds a read-only token, no secret, no cache and no environment, as an unprivileged user on a GitHub-hosted runner. The rollout App's token (that one repository; Contents, Pull requests, Workflows and Issues write) is minted only in `publish`, from that App's key, an environment secret of `frappe-nix-rollout` that no other job, branch or workflow can read, after the tag's `frappe-nix ci verify-rollout-patch` accepted the patch (its lock files read with `verify-relock`'s strict rules, ci/lockcheck.py) and the job re-derived its tree. `publish` turns off an earlier run's auto-merge before it pushes, and enables auto-merge only for the commit it pushed (`--head-sha`). The user's own `gh` token is used only by `frappe-nix repo rollout` run by hand.
-- The jobs that hold a write token never install frappe-nix-tools from the PR's `flake.lock`: they read the integration branch's. The jobs that can hold the GitHub App's key install it from `Avunu/frappe-nix` alone, at a full revision (any other repository in that lock is refused), with every dependency from frappe-nix-tools' committed `uv.lock` by hash and as a wheel (`uv pip install --require-hashes --no-build`), and only frappe-nix-tools itself built, against a hashed `flit_core`. Their uv is pinned (`setup-uv`'s `version:`), without the Actions cache, and reads no configuration file. `rollout.yml`'s `publish` runs the released tag's own frappe-nix-tools (`nix run github:Avunu/frappe-nix/<tag sha>#frappe-nix`) instead.
+- The jobs that hold a write token never install frappe-nix-tools from the PR's `flake.lock`: they read the integration branch's. The jobs that can hold the GitHub App's key install it with devops-nix's `standards-install` action, `hardened`: from `Avunu/frappe-nix` alone, at a full revision its protected default branch has (any other repository in that lock is refused), with every dependency from frappe-nix-tools' committed `uv.lock` by hash and as a wheel (`uv pip install --require-hashes --no-build`), standards-core from `Avunu/devops-nix` alone at the full revision that lock names (again only one devops-nix's protected default branch has), and only those two built, offline, against a hashed `flit_core`. Their uv is pinned and checked against its sha256, runs without a cache and reads no configuration file, under an empty environment, on the CPython it installs itself; a job environment that could steer uv, git, gh or Python for the later steps is refused. `rollout.yml`'s `publish` runs the released tag's own frappe-nix-tools (`nix run github:Avunu/frappe-nix/<tag sha>#frappe-nix`) instead.
 - `relock-upgrade-push` and `shots-push` build on the commit their plan job ran on only when it is a full SHA the integration branch already holds (`git merge-base --is-ancestor`), and read the required gates for auto-merge from the integration branch's head.

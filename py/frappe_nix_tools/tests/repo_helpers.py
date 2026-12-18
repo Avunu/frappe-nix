@@ -1,4 +1,5 @@
-"""A fake GitHub (``common.github.use``) and throwaway app clones for the ``repo`` command tests."""
+"""A fake GitHub (``common.github.use``) and throwaway app clones for the ``repo`` command tests
+(standards-core's ``repo`` commands with frappe-nix's product)."""
 
 import json
 import os
@@ -8,9 +9,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from frappe_nix_tools.commands.repo import targets
-from frappe_nix_tools.common import github
 from scaffold_helpers import HOOKS, INIT, PYPROJECT, git
+from standards_core.commands.repo import targets
+from standards_core.common import github
 
 
 class FakeGitHub(github.Transport):
@@ -74,7 +75,7 @@ class RepoCase(unittest.TestCase):
 	"""``self.gh`` is the fake GitHub; ``self.clones`` maps ``(repo, branch)`` to a directory
 	``targets.clone`` returns (``branch`` None: the default branch)."""
 
-	def _clone(self, repo, branch=None, depth=1):
+	def _clone(self, product, repo, branch=None, depth=1):
 		return self.clones.get((repo, branch))
 
 	def setUp(self) -> None:

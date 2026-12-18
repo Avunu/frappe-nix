@@ -15,7 +15,8 @@
 let
   inherit (pkgs) lib;
   base = devops-nix.lib;
-  inherit (import ../lib/standards/outputs.nix { inherit pkgs base; }) frappeNixTools;
+  coreRev = devops-nix.rev or null;
+  inherit (import ../lib/standards/outputs.nix { inherit pkgs base coreRev; }) frappeNixTools;
   # What bench-update moves each app with (frappe-nix-sources pull).
   inherit (import ../lib/shell-tools.nix { inherit pkgs base; }) sources;
 

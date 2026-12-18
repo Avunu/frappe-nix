@@ -1,0 +1,13 @@
+{
+  "name": "host-ui",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "@fixture/shared": "link:../../shared/ui",
+    "is-number": "^6.0.0",
+    "kit": "1.0.0"
+  }
+}

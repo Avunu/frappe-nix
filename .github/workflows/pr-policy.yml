@@ -52,7 +52,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           tool-dir: ${{ runner.temp }}/uv-tool-dir
           tool-bin-dir: ${{ runner.temp }}/uv-tool-bin-dir
@@ -64,13 +64,12 @@ jobs:
           uv tool install --python 3.14 ./py/frappe_nix_tools
           uv tool install --python 3.14 committed==1.1.11
 
+      # `frappe-nix policy --pr --major-free --base-branch main`, from the event (devops-nix's
+      # standards-pr-policy).
       - name: frappe-nix policy --pr --major-free
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          REF_NAME: ${{ github.ref_name }}
-        run: frappe-nix policy --pr --major-free --base-branch main
+        uses: Avunu/devops-nix/.github/actions/standards-pr-policy@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
+        with:
+          cli: frappe-nix
+          integration: main
+          major-free: "true"
+          base-branch: main

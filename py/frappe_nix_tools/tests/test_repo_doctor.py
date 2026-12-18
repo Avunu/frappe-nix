@@ -1,4 +1,5 @@
-"""``frappe-nix repo doctor`` against mocked API responses (spec §5.6, §7 N4 "doctor")."""
+"""``frappe-nix repo doctor`` (standards-core's, with frappe-nix's product) against mocked API
+responses (spec §5.6, §7 N4 "doctor")."""
 
 import json
 import unittest
@@ -43,7 +44,7 @@ class TestRepoDoctor(RepoCase):
 		code, rows = self.doctor()
 		self.assertEqual(code, 0)
 		self.assertEqual(set(rows.values()), {"ok"})
-		self.assertIn("Actions may create pull requests (release-please)", rows)
+		self.assertIn("Actions may create pull requests", rows)
 		self.assertIn("GitHub Actions may fast-forward version-16", rows)
 
 	def test_disabled_auto_merge_is_missing(self):
@@ -58,14 +59,14 @@ class TestRepoDoctor(RepoCase):
 		] = False
 		code, rows = self.doctor()
 		self.assertEqual(code, 1)
-		self.assertEqual(rows["Actions may create pull requests (release-please)"], "missing")
+		self.assertEqual(rows["Actions may create pull requests"], "missing")
 
 	def test_settings_needing_admin_are_unknown(self):
 		self.gh.routes[("GET", f"repos/{R}/actions/permissions/workflow")] = 403
 		self.gh.routes[("GET", f"repos/{R}")] = {}
 		code, rows = self.doctor()
 		self.assertEqual(code, 0)
-		self.assertEqual(rows["Actions may create pull requests (release-please)"], "unknown")
+		self.assertEqual(rows["Actions may create pull requests"], "unknown")
 		self.assertEqual(rows["auto-merge is allowed"], "unknown")
 
 	def test_unprotected_integration_branch_is_missing(self):
@@ -87,6 +88,35 @@ class TestRepoDoctor(RepoCase):
 		}
 		_, rows = self.doctor()
 		self.assertEqual(rows["GitHub Actions may fast-forward version-16"], "ok")
+
+	def doctor_with(self, extra: str) -> tuple[int, dict]:
+		self.root = write_app(self.tmp / f"app-{len(list(self.tmp.iterdir()))}", extra)
+		code, out, err = run_cli("repo", "doctor", "--root", str(self.root), "--format", "json")
+		self.assertIn(code, (0, 1), err)
+		return code, json.loads(out)
+
+	def test_listing_publish_needs_the_registry_token_and_fork(self):
+		"""frappe-nix's rows (``hooks.doctor_rows``), after the core's."""
+		listing = '\n[tool.frappe-nix.listing]\nenable = true\npublish = true\nregistry-fork = "example/marketplace"\n'
+		self.gh.routes[("GET", f"repos/{R}/actions/organization-secrets")] = {"secrets": []}
+		code, doc = self.doctor_with(listing)
+		self.assertEqual(code, 1)
+		rows = {r["setting"]: (r["module"], r["status"]) for r in doc["rows"]}
+		self.assertEqual(rows["secret REGISTRY_TOKEN"], ("listing", "missing"))
+		self.assertEqual(rows["registry fork example/marketplace"], ("listing", "missing"))
+		self.assertEqual(doc["rows"][-1]["setting"], "registry fork example/marketplace")
+		self.gh.routes[("GET", f"repos/{R}/actions/secrets/REGISTRY_TOKEN")] = {"name": "REGISTRY_TOKEN"}
+		self.gh.routes[("GET", "repos/example/marketplace")] = {}
+		_, doc = self.doctor_with(listing)
+		rows = {r["setting"]: r["status"] for r in doc["rows"] if r["module"] == "listing"}
+		self.assertEqual(rows, {"secret REGISTRY_TOKEN": "ok", "registry fork example/marketplace": "ok"})
+
+	def test_a_ci_schedule_off_under_auto_merge_is_a_notice(self):
+		_, doc = self.doctor_with('\n[tool.frappe-nix.ci.schedules]\nci = ""\n')
+		self.assertEqual(len(doc["notices"]), 1)
+		self.assertIn("catch up only on the next human push", doc["notices"][0])
+		_, doc = self.doctor_with("")
+		self.assertEqual(doc["notices"], [])
 
 
 if __name__ == "__main__":

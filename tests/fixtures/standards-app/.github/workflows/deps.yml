@@ -18,15 +18,17 @@ jobs:
       pull-requests: write
       actions: write
       checks: read
-    uses: Avunu/frappe-nix/.github/workflows/app-deps.yml@e97d588cf5805dfb382b210379fafa0223013285 # v2.10.3
+    uses: Avunu/frappe-nix/.github/workflows/app-deps.yml@e97d588cf5805dfb382b210379fafa0223013285 # v2.11.1
     with:
       app: standards_fixture
       integration-branch: develop
       nix-cache: ${{ vars.FRAPPE_NIX_CACHE || '' }}
+      nix-cache-key: ${{ vars.FRAPPE_NIX_CACHE_KEY || '' }}
       auto-merge: true
       merge-method: squash
       relock-cron: "0 8 * * 1"
     secrets:
       NIX_CACHE_TOKEN: ${{ secrets.FRAPPE_NIX_CACHE_TOKEN }}
       NIX_CACHE_READ_TOKEN: ${{ secrets.FRAPPE_NIX_CACHE_READ_TOKEN }}
+      NIX_CACHE_URL: ${{ secrets.FRAPPE_NIX_CACHE_URL }}
       FETCH_TOKEN: ${{ secrets.FRAPPE_NIX_FETCH_TOKEN }}

@@ -28,12 +28,13 @@ let
   inherit (pkgs) lib;
   inherit (pkgs.stdenv.hostPlatform) system;
   base = inputs.devops-nix.lib;
+  coreRev = inputs.devops-nix.rev or null;
 
   # The Python command `bench restore` execs (lib/scripts.nix, bench-restore),
   # without the shell's configuration, which `--help` does not read.
   benchCli = import ../lib/bench-cli.nix {
     inherit pkgs;
-    inherit (import ../lib/standards/outputs.nix { inherit pkgs base; }) frappeNixTools;
+    inherit (import ../lib/standards/outputs.nix { inherit pkgs base coreRev; }) frappeNixTools;
   };
 
   # The perSystem options of a bench built with the flakeModule
@@ -117,6 +118,9 @@ inputs.devops-nix.lib.checks.conventions (
       # frappe-init's template keys (frappe_init/template.py), not variables.
       "FRAPPE_BRANCH"
       "FRAPPE_VERSION"
+      # Not a variable: frappe-nix-tools' env_prefix (product.py), which
+      # standards-core extends to FRAPPE_NIX_<X>.
+      "FRAPPE_NIX"
       # frappe-nix's own names outside the rule: frappe_unixsock's off
       # switch, two the modules set that Frappe 16 does not read (the
       # container entrypoint reads FRAPPE_REDIS_SOCKETIO, so it needs a

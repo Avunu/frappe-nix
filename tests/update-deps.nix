@@ -14,7 +14,8 @@
 let
   inherit (pkgs) lib;
   base = devops-nix.lib;
-  inherit (import ../lib/standards/outputs.nix { inherit pkgs base; }) frappeNixTools;
+  coreRev = devops-nix.rev or null;
+  inherit (import ../lib/standards/outputs.nix { inherit pkgs base coreRev; }) frappeNixTools;
 
   render =
     appMode:
@@ -24,6 +25,7 @@ let
         pkgs
         appMode
         base
+        coreRev
         ;
       appsWithNode = [
         "alpha"

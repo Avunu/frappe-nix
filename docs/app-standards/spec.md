@@ -3,7 +3,7 @@ title: Interface spec
 description: "The contract the app standards are built to: managed files, profiles, CI gates, tools, versioning and acceptance tests."
 order: 12
 tags: [app-standards, spec]
-updated: 2026-12-02
+updated: 2026-12-17
 ---
 
 # App Standards and Quality Gates: Interface Spec (frappe-nix v1)
@@ -46,7 +46,7 @@ These either settle points the plan leaves open or resolve contradictions the Ph
 | S12 | **There is no separate guard-major commit status.** Under `version-scheme = "frappe-major"` the major rule is part of `frappe-nix compat` (a prek hook in `lint`) and of `pr-policy`, and both run on the dispatched release PR. Under `"semver"` there is no major rule. | Fewer moving parts. The rule then blocks merging through a required check instead of an advisory status. |
 | S13 | **The release flow needs no App.** An org may name one in `ci.github-app` (§4.1 "A GitHub App"), whose token then replaces `GITHUB_TOKEN` for release-please, every bot push and PR, and auto-merge, and `dispatch-ci` and the other dispatches step aside; nothing else changes. Its parts, for the `develop+version` branching model (under `main+tags`, S41 and §4.4, there is no fast-forward): <ul><li>release-please runs with `GITHUB_TOKEN`;</li><li>`dispatch-ci` runs `ci.yml` and `pr-policy.yml` on the release branch;</li><li>a REST fast-forward moves `version-<major>`, with GitHub Actions (integration 15368) as the only bypass actor on `version-*`;</li><li>release runs on a daily cron;</li><li>a nightly `ci.yml` cron runs on develop;</li><li>a daily `sweep` re-dispatches CI for bot PRs whose head has no `ci / *` runs.</li></ul> | This is plan §7 decision 3 as the github-capabilities track refined it. The org has deploy keys disabled, so a DeployKey bypass isn't available. |
 | S14 | **pilot assets are built by `gh workflow run assets.yml --ref version-<major>`,** dispatched after the fast-forward. | pilot's `app-assets.yml` names its release `assets-$GITHUB_REF_NAME`. Called from the release run, which is on `develop`, it would publish `assets-develop`. |
-| S15 | **The binary cache is a drop-in, and only trusted runs can write to it.** The caller passes `vars.FRAPPE_NIX_CACHE` (empty, `cachix:<name>` or `attic:<endpoint>/<cache>`) and two secrets: `FRAPPE_NIX_CACHE_TOKEN` (write; org **Actions** secret only) and `FRAPPE_NIX_CACHE_READ_TOKEN` (pull-only; org Actions **and** Dependabot secret; leave it unset for a public cache). The write token reaches a step only when `github.ref == 'refs/heads/<integration branch>' && (github.event_name == 'push' \|\| github.event_name == 'schedule')`, where the integration branch is `branches.integration` (§2.3). Every other run (PRs, Dependabot, dispatched release, relock and sweep runs) gets the read token or none. When `FRAPPE_NIX_CACHE` is empty, the app's Nix jobs use **no** cache action at all; magic-nix-cache is kept only for frappe-nix's own small self-test closures. | Today there is no cache (ci-timing track). Adding one later is an org variable plus secrets, with no app PR. Dependency bumps run third-party code in the same job, so they must never hold a credential that could poison the cache. magic-nix-cache was throttled in 48 of 48 carbon bench and integration jobs, and it competes with the node_modules caches for the repo's 10 GB Actions cache (9.09 GB already used). |
+| S15 | **The binary cache is a drop-in, and only trusted runs can write to it.** The caller passes `vars.FRAPPE_NIX_CACHE` (empty, `cachix:<name>` or `niks3:<audience>`), `vars.FRAPPE_NIX_CACHE_KEY` (niks3: the cache's public key) and three secrets: `FRAPPE_NIX_CACHE_TOKEN` (Cachix write; org **Actions** secret only), `FRAPPE_NIX_CACHE_READ_TOKEN` (Cachix pull-only; org Actions **and** Dependabot secret; leave it unset for a public cache) and `FRAPPE_NIX_CACHE_URL` (niks3: the cache's URL, whose path is its read credential; org Actions **and** Dependabot secret). Cachix's write token reaches a step, and a niks3 push runs, only when `github.ref == 'refs/heads/<integration branch>' && (github.event_name == 'push' \|\| github.event_name == 'schedule')`, where the integration branch is `branches.integration` (§2.3). A niks3 push authenticates with the job's GitHub OIDC token, which the cache's push rule accepts only for that repository, ref and those events, so the pushing jobs (`app-test.yml`'s `test`, `app-nightly.yml`'s `integration`) ask for `id-token: write` and every caller of those workflows grants it. Every other run (PRs, Dependabot, dispatched release, relock and sweep runs) gets the read token or none, and a niks3 cache refuses its OIDC token. When `FRAPPE_NIX_CACHE` is empty, the app's Nix jobs use **no** cache action at all; magic-nix-cache is kept only for frappe-nix's own small self-test closures. | Today there is no cache (ci-timing track). Adding one later is an org variable plus secrets, with no app PR. niks3 needs no write secret at all: nothing a repository holds can write the cache, and its push rule, not the workflow, decides which runs may. Dependency bumps run third-party code in the same job, so they must never hold a credential that could poison the cache. magic-nix-cache was throttled in 48 of 48 carbon bench and integration jobs, and it competes with the node_modules caches for the repo's 10 GB Actions cache (9.09 GB already used). |
 | S16 | **CI mode is `FRAPPE_NIX_CI=1`, with exactly one `nix develop --no-pure-eval -c frappe-test --ci` per job.** CI mode skips the shell hook's node verify and yarn installs and its banner. The clean `nix build .#default` (a second evaluation) runs on PRs only when the diff touches build inputs (§4.2), and always on develop pushes, schedules and dispatches. | The ci-timing track found 2.1–2.2 minutes of yarn per shell entry, about 1.8 minutes of evaluation per extra `nix develop`, and a 7.6-minute p50 for the bench build. |
 | S17 | **frappe-test measures coverage itself.** It runs `coverage run --source=<repo>/<app> -m frappe.utils.bench_helper frappe … run-tests` and never uses frappe's `--coverage`. `coverage` goes into the bench root's dev group. | In app mode, frappe's `--coverage` counts `.frappe-nix/bench/apps/{frappe,erpnext,hrms}` (frappe-nix-runtime track). |
 | S18 | **The whitelist and hook test check is dynamic.** It reads the evaluated hooks from `frappe.get_hooks(app_name=…)`, and a target counts as tested when at least one line of its body ran during the same coverage run. | Static parsing misses conditional hooks such as esign's `if frappe_version >= 16:` (rename-mechanics track). Coverage data is already there. |
@@ -64,7 +64,7 @@ These either settle points the plan leaves open or resolve contradictions the Ph
 | S30 | **Vite outputs are registered by the app's own build, not only by Nix.** Every app with a tracked Vite config gets the managed `scripts/vite-register.mjs`, and its `build` script must end with `node scripts/vite-register.mjs`. frappe-nix's esbuild-preload runs the same module (§5.11), and running both is idempotent. | frappe's esbuild.js writes `assets.json` and then runs each app's `yarn build`, so a post-build step in the app works on a stock bench: Frappe Cloud, pilot's get-app bench and registry installs. Without it, `taskview.bundle.js`, `timerdock.bundle.js` and timeclock's bundle 404 everywhere except Nix. |
 | S31 | **Legacy files are retired by sync.** A `retire` list in the manifest names files that sync deletes and that `--check` reports as drift (§2.4.1). | Otherwise carbon's and taskview's old `check.yml`, `release-please.yml` and `dependabot-auto-merge.yml` keep running beside the new callers: two release flows race for tags, and an auto-merger ignores `needs-review`. |
 | S32 | **Sync bootstraps in two phases** (§3.3): phase A writes `flake.nix` and `.envrc`, locks, and re-reads the frappe-nix rev; phase B renders everything else. App migrations start only once the `release` branch exists, which frappe-nix's release workflow creates. | postgrid_integration and jwt_auth have no flake; carbon, taskview and timeclock lock frappe-nix `main`. A single pass would render the callers with a rev that the same run then changes. |
-| S33 | **Neutral names only.** The concept is "app standards" (docs section "App standards and quality gates", `docs/app-standards/`). The Python project is `py/frappe_nix_tools` (distribution `frappe-nix-tools`, import name `frappe_nix_tools`) with the CLI entry point `frappe-nix`; the former stand-alone apply, audit and rollout tools are `frappe-nix repo apply\|audit\|rollout`. The app table is `[tool.frappe-nix]`; markers are `frappe-nix:managed`, `frappe-nix:local-begin <name>` and `frappe-nix:local-end <name>`; repo policy JSON lives in `repo-policy/`; the cache variables are `FRAPPE_NIX_CACHE`, `FRAPPE_NIX_CACHE_TOKEN` and `FRAPPE_NIX_CACHE_READ_TOKEN`, and every other tool variable is `FRAPPE_NIX_*`. The conventional-commit scope for this work is `standards`, and its branches start with `standards/`. No public artifact (code, names, tables, markers, docs, workflows, variables, branches, PR text, commit messages) uses the internal project codename. | frappe-nix is used outside Avunu. An internal codename in a config table or a marker means nothing to those users and leaks an internal plan. §9 lists what the in-flight PRs rename. |
+| S33 | **Neutral names only.** The concept is "app standards" (docs section "App standards and quality gates", `docs/app-standards/`). The Python project is `py/frappe_nix_tools` (distribution `frappe-nix-tools`, import name `frappe_nix_tools`) with the CLI entry point `frappe-nix`; the former stand-alone apply, audit and rollout tools are `frappe-nix repo apply\|audit\|rollout`. The app table is `[tool.frappe-nix]`; markers are `frappe-nix:managed`, `frappe-nix:local-begin <name>` and `frappe-nix:local-end <name>`; repo policy JSON lives in `repo-policy/`; the cache variables are `FRAPPE_NIX_CACHE`, `FRAPPE_NIX_CACHE_KEY`, `FRAPPE_NIX_CACHE_TOKEN`, `FRAPPE_NIX_CACHE_READ_TOKEN` and `FRAPPE_NIX_CACHE_URL`, and every other tool variable is `FRAPPE_NIX_*`. The conventional-commit scope for this work is `standards`, and its branches start with `standards/`. No public artifact (code, names, tables, markers, docs, workflows, variables, branches, PR text, commit messages) uses the internal project codename. | frappe-nix is used outside Avunu. An internal codename in a config table or a marker means nothing to those users and leaks an internal plan. §9 lists what the in-flight PRs rename. |
 | S34 | **Standards are profile-driven.** A profile is a TOML file (§8.1) that enables modules and sets their parameters and the org values. frappe-nix ships two built-in profiles, `minimal` (the dev shell only) and `recommended` (vendor-neutral defaults, shipped as frozen snapshots, S42). An org profile layers on top of one built-in. The resolved configuration is the deep merge built-in < org profile < the app's `[tool.frappe-nix]` (§8.4). | Other agencies and developers use frappe-nix with their own conventions. One file per organisation, pinned like any other input, keeps the fleet consistent without frappe-nix carrying any organisation's choices. |
 | S35 | **Opt-in, never by default.** Without `[tool.frappe-nix]`, `frappe-init --app` writes only `flake.nix`, `.envrc` and `.gitignore`, exactly as frappe-nix `main` does, and `frappe-init --sync`/`--check` refuse with exit 2 and a hint. An app opts in by adding the table or with `frappe-init --standards <profile>`, which creates it. A table without `profile` means `profile = "minimal"`. The opt-in also gates what the dev shell adds: `frappe-nix`, nixfmt/statix/deadnix and the `blame.ignoreRevsFile` setting appear only in an opted-in app's shell. `lib/standards/shell.nix` decides this with a **line match, never a TOML parse**: it reads `pyproject.toml` as a string and tests for a line matching `^\[tool\.frappe-nix[].]` (`builtins.split` plus `builtins.match`). Nix's `fromTOML` rejects valid TOML (datetimes) and its errors escape `builtins.tryEval`, so a parse would break evaluation for apps that never opted in. The same opt-in gates the bench root's dev-group trim (S1), its `bench-dev` group (every app's `[tool.bench.dev-dependencies]`, what `bench setup requirements --dev` installs; the generated root of an app that has not opted in keeps of it only what its committed lock's root lists there, which for a lock `main` wrote is nothing), the worktree port salt (§5.12) and the `docs-site` node-target exclusion (§5.11). The runtime changes that apply to every app-mode user are `FRAPPE_NIX_CI` (inert unless set), the Vite registration in the Nix preload, which only adds `assets.json` keys for hashed Vite bundles that 404 today (§5.11; Q7), and the runtime port leases (§5.12). On free preferred ports a bench serves where it did, but the leases add to every shell a `frappe-ports` process, the `frappe-nix-ports` command, nginx's `/__frappe_nix/bench` route and `X-Frappe-Nix-Bench` header, and a `FRAPPE_NIX_PORTS_FILE` variable. Where a preferred port is taken, an app-mode bench moves to the next free one. For an app that has not opted in, the outcome this replaces was its nginx failing to bind and its readiness check passing against another bench's, a hang or a wrong-bench pass, never a working bench; for an opted-in app it was a clean refusal, which becomes a move (`FRAPPE_NIX_STRICT_PORTS=1` keeps the refusal). That is the one amendment to "no change". Bench mode refuses a taken port instead (strict), naming its holder. N1 also adds three things that change nothing until they are used: the `frappe-test` command in every app-mode shell (§5.1), the `frappe-rename-app` command in every shell, bench mode included (§5.10), and `reconcile-apps`' `FRAPPE_NIX_RECONCILE_SKIP` check, which skips nothing while `replacedApps` is empty. One more change reaches every app's repository but not its shell or outputs: on its next frappe-nix update, the app's `flake.lock` gains the three `flake = false` nodes S20 adds (`marketplace`, `pilot`, `frappe-semgrep-rules`, about 9 MB fetched once). Its Python env, its generated workspace and its `nix/uv.lock` stay exactly `main`'s. The dev shell gets new derivations for the commands above, and so do the shell's workspace scripts, `packages.default` and the `relock` app, because `frappe-nix-workspace`'s script text (`lib/frappe-workspace.py`) changed; the workspace they generate is byte for byte `main`'s. | Existing app-mode users must see no change from upgrading frappe-nix. `minimal` is the smallest step that still puts the app under sync. |
 | S36 | **Every gate and module is individually toggleable, and a file or job exists only for an enabled module.** Each manifest entry names its module (§2.4); a caller job exists only for an enabled gate (S39). Turning a module off makes sync delete its whole files and retract its merged keys (§3.3 step 6). Modules that need each other say so (§8.2), and an inconsistent combination is exit 2, never a silent fix. Tool choices are parameters where more than one tool is reasonable (`js.tool = "oxc" \| "none"`). | Teams adopt standards piecemeal. A module that can't be switched off forces a fork of frappe-nix. |
@@ -126,18 +126,14 @@ frappe-nix/
 │   │                                                  [project.scripts] frappe-nix = "frappe_nix_tools.cli:main";
 │   │                                                  flit's include ships frappe_nix_tools/data/**
 │   ├── frappe_nix_tools/__init__.py           [N3a]  release-please version block (N6 adds it to extra-files)
-│   ├── frappe_nix_tools/cli.py                [N3a]  `frappe-nix <command>`; imports every module in commands/;
-│   │                                                  `repo` is a command group (apply, audit, rollout)
+│   ├── frappe_nix_tools/cli.py                [N3a]  `frappe-nix <command>`: standards-core's dispatcher with PRODUCT;
+│   │                                                  its ci, config, data-path, pin-path, policy, profile, repo and
+│   │                                                  sync, and the Frappe-only commands in commands/ (EXTRA_COMMANDS)
 │   ├── frappe_nix_tools/common/               [N3a]  repo.py, flakelock.py, pyproject.py ([tool.frappe-nix] loader),
 │   │                                                  config.py (profile resolution and the merge, §8.4),
-│   │                                                  known_apps.py, gh.py (thin `gh api` wrapper), report.py,
+│   │                                                  known_apps.py, report.py,
 │   │                                                  pins.py (fetch a flake-locked GitHub tree into .dev-dist/pins/
 │   │                                                  and verify its narHash), nar.py
-│   ├── frappe_nix_tools/commands/paths.py     [N3a]  `frappe-nix data-path <rel>` (importlib.resources over
-│   │                                                  frappe_nix_tools/data), `frappe-nix pin-path <input>` for any locked
-│   │                                                  GitHub input: frappe-nix's (frappe-semgrep-rules, marketplace,
-│   │                                                  pilot), the app's own (frappe, erpnext, …) or `standards-profile`
-│   ├── frappe_nix_tools/commands/config.py    [N3a]  `frappe-nix config <key>` (prints a resolved value, §8.4)
 │   ├── frappe_nix_tools/data/                 everything sync, listing and the hooks read at run time (S10):
 │   │   ├── profiles/minimal.toml              [N3a creates both in full from §8.5; then N3; others ask N3]
 │   │   ├── profiles/recommended@1.0.toml      [N3a, then N3]  frozen once v1.0.0 is tagged; a later MINOR that
@@ -157,16 +153,12 @@ frappe-nix/
 │   │   ├── semgrep/test-correctness.yml       [N4]   (carbon_frappe's semgrep/test-correctness.yml)
 │   │   ├── ci/nightly.sh                      [N4]   (§4.6)
 │   │   └── shots/shots.d.ts                   [N5]   (copy of lib/shots/shots.d.ts; a nix check asserts equality)
-│   ├── frappe_nix_tools/commands/sync.py      [N3]   `frappe-nix sync --write|--check`
-│   ├── frappe_nix_tools/commands/profile.py   [N3]   `frappe-nix profile show|validate` (§5.13)
 │   ├── frappe_nix_tools/commands/compat.py    [N3]
 │   ├── frappe_nix_tools/commands/unchecked_js.py [N3] `frappe-nix unchecked-js --stale` (§2.9)
 │   ├── frappe_nix_tools/commands/testmap.py   [N1]   plus frappe_nix_tools/bench/{testmap_probe,composition}.py [N1]
-│   ├── frappe_nix_tools/commands/policy.py    [N4]
 │   ├── frappe_nix_tools/commands/ratchet.py   [N4]
 │   ├── frappe_nix_tools/commands/minibench.py [N4]
 │   ├── frappe_nix_tools/commands/gate.py      [N4]   `frappe-nix gate lint|typecheck|marketplace` (S43, §4.2)
-│   ├── frappe_nix_tools/commands/repo/{apply,audit,rollout,doctor}.py [N4]  `frappe-nix repo apply|audit|rollout|doctor`
 │   ├── frappe_nix_tools/commands/listing.py   [N5]   plus frappe_nix_tools/listing/** [N5]
 │   ├── frappe_nix_tools/commands/icon.py      [N5]   plus frappe_nix_tools/icon/** [N5]
 │   └── tests/test_<module>.py                 [owner of <module>]
@@ -601,7 +593,7 @@ Files whose entry isn't live MUST NOT exist. Sync deletes them (and retracts mer
 |---|---|---|---|---|
 | `flake.nix` | whole + local region `inputs` (§2.5) | `dev-shell` | `dev-shell.systems`, `dev-shell.extra-substituters`, `dev-shell.extra-trusted-public-keys`, `dev-shell.frappe-nix-url` (the `standards-profile` input comes from `profile`, §8.3) | N3 |
 | `.envrc` | whole + local region `envrc` | `dev-shell` | none | N3 |
-| `.gitignore` | blocks (`# >>> frappe-nix >>>` block, legacy markers kept) | `dev-shell` | none | N3 |
+| `.gitignore` | blocks (`# >>> frappe-nix >>>` block, legacy markers kept); `/.claude/settings.local.json` in it while `claude-code` is on | `dev-shell` | none | N3 |
 | `.editorconfig` | whole + local region `editorconfig` | `editorconfig` | `editorconfig.indent`, `editorconfig.line-length` | N3 |
 | `.pre-commit-config.yaml` | whole + local region `repos`; third-party revs are floors | any hook module: `python-lint`, `ssort`, `js`, `stylelint`, `workflow-lint`, `shell-lint`, `hygiene`, `metadata` (compat hook), `commits`, `test-utils` | each hook's module switch; `hygiene.max-file-kb`; `test-utils.hooks`, `test-utils.track-overrides` | N3 |
 | `committed.toml` | whole | `commits` | `commits.allowed-types`, `commits.subject-length`, `releases.version-scheme` (comment only) | N3 |
@@ -641,6 +633,8 @@ Files whose entry isn't live MUST NOT exist. Sync deletes them (and retracts mer
 | `marketplace/listing.toml` | seed from `templates/marketplace/listing.toml.j2` (overridable) and validated by frappe-listing | `listing` (sync `--init-listing` only) | `org.website-url`, `org.docs-url` | N5 |
 | `README.md` | blocks (`<!-- frappe-nix:begin <name> -->`, §2.19); block templates overridable | `readme` (`discover.has_listing`) | `org.license`, `org.copyright-holder`, `org.email`, `org.support-url`, `org.docs-url`, `org.dev-docs-url`, `org.repo-url`, `org.readme.badges`, `org.readme.links`, `readme.install-ref` | N5 |
 | `<app>/desktop_icon/<app>.json` | generated by `frappe-icon build --write-fixture`; freshness checked by `frappe-icon check` | `icons` (`app_type == "application"`) | none | N5 |
+| `.claude/hooks/prek-pre-commit.sh` | whole (no header line of its own: the managed comment follows the shebang), executable (§2.22) | `claude-code` (`precommit_live`) | none | N3 |
+| `.claude/settings.json` | json-merge: one PreToolUse hook (§2.22) | `claude-code` (`precommit_live`) | `claude-code.timeout` | N3 |
 | each `[[extra-files]]` entry of the org profile | `whole` or `seed` (§8.1) | the module the entry names | as the entry declares | P (the profile) |
 
 These are **not managed**, but are checked or tolerated:
@@ -1702,6 +1696,34 @@ The baseline is a multiset (S21). `(rule, path, line_sha1)` is unique within the
 
 **`<app>/demo.py`** (module `demo`) is app-owned: `setup(ctx)` (§5.4). **Icons** (module `icons`) are app-owned sources: `<app>/public/images/<app>-symbolic.svg`, and `<app>-logo.svg`, which `frappe-icon tile` generates and which is committed.
 
+### 2.22 Claude Code's commit hook (`claude-code`)
+
+Module `claude-code` (off in `recommended`: it is one vendor's tool). Both files are live while the module is on and `.pre-commit-config.yaml` is (`precommit_live`): with no hook module on there is nothing for the hook to run. Profile value: `claude-code.timeout` (seconds, 600).
+
+**Why.** prek runs on `git commit` only in a clone where someone ran `prek install`. A Claude Code session in a fresh clone commits without the hooks, and the first to run them is CI's `lint` job. The hook makes Claude Code run them itself, before the commit, whether or not they are installed and whatever `--no-verify` says.
+
+**`.claude/settings.json`** (json-merge, `handler: claude-settings`). The module's key group is one hook in `hooks.PreToolUse`:
+
+```json
+{ "matcher": "Bash",
+  "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/prek-pre-commit.sh\"", "timeout": 600 }] }
+```
+
+Every hook whose `command` runs `.claude/hooks/prek-pre-commit.sh` is the module's, and nothing else in the file is: the app's own hooks (in `PreToolUse` or any other event, in a matcher group of their own or beside this one), `permissions`, `env` and every other setting stay the app's. Sync appends the group when no group equal to it is there, keeps it where it is when one is, and drops any other hook that runs the script (a stale timeout, a hand edit), keeping the app's hooks of a group it shared. `--check` compares the parsed file. While the entry is not live, sync drops the module's hooks the same way and leaves the rest; a file that held nothing else is deleted. A settings file whose shape the merge can't keep the app's keys in (not an object, `hooks` not an object, `PreToolUse` not a list) is exit 2 while the module is on, and left alone while it is off. The command goes through `bash`, so a checkout without the executable bit (`core.fileMode = false`) still runs it.
+
+**`.claude/hooks/prek-pre-commit.sh`** (whole, `executable`). Sync writes it with the executable bits, and `--check` reports a copy without them as drift (`not executable`). Its first line is the shebang, so the managed comment is its second line, and the manifest entry has `header: none`; it is deleted on retraction when it is what sync renders, like a headerless JSON file (§3.3). What it does, as Claude Code runs it before every Bash command:
+
+1. Reads the PreToolUse JSON on stdin: `tool_input.command` and `cwd` (with `jq`, else `python3`, else a small reader of its own). A command without `git` … `commit` in it exits 0 at once.
+2. Splits the command the way the shell would, far enough to find each `git [global options] commit`: `&&`, `||`, `;`, `|`, newlines and subshells separate commands; `cd <dir>` and `git -C <dir>` move where git runs; quoted text (`echo "git commit"`), comments and here-document bodies are not commands; `git commit-tree` is not `commit`. Expansions are never run.
+3. For each repository a commit runs in that has a `.pre-commit-config.yaml`, picks the files: the staged ones (`git diff --cached`), and, when the commit may take more (a `git add`, `rm`, `mv` or `stage` in the same command, `-a`, `-i`, `-o`, or a pathspec), also the modified tracked files and the untracked ones git doesn't ignore. PreToolUse fires before a chained `git add` runs, so the work tree is what is checked. Deleted files are left out.
+4. Takes the message when the command gives it: `-m`/`--message` (several, joined as git joins them), `-F <file>`, `-F -` with a here-document, and `-m "$(cat <<'EOF' … EOF)"`, the form Claude Code writes. A message built from an expansion, `--amend` without one, `-C`/`-c`/`--fixup`/`--squash` and the editor get no commit-msg run.
+5. Runs, from the repository's root, `prek run --files <files>` and, with a message, `prek run --stage commit-msg --commit-msg-filename <file>`. prek comes from the app's dev shell: from `PATH` when `prek` and `frappe-nix` are both there (the session runs in the dev shell), else `direnv exec <root>` when the `.envrc` is allowed, else `nix develop --no-pure-eval <root>`, else a `prek` on `PATH` outside the dev shell (the hooks that call `frappe-nix` then skip, §2.14). Nothing to check runs nothing.
+6. Exits 0 when prek passes. When it fails, exits 2 with prek's output and an instruction on stderr, which Claude Code shows to Claude and which blocks the command: fix what the hooks report, `git add` what they rewrote, retry, and don't use `--no-verify`. When there is no prek, direnv or nix, or the dev shell can't be entered, it exits 0 with a `systemMessage` warning, so a machine without the tools is never locked out of committing.
+
+`--parse` prints what it would check without running prek, and `--command '<command>'` takes the command instead of the JSON ([Managed files](managed-files.md#claude-code)).
+
+**`.gitignore`.** While the module is on, the managed block ends with `/.claude/settings.local.json`: Claude Code's per-developer settings and permissions, beside the project's `settings.json`.
+
 ---
 
 ## 3. The managed-file mechanism (N3)
@@ -1789,6 +1811,8 @@ frappe-init --app   [--standards <profile>] …                      (the existi
 3. If `flake.lock` is missing, its input set differs from `flake.nix` (this covers adding, removing or re-pointing `standards-profile`), or its `frappe-nix` node's `original` doesn't match the rendered URL (`release`, or `dev-shell.frappe-nix-url` when set): `nix flake lock` (moving frappe-nix in the last case). A pinned tag, rev, fork or mirror in `frappe-nix-url` is therefore kept on every run. The lock now holds a `release` commit and, for an org profile, a `standards-profile` commit. Then read `profile.toml` from the locked `standards-profile` tree and finish resolving the configuration (§8.4); a resolution error is exit 2 before phase B writes anything. For frappe-nix's own self-tests only, `FRAPPE_NIX_URL_OVERRIDE` (e.g. `path:$GITHUB_WORKSPACE`) is passed as `--override-input frappe-nix <url>` to the lock step and every later `nix` call; it is never rendered into `flake.nix`, and sync refuses it unless `FRAPPE_NIX_ALLOW_SKEW=1`.
 4. Re-read `frappe_nix.rev` from the new lock. If it differs from the running frappe-nix-tools' own rev (a bootstrap from a newer or older release), sync re-executes itself as `nix run --no-pure-eval .#frappe-init -- --sync <same args>` once, so phase B always renders with the frappe-nix-tools that the lock pins. The environment variable `FRAPPE_NIX_SYNC_REEXEC=1` prevents a second re-exec.
 
+`--offline` and `--skip-lock` run steps 1 and 2 only: no release-branch check, no lock, no re-exec (standards-core's sync, which `frappe-nix sync` runs since F3).
+
 **Phase B: everything else.** If `yarn` or `uv` is missing from PATH, sync re-enters through `FRAPPE_NIX_CI=1 nix develop --no-pure-eval -c frappe-nix sync --write --phase b <same args>` once, so the lock steps below always run.
 
 5. Render every other live entry (module on and `when` true, §2.4), and apply its strategy. When this turns a module on that needs a repository setting (`releases`, `dependabot` with `auto-merge`), sync prints `run frappe-nix repo doctor` (§5.6).
@@ -1804,7 +1828,7 @@ frappe-init --app   [--standards <profile>] …                      (the existi
 10. Seed the missing `nix/node-locks/<key>` for each present sibling, where key ∈ {`frappe/ui`, `erpnext/banking`, `hrms/frontend`, `hrms/roster`}.
 11. If the `frappe-nix` or a sibling lock node changed since the last relock, and `--skip-lock` isn't given: `nix run --no-pure-eval .#relock`. The last relocked state is recorded in `nix/uv.lock`'s header comment, which relock writes.
 12. If `readme` is on and `discover.has_listing`: `frappe-nix listing readme --write`.
-13. `git add -A` every path written or deleted. Nothing is committed.
+13. `git add -A` every path written or deleted, except a tracked file that had unstaged changes when the run started: sync writes it, leaves it unstaged and says so (`<path>: left unstaged: it had changes of yours`). Nothing is committed.
 
 `--dry-run` prints the unified diff of steps 2, 5, 6 and 7 and the commands the other steps would run, and writes nothing. A dry run on an unbootstrapped app renders phase B against the rev phase A *would* lock, resolved with `git ls-remote https://github.com/Avunu/frappe-nix refs/heads/release`.
 
@@ -1954,14 +1978,15 @@ The `gates` context list (§2.3) is the first five rows' gates that are present.
 - **Nix setup.** The `test`, `relock-plan` and nightly Nix jobs all use the same steps, in this order:
   1. Free disk: `sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL`, on a GitHub-hosted runner only (`if: runner.environment == 'github-hosted'`).
   2. nix-installer, on a GitHub-hosted runner only; a self-hosted runner brings its own Nix (§4.2 "Runner").
-  3. Cache selection (S15). Let `trusted` be `github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')`. A step maps `TOKEN` in its `env:` to `${{ (trusted) && secrets.NIX_CACHE_TOKEN || secrets.NIX_CACHE_READ_TOKEN }}`; nothing else ever sees the write token.
+  3. Cache selection (S15). Let `trusted` be `github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')`. cachix-action's `authToken` is `${{ (trusted) && secrets.NIX_CACHE_TOKEN || secrets.NIX_CACHE_READ_TOKEN }}`; nothing else ever sees the write token.
      - `inputs.nix-cache == ''` → **no cache action**. (magic-nix-cache is throttled in every bench-sized job and evicts the node_modules caches; frappe-nix's own self-tests may still use it for their small closures.)
-     - On a self-hosted runner with a cache set, `XDG_CONFIG_HOME` is the job's `$RUNNER_TEMP/config`, so the cache credentials that cachix and attic write never outlive the job in the runner's shared home.
+     - On a self-hosted runner with a cache set, `XDG_CONFIG_HOME` is the job's `$RUNNER_TEMP/config`, so the cache credentials that cachix writes never outlive the job in the runner's shared home.
      - `cachix:<name>` → `cachix/cachix-action` with `name: <name>`, `authToken` from that step's mapped token, and `skipPush: ${{ !(trusted) }}`.
-     - `attic:<endpoint>/<cache>` → `nix build --no-link --print-out-paths --inputs-from . nixpkgs#attic-client^out` (pinned by the app's `flake.lock`; its `bin` goes on `$GITHUB_PATH`, and never into a profile, which on a self-hosted runner would outlive the job), then always `attic login ci <endpoint> ${TOKEN:+"$TOKEN"}` (a public cache needs no token but still needs the server configured), then `attic use ci:<cache>`. A final step `if: success() && <trusted>` runs `attic push ci:<cache> ./result .dev-dist/devshell-profile` with the write token.
+     - `niks3:<audience>` → devops-nix's `nix-cache` action, after the step that writes `NIX_CONFIG` (`access-tokens`), since the action adds to the `NIX_CONFIG` it finds: `substituters: ${{ secrets.NIX_CACHE_URL }}`, `public-keys: ${{ inputs.nix-cache-key }}`. Both may be empty; the action always sets `accept-flake-config = true`, so the app's flake `nixConfig` can name the cache instead. A final pair of steps `if: success() && <trusted>` writes the store paths of `./result` and `.dev-dist/devshell-profile` to a file (failing with an error that names `NIX_CACHE_URL` when that secret is empty) and runs the action with `push:` that file, `url: ${{ secrets.NIX_CACHE_URL }}` and `audience: <audience>`, which pushes the closures with the job's OIDC token. The pushing job has `permissions: id-token: write`, so its caller grants it too.
+     - `attic:` is refused like any other unknown value: frappe-nix 3.0 replaced Attic with niks3.
   4. Every `nix develop` uses `--profile .dev-dist/devshell-profile`, so the dev-shell closure can be pushed.
 
-  Org setup: `FRAPPE_NIX_CACHE` is an org variable; `FRAPPE_NIX_CACHE_TOKEN` (write) is an org **Actions** secret only; `FRAPPE_NIX_CACHE_READ_TOKEN` (pull-only, or unset for a public cache) is an org Actions secret **and** an org Dependabot secret. That is the whole drop-in. Dependabot runs, which execute bumped third-party code, never hold a credential that can write the cache.
+  Org setup: `FRAPPE_NIX_CACHE` (and, for niks3, `FRAPPE_NIX_CACHE_KEY`) is an org variable; `FRAPPE_NIX_CACHE_TOKEN` (Cachix write) is an org **Actions** secret only; `FRAPPE_NIX_CACHE_READ_TOKEN` (Cachix pull-only, or unset for a public cache) and `FRAPPE_NIX_CACHE_URL` (niks3) are org Actions secrets **and** org Dependabot secrets. That is the whole drop-in. Dependabot runs, which execute bumped third-party code, never hold a credential that can write the cache.
 - **Self-test only.** The input `frappe-nix-override` (a path relative to the workspace) adds `--override-input frappe-nix "path:$GITHUB_WORKSPACE/<override>"` to every `nix` call, installs frappe-nix-tools from that path, and allows skew (§3.7).
 
 ### 4.2 The gate workflows: `app-lint.yml`, `app-typecheck.yml`, `app-test.yml`, `app-marketplace.yml`
@@ -1975,13 +2000,15 @@ on:
       app:                  { type: string, required: true }
       app-root:             { type: string, default: "." }
       integration-branch:   { type: string, default: "develop" }   # branches.integration (S41)
-      nix-cache:            { type: string, default: "" }      # app-test.yml: "", "cachix:<name>", "attic:<endpoint>/<cache>"
+      nix-cache:            { type: string, default: "" }      # app-test.yml: "", "cachix:<name>", "niks3:<audience>"
+      nix-cache-key:        { type: string, default: "" }      # app-test.yml; niks3: the cache's public key
       test-timeout-minutes: { type: number, default: 75 }      # app-test.yml
       frappe-nix-override:  { type: string, default: "" }      # frappe-nix self-test only
       runs-on:              { type: string, default: '["ubuntu-latest"]' }  # JSON: a label or a list of labels (ci.runs-on)
     secrets:
-      NIX_CACHE_TOKEN:      { required: false }                # app-test.yml; write; used only on trusted runs (S15)
-      NIX_CACHE_READ_TOKEN: { required: false }                # app-test.yml
+      NIX_CACHE_TOKEN:      { required: false }                # app-test.yml; cachix write; used only on trusted runs (S15)
+      NIX_CACHE_READ_TOKEN: { required: false }                # app-test.yml; cachix
+      NIX_CACHE_URL:        { required: false }                # app-test.yml; niks3: the cache's URL (a read credential)
       FETCH_TOKEN:          { required: false }                # every gate; private profile, frappe or siblings (§4)
     outputs:
       coverage: { value: "${{ jobs.test.outputs.coverage }}" }  # app-test.yml only, e.g. "63.2"
@@ -2102,6 +2129,7 @@ on:
       app:                { type: string, required: true }
       integration-branch: { type: string, default: "develop" }
       nix-cache:          { type: string, default: "" }
+      nix-cache-key:      { type: string, default: "" }
       auto-merge:         { type: boolean, default: true }
       auto-merge-policy:  { type: string, default: "decision-table" }   # or "all" (S44)
       update-branches:    { type: boolean, default: false }
@@ -2110,6 +2138,7 @@ on:
     secrets:
       NIX_CACHE_TOKEN:      { required: false }
       NIX_CACHE_READ_TOKEN: { required: false }
+      NIX_CACHE_URL:        { required: false }
       FETCH_TOKEN:          { required: false }
       APP_ID:               { required: false }   # ci.github-app (§4.1); vars || secrets, for Dependabot runs
       APP_PRIVATE_KEY:      { required: false }
@@ -2172,6 +2201,7 @@ on:
       app:              { type: string, required: true }
       integration-branch: { type: string, default: "develop" }
       nix-cache:        { type: string, default: "" }
+      nix-cache-key:    { type: string, default: "" }
       publish:          { type: boolean, default: false }
       run-integration:  { type: boolean, default: true }
       run-shots:        { type: boolean, default: false }
@@ -2182,6 +2212,7 @@ on:
     secrets:
       NIX_CACHE_TOKEN:      { required: false }
       NIX_CACHE_READ_TOKEN: { required: false }
+      NIX_CACHE_URL:        { required: false }
       REGISTRY_TOKEN:       { required: false }
       APP_ID:               { required: false }   # ci.github-app (§4.1), passed only with screenshots on
       APP_PRIVATE_KEY:      { required: false }
@@ -2279,6 +2310,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      id-token: write   # app-test's push to a niks3 binary cache (S15); its test job asks for it
     uses: <fn>/.github/workflows/app-test.yml@<rev> # v<v>
     with:
       app: <app>
@@ -2287,10 +2319,12 @@ jobs:
       runs-on: '<ci.runs-on as compact JSON>'   # e.g. '["self-hosted","nixos"]'
 {% endif %}
       nix-cache: ${{ vars.FRAPPE_NIX_CACHE || '' }}
+      nix-cache-key: ${{ vars.FRAPPE_NIX_CACHE_KEY || '' }}
       test-timeout-minutes: <ci.test-timeout-minutes>
     secrets:
       NIX_CACHE_TOKEN: ${{ secrets.FRAPPE_NIX_CACHE_TOKEN }}
       NIX_CACHE_READ_TOKEN: ${{ secrets.FRAPPE_NIX_CACHE_READ_TOKEN }}
+      NIX_CACHE_URL: ${{ secrets.FRAPPE_NIX_CACHE_URL }}
       FETCH_TOKEN: ${{ secrets.FRAPPE_NIX_FETCH_TOKEN }}
 {% endif %}
 {% if "marketplace" in gates %}
@@ -2425,6 +2459,7 @@ jobs:
       runs-on: '<ci.runs-on as compact JSON>'   # e.g. '["self-hosted","nixos"]'
 {% endif %}
       nix-cache: ${{ vars.FRAPPE_NIX_CACHE || '' }}
+      nix-cache-key: ${{ vars.FRAPPE_NIX_CACHE_KEY || '' }}
       auto-merge: <dependabot.auto-merge>
 {% if cfg.dependabot["auto-merge"] and cfg.dependabot["auto-merge-policy"] != "decision-table" %}
       auto-merge-policy: <dependabot.auto-merge-policy>
@@ -2440,6 +2475,7 @@ jobs:
     secrets:
       NIX_CACHE_TOKEN: ${{ secrets.FRAPPE_NIX_CACHE_TOKEN }}
       NIX_CACHE_READ_TOKEN: ${{ secrets.FRAPPE_NIX_CACHE_READ_TOKEN }}
+      NIX_CACHE_URL: ${{ secrets.FRAPPE_NIX_CACHE_URL }}
       FETCH_TOKEN: ${{ secrets.FRAPPE_NIX_FETCH_TOKEN }}
 {% if cfg.ci["github-app"] is defined %}
       APP_ID: ${{ vars.<ci.github-app.app-id> || secrets.<ci.github-app.app-id> }}
@@ -2466,6 +2502,7 @@ jobs:
       pull-requests: write
       actions: write
       issues: write
+      id-token: write   # app-nightly's push to a niks3 binary cache (S15); its integration job asks for it
     uses: <fn>/.github/workflows/app-nightly.yml@<rev> # v<v>
     with:
       app: <app>
@@ -2474,6 +2511,7 @@ jobs:
       runs-on: '<ci.runs-on as compact JSON>'   # e.g. '["self-hosted","nixos"]'
 {% endif %}
       nix-cache: ${{ vars.FRAPPE_NIX_CACHE || '' }}
+      nix-cache-key: ${{ vars.FRAPPE_NIX_CACHE_KEY || '' }}
       run-integration: <modules.tests>
       run-shots: <modules.screenshots>
       run-links: <modules.listing>
@@ -2491,6 +2529,7 @@ jobs:
     secrets:
       NIX_CACHE_TOKEN: ${{ secrets.FRAPPE_NIX_CACHE_TOKEN }}
       NIX_CACHE_READ_TOKEN: ${{ secrets.FRAPPE_NIX_CACHE_READ_TOKEN }}
+      NIX_CACHE_URL: ${{ secrets.FRAPPE_NIX_CACHE_URL }}
       FETCH_TOKEN: ${{ secrets.FRAPPE_NIX_FETCH_TOKEN }}
 {% if cfg.ci["github-app"] is defined and modules.screenshots %}
       APP_ID: ${{ vars.<ci.github-app.app-id> || secrets.<ci.github-app.app-id> }}
@@ -3317,7 +3356,7 @@ Bench mode keeps the name-derived offset. Its `common_site_config.json` is commi
 
 **Port leases.** devenv's port allocator is the identity under its flake integration, so nothing evaluated can move a taken port, and the salt cannot tell apart two copies of one app that are not linked worktrees (CI checkouts, a fixture copied twice). `devenv up` therefore leases the TCP ports a bench binds (nginx's, Mailpit's SMTP, UI and POP3), in every mode:
 
-- The first process, `frappe-ports` (`lib/port-lease.py`), walks from each preferred port to `preferred + ports.span - 1` (default 100). It claims a port host-wide (an abstract unix socket `@frappe-nix/port/<port>` on Linux, which every process in the network namespace sees, systemd-sandboxed CI runners included; an `flock` under `/tmp/frappe-nix-ports` elsewhere), checks with a `SO_REUSEADDR` bind that nothing outside frappe-nix has it, and holds the claim until the bench stops; the kernel drops it however the process ends. A connect to a claim reads the holder's identity.
+- The first process, `frappe-ports` (devops-nix's `lib.portLease`), walks from each preferred port to `preferred + ports.span - 1` (default 100). It claims a port host-wide (an abstract unix socket `@frappe-nix/port/<port>` on Linux, which every process in the network namespace sees, systemd-sandboxed CI runners included; an `flock` under `/tmp/frappe-nix-ports` elsewhere), checks with a `SO_REUSEADDR` bind that nothing outside frappe-nix has it, and holds the claim until the bench stops; the kernel drops it however the process ends. A connect to a claim reads the holder's identity.
 - It renders `$DEVENV_RUNTIME/frappe-nix/nginx.conf` and writes `$DEVENV_RUNTIME/frappe-nix/ports.json` (`bench_id`, `name`, `root`, `pid`, the leased ports, `preferred`, `moved`). nginx, Mailpit and the `frappe:config` task run after it and read their ports there; `frappe:config` writes `webserver_port` (app mode) and `devguard-runtime.json` from it. `frappe-nix-ports` prints it.
 - Before it claims anything it takes an exclusive `flock` on `$DEVENV_RUNTIME/frappe-nix/ports.lock`, holds it until it exits, and removes a `ports.json` a killed holder left; a second holder on the same runtime is refused. The lease is up when `ports.json` is there and that lock is held. The `frappe-ports` readiness probe, `frappe:config`'s wait and the check before `devenv up` test exactly that with `frappe-nix-lease-ready` (`lib/port-lease-ready.sh`: a file test and a non-blocking `flock`, no Python), and `frappe-nix-port-lease ready` decides the same way. `frappe:config` waits for it up to `FRAPPE_NIX_UP_TIMEOUT` (300 when unset) less 30 seconds, at least 30, then fails, naming what is missing in the process's log as it happens. The holder logs `frappe-nix: frappe-ports: leased nginx=127.0.0.1:<port> …` once `ports.json` is written. `frappe-nix-port-lease` runs its interpreter isolated (`python3 -I`), so no import searches `PYTHONPATH` or the directory its script is in, `/nix/store`.
 - nginx answers `GET /__frappe_nix/bench` with the bench's identity, `<name>/<basename of $DEVENV_RUNTIME>`, and adds `X-Frappe-Nix-Bench` to every response. `frappe-test`, `frappe-demo` and `frappe-shots` wait for the web port to answer with their own bench's identity, so a neighbour's nginx on the same port never passes their readiness check.
@@ -3687,6 +3726,7 @@ Every module has `enable` (boolean). A module is effectively on when its own `en
 | `demo` | frappe-demo (§5.4) | `company-name` ("Demo Company"); `company-abbr` ("DC"); `country` ("United States"); `currency` ("USD"); `timezone` ("America/New_York"); `language` ("English"); `date` ("2026-01-15"); `seed` (1); `erpnext-demo` (false) | — | off | off | on (company "Avunu Demo", "AD") |
 | `test-utils` | the agritheory/test_utils hooks (S19), minibench customizations, nightly duplication | `hooks` (list of hook ids, all eight of §2.14); `track-overrides` (bool, false) | — | off | off | on |
 | `docs-site` | dependabot entries and groups for a docs site (§2.17), and the `docs-site` node-target exclusion (§5.11) | `action-patterns` (list, []); `cooldown-exclude-actions` (list, []); `package-names` (list, []) | `dependabot` | off | off | off |
+| `claude-code` | Claude Code's PreToolUse hook that runs the prek hooks before a `git commit`: `.claude/hooks/prek-pre-commit.sh`, its entry in `.claude/settings.json`, and the `.gitignore` line for `.claude/settings.local.json` (§2.22). Its files are live only while `.pre-commit-config.yaml` is | `timeout` (int, 600) | — | off (no table: newer than the snapshot) | off (no table) | on |
 
 Notes:
 
@@ -4255,6 +4295,10 @@ track-overrides = false
 [docs-site]
 enable = false                              # the documentation is built by Avunu/site-docs, not from a docs-site/ in each app
 
+[claude-code]
+enable = true                               # the prek hooks run before a Claude Code session's commits (§2.22)
+timeout = 600
+
 [[retire]]                                  # the fleet's old workflows whose jobs moved to ci.yml (§2.4.1)
 paths = [".github/workflows/check.yml", ".github/workflows/version-branch-guard.yml"]
 module = "ci"
@@ -4337,7 +4381,7 @@ The three open PRs implement 1.1 under the internal codename. Before any of them
 
 Everything else in this spec is decided. These need the user, and none blocks writing the code. Q1–Q6 are from 1.1 (Q3 and Q4 reworded for the profile repository); Q7–Q9 are new, and were narrowed by the review round (Appendix R2). The user has decided Q7, Q8 and Q9; each decision is recorded under its question.
 
-1. **Q1. Binary cache.** Attic (host plus S3) or Cachix (plan and token)? Then set the org variable `FRAPPE_NIX_CACHE`, the write secret `FRAPPE_NIX_CACHE_TOKEN` (Actions store only), and, for a private cache, the pull-only `FRAPPE_NIX_CACHE_READ_TOKEN` (Actions and Dependabot stores).
+1. **Q1. Binary cache.** niks3 (a cluster's cache, pushed to with GitHub OIDC) or Cachix (plan and token)? Then set the org variable `FRAPPE_NIX_CACHE`; for niks3 the variable `FRAPPE_NIX_CACHE_KEY` and the secret `FRAPPE_NIX_CACHE_URL` (Actions and Dependabot stores); for Cachix the write secret `FRAPPE_NIX_CACHE_TOKEN` (Actions store only) and, for a private cache, the pull-only `FRAPPE_NIX_CACHE_READ_TOKEN` (Actions and Dependabot stores).
    - Until then, `ci / test` takes about 26–28 minutes (ci-timing track), against a 15-minute target.
    - The CI design doesn't change when the cache is added.
 2. **Q2. The `version-*` bypass actor.** This spec uses GitHub Actions (integration 15368); only applying a ruleset proves it's accepted. If it returns 422: may we create a machine user for a `User` bypass (`repo-policy.release-bypass = "user:<id>"` in the Avunu profile, its token stored as `VERSION_BRANCH_TOKEN`), or would you rather enable deploy keys for the org? Also confirm that any workflow in the repo with `contents: write` being able to move `version-*` is acceptable.

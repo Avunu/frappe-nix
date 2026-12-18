@@ -207,7 +207,7 @@ let
     };
 
   discoveredTargets = (import ./node-targets.nix { inherit lib; }).discover {
-    inherit names appSrcOf;
+    inherit base names appSrcOf;
     excludes = nodeNestedFrontendExcludes;
   };
 
@@ -225,7 +225,59 @@ let
       in
       root != null && isPnpm root && lib.elem t.subdir (pnpmTargetOf root).members
     );
-  nodeTargets = lib.filter (t: !coveredByPnpmRoot t) discoveredTargets;
+  # yarn workspaces. An app root whose package.json declares `workspaces` and
+  # ships the yarn.lock for all of them (frappe/builder: workspaces frontend
+  # and frappe-ui, one lock at the root) is installed the way `yarn install`
+  # does it there: once, at the root, with every member's package.json in
+  # place. The lock is written for that install alone — dependencies hoisted
+  # to the root, the members linked to each other by name, a member's link:
+  # dependency re-rooted ("@framework/ui@link:../frappe/ui" for builder/
+  # frontend's "link:../../frappe/ui") — so a member cannot be installed on
+  # its own from it, nor from a fallback in node-locks/ (resolved from the
+  # member's package.json alone, which names a workspace sibling by a version
+  # the registry may not have, and cannot hold the link). Installed without
+  # its members, the root gets an empty node_modules and the member's build
+  # finds no tools ("vite: not found").
+  #
+  # Only for a root whose own yarn.lock builds it: a fallback (or a forced
+  # one) is resolved by frappe-nix-node-locks from the root's package.json
+  # alone, without the members, and covers none of them.
+  yarnWorkspaceMembersOf =
+    t:
+    let
+      declared = (lib.importJSON (t.src + "/package.json")).workspaces or [ ];
+      # yarn 1 takes either the list or { packages = [ … ]; nohoist = …; }.
+      patterns = if builtins.isList declared then declared else declared.packages or [ ];
+    in
+    if t.subdir != null || isPnpm t || !(hasUpstreamLock t) || isForced t then
+      [ ]
+    else
+      # devops-nix's expandWorkspaces, the rule yarn applies: the directories the
+      # patterns match that have a package.json. A submodule that is not checked
+      # out has none, and yarn passes over it, so the install does too.
+      lib.filter (m: !(lib.elem "${t.app}/${m}" nodeNestedFrontendExcludes)) (
+        base.node.expandWorkspaces {
+          inherit (t) src key;
+          label = "frappe-nix";
+          inherit patterns;
+        }
+      );
+
+  # A nested frontend with no lockfile of its own that its app root's yarn
+  # workspace lists: installed with the root (above), not a target of its own.
+  coveredByYarnWorkspace =
+    t:
+    t.subdir != null
+    && !(builtins.pathExists (t.src + "/yarn.lock"))
+    && !(isPnpm t)
+    && (
+      let
+        root = lib.findFirst (r: r.key == t.app) null discoveredTargets;
+      in
+      root != null && lib.elem t.subdir (yarnWorkspaceMembersOf root)
+    );
+
+  nodeTargets = lib.filter (t: !coveredByPnpmRoot t && !coveredByYarnWorkspace t) discoveredTargets;
   pnpmTargets = lib.filter isPnpm nodeTargets;
   pnpmManagers = lib.unique (
     map (
@@ -313,10 +365,55 @@ let
     if isPnpm t then
       [ ]
     else
-      nodeLinks.linksOf {
-        inherit t;
-        appNames = names;
-      };
+      let
+        own = nodeLinks.linksOf {
+          inherit t;
+          appNames = names;
+        };
+        # A workspace root's install (yarnWorkspaceMembersOf) puts more links in
+        # its node_modules than its own package.json names, all of them into the
+        # tree: one per member, by the member's name, and each member's link:
+        # dependencies, hoisted to the root. They are links like any other
+        # here — left out of the store, made in benchRoot — but for where they
+        # sit: in the root's node_modules, so their text is relative to that.
+        workspace = lib.concatMap (
+          m:
+          let
+            src = t.src + "/${m}";
+            name = (lib.importJSON (src + "/package.json")).name or null;
+            scoped = name != null && lib.hasPrefix "@" name;
+            up = if scoped then "../../" else "../";
+          in
+          # The member itself. yarn names a nameless one by nothing, so no link.
+          lib.optional (name != null) {
+            inherit name;
+            rel = m;
+            scope = if scoped then builtins.head (lib.splitString "/" name) else null;
+            dest = "${t.key}/${m}";
+            destApp = t.app;
+            destSub = m;
+            treeTarget = up + m;
+            # Its manifest goes into the install whole (devDependencies too:
+            # they are what builds it), not cut down to what a link reads.
+            member = true;
+          }
+          ++ map (l: l // { treeTarget = (if l.scope != null then "../../../" else "../../") + l.dest; }) (
+            nodeLinks.linksOf {
+              t = {
+                key = "${t.key}/${m}";
+                inherit src;
+              };
+              appNames = names;
+            }
+          )
+        ) (yarnWorkspaceMembersOf t);
+      in
+      # One link per name: two members linking one package share the hoisted
+      # link. A target that is no workspace root keeps its links as they were.
+      if workspace == [ ] then
+        own
+      else
+        lib.attrValues (lib.listToAttrs (map (l: lib.nameValuePair l.name l) (own ++ workspace)));
   linkTargets = lib.filter (t: linksFor t != [ ]) lockedTargets;
 
   # frappe/studio/frontend's build starts with scripts/unlink-frappe-ui.mjs:
@@ -386,6 +483,38 @@ let
         lock = lockOf t;
         pname = lib.replaceStrings [ "/" ] [ "-" ] t.key;
         links = linksFor t;
+        # Workspace members installed with this root (yarnWorkspaceMembersOf).
+        members = yarnWorkspaceMembersOf t;
+        # The rest of installPhase for a workspace root (yarnWorkspaceMembersOf);
+        # nothing for any other target, whose derivation stays as it was.
+        workspaceInstall = lib.optionalString (members != [ ]) ''
+          ${lib.concatMapStrings (m: ''
+            # A workspace member's own node_modules: what yarn could not
+            # hoist (a second version of a package), linked into the
+            # member in the tree by benchRoot.
+            if [ -d ${m}/node_modules ]; then
+              # yarnConfigHook patches the shebangs of the root's
+              # node_modules only, and fixup's pass over $out looks for
+              # node on the host PATH, where it is not: a member's own vite
+              # would keep "#!/usr/bin/env node", which the sandbox has no
+              # /usr/bin/env for ("vite: not found").
+              patchShebangs ${m}/node_modules
+              mkdir -p $out/${m}
+              cp -R ${m}/node_modules $out/${m}/node_modules
+            fi
+          '') members}
+          find $out -path '*/node_modules/.bin/*' -xtype l -delete
+          # Every link of a workspace install points into the tree. One
+          # left in the store would dangle in the bench: a link yarn put
+          # somewhere other than the root's node_modules, which linksFor
+          # does not know to make.
+          dangling=$(find $out -xtype l)
+          if [ -n "$dangling" ]; then
+            echo "frappe-nix: ${t.key}: links of the workspace install that benchRoot would not make:" >&2
+            echo "$dangling" >&2
+            exit 1
+          fi
+        '';
         patchDir = nodeLinks.patchDirOf t links;
         # Only what `yarn install` reads. Not the app: a node_modules that took
         # the whole tree as its source would be rebuilt — every tarball
@@ -421,7 +550,9 @@ let
         linkDests = lib.attrValues (lib.listToAttrs (map (l: lib.nameValuePair l.dest l) links));
         linkManifestOf =
           l:
-          if builtins.pathExists (linkSrcOf l + "/package.json") then
+          if l.member or false then
+            null
+          else if builtins.pathExists (linkSrcOf l + "/package.json") then
             nodeLinks.manifestFor {
               lockFile = lock.file;
               manifestFile = linkSrcOf l + "/package.json";
@@ -443,9 +574,17 @@ let
               ${manifestFiles "$out/apps/${t.key}"}
               ${lib.concatMapStrings (l: ''
                 mkdir -p $out/apps/${l.dest}
-                ${lib.optionalString (linkManifestOf l != null) ''
-                  cp ${pkgs.writeText "package.json" (builtins.toJSON (linkManifestOf l).manifest)} $out/apps/${l.dest}/package.json
-                ''}
+                ${
+                  # A workspace member's manifest whole; a link's, cut down.
+                  if l.member or false then
+                    ''
+                      cp ${fileOf (linkSrcOf l + "/package.json")} $out/apps/${l.dest}/package.json
+                    ''
+                  else
+                    lib.optionalString (linkManifestOf l != null) ''
+                      cp ${pkgs.writeText "package.json" (builtins.toJSON (linkManifestOf l).manifest)} $out/apps/${l.dest}/package.json
+                    ''
+                }
               '') linkDests}
               ${lib.optionalString (patchDir != null) ''
                 mkdir -p $out/apps/${patchDir.link.dest}/${patchDir.dir}
@@ -565,9 +704,10 @@ let
                 ) "rmdir --ignore-fail-on-non-empty $out/node_modules/${l.scope}"}
               '') links}
               find $out/node_modules/.bin -xtype l -delete 2>/dev/null || true
-              runHook postInstall
+              ${workspaceInstall}runHook postInstall
             '';
             passthru.linkDeps = links;
+            passthru.workspaceMembers = members;
           }
           // (nodeOverrides.${t.key} or { })
         )
@@ -694,6 +834,14 @@ let
                   '') (linksFor t)}
                 )
               ''
+              + lib.concatMapStrings (m: ''
+                # Workspace member ${m}: its own node_modules, when the install
+                # left one (nodeModulesFor); the rest resolves from the root's.
+                if [ -d ${nodeModules.${t.key}}/${m}/node_modules ]; then
+                  rm -rf ${root}/apps/${t.key}/${m}/node_modules
+                  _link_node_modules ${nodeModules.${t.key}}/${m}/node_modules ${root}/apps/${t.key}/${m}/node_modules
+                fi
+              '') (yarnWorkspaceMembersOf t)
           )
         ) targets
       }

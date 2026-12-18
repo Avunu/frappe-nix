@@ -169,6 +169,16 @@ A target may depend on a directory of the source tree instead of a package: `"@f
 
 A target with a `link:` dependency cannot take a generated lock from `node-locks/`: it builds from the `yarn.lock` it ships.
 
+### yarn workspaces
+
+An app whose root `package.json` declares `workspaces` and ships the one `yarn.lock` for all of them is installed as `yarn install` installs it there: once, at the root, with each member's `package.json` in place. `frappe/builder` is one: workspaces `frontend` and `frappe-ui` (a submodule), and `builder/frontend` has no lock of its own. Its lock only works that way. Dependencies are hoisted to the root, a member names its sibling by version (`"frappe-ui": "1.0.0-beta.76"`), and a member's `link:` dependency is recorded relative to the root (`"@framework/ui@link:../frappe/ui"`).
+
+- **A member with no lock of its own is not a target**, and needs nothing in `node-locks/`. `bench-update --node-locks` passes over it too. A member with a lock of its own stays a target of its own.
+- **Members are directories or `dir/*`**, the forms Frappe apps use. Any other pattern is not expanded, and the evaluation warns. A member directory with no `package.json`, such as a submodule that is not checked out, is skipped, as yarn skips it. A bench whose `apps/` are submodules needs `self.submodules = true` in its flake for an app's own submodules to be there.
+- **The links are made in the bench tree**, as for a [`link:` dependency](#link-dependencies): each member in the root's `node_modules` by its name (`node_modules/frappe-ui -> ../frappe-ui`), and each member's `link:` dependencies, hoisted there. A member's own `node_modules`, which holds what yarn could not hoist, is linked into the member.
+- **Only with the root's own `yarn.lock`.** A fallback is resolved from the root's `package.json` alone, without the members, so a root that builds from one (or from a forced one) installs no members.
+- **`nodeNestedFrontendExcludes` still leaves a member out**, of the install as well.
+
 `bench build` is unchanged: `yarn run production`, then `yarn build` in every app with a build script. The dev shell is unchanged too. Its `node_modules` is a plain online `yarn install`, as upstream tooling expects. See [The development shell](README.md#node_modules-in-the-dev-shell).
 
 ### pnpm apps

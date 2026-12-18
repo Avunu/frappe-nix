@@ -229,8 +229,52 @@ class TestUnbuildable(unittest.TestCase):
 			write(root, "apps/b/hooks.py", "")
 			with chdir(root):
 				gen = node_locks.Generator(node_locks.parse(["--exclude=a/skip", ".", "locks"]))
-				self.assertEqual(list(gen.discover()), ["a", "a/desk"])
+				# a/.hidden is a frontend as Nix sees it: readDir lists dot-directories, and a
+				# package.json one level down needs no lock (lib/node/default.nix candidates).
+				self.assertEqual(list(gen.discover()), ["a", "a/.hidden", "a/desk"])
 				self.assertEqual(gen.label, "locks")
+
+
+class TestYarnWorkspaceMembersGetNoFallback(unittest.TestCase):
+	"""A nested frontend with no lock of its own that its app root's yarn workspace lists installs
+	with the root, from the root's yarn.lock (lib/bench.nix's coveredByYarnWorkspace): no fallback is
+	resolved for it. A root without a lock of its own covers nothing."""
+
+	def setUp(self):
+		tmp = tempfile.TemporaryDirectory()
+		self.addCleanup(tmp.cleanup)
+		self.root = Path(tmp.name)
+		cwd = os.getcwd()
+		self.addCleanup(os.chdir, cwd)
+		os.chdir(self.root)
+		write(self.root, "apps/ws/package.json", '{"workspaces": ["frontend", "packages/*"]}')
+		write(self.root, "apps/ws/yarn.lock", "# yarn lockfile v1\n")
+		write(self.root, "apps/ws/frontend/package.json", "{}")
+		write(self.root, "apps/ws/packages/kit/package.json", "{}")
+		write(self.root, "apps/ws/desk/package.json", "{}")
+
+	def run_everything(self, *flags: str):
+		gen = node_locks.Generator(node_locks.parse([*flags, ".", "locks"]))
+		with mock.patch.object(gen, "generate") as generate, contextlib.redirect_stdout(io.StringIO()):
+			gen.everything()
+		return generate
+
+	def test_members(self):
+		gen = node_locks.Generator(node_locks.parse([".", "locks"]))
+		self.assertEqual(gen.workspace_members("ws"), {"frontend", "packages/kit"})
+
+	def test_a_member_gets_no_fallback_and_a_non_member_does(self):
+		generate = self.run_everything()
+		generate.assert_called_once_with("ws/desk", False)
+
+	def test_a_root_without_its_own_lock_covers_nothing(self):
+		os.remove("apps/ws/yarn.lock")
+		generate = self.run_everything()
+		self.assertEqual(sorted(c.args[0] for c in generate.call_args_list), ["ws", "ws/desk", "ws/frontend"])
+
+	def test_an_excluded_member_is_no_member(self):
+		gen = node_locks.Generator(node_locks.parse(["--exclude=ws/frontend", ".", "locks"]))
+		self.assertEqual(gen.workspace_members("ws"), {"packages/kit"})
 
 
 class TestPnpmAppsGetNoYarnFallback(unittest.TestCase):
@@ -606,6 +650,16 @@ class TestInstallCommand(unittest.TestCase):
 		self.remove("yarn.lock")
 		self.pnpm_lock()
 		self.assertEqual(node_modules.install_command("suite"), PNPM_INSTALL)
+
+	def test_a_pnpm_app_with_an_unreadable_manifest_is_refused_with_the_reason(self):
+		self.pnpm_lock()
+		self.write("package.json", "{not json")
+		self.assertRefused("apps/suite/package.json is not readable JSON")
+
+	def test_a_pnpm_app_whose_manifest_is_not_an_object_is_refused(self):
+		self.pnpm_lock()
+		self.write("package.json", "[]")
+		self.assertRefused("apps/suite/package.json is not a JSON object")
 
 	def test_a_lockless_app_is_yarns_as_before(self):
 		self.assertEqual(node_modules.install_command("suite"), YARN_INSTALL)
