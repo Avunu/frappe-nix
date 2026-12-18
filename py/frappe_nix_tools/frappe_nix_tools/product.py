@@ -134,6 +134,9 @@ MODULES = Modules(
 	app_only=_beyond(config.APP_ONLY, (*core_config.CORE_APP_ONLY, "schema")),
 	resolved_from_profile=_beyond(config.RESOLVED_FROM_PROFILE, core_config.CORE_RESOLVED_FROM_PROFILE),
 	required="dev-shell",
+	# Claude Code's commit hook (frappe-nix#369, now the core's): its two files, and the
+	# .gitignore line the gitignore handler appends while it is on.
+	core_optional=("claude-code",),
 )
 
 

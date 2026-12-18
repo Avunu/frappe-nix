@@ -3,6 +3,10 @@ import unittest
 
 from frappe_nix_tools.common import config, data_path, schema
 
+# Modules newer than every built-in profile: a frozen snapshot is never edited (S42), so it has
+# no table for them, and the schema's default (off) is what each built-in resolves them to.
+NEWER_THAN_THE_SNAPSHOTS = ("claude-code",)
+
 
 def load(stem):
 	return tomllib.loads(data_path(f"profiles/{stem}.toml").read_text())
@@ -32,21 +36,24 @@ class TestBuiltinProfiles(unittest.TestCase):
 				config.validate_profile(doc, stem, org=False)
 
 	def test_every_module_has_a_table(self):
+		defaults = schema.defaults("profile.schema.json")
 		for stem in config.builtin_names():
 			doc = load(stem)
 			with self.subTest(stem=stem):
-				self.assertEqual([m for m in config.MODULES if m not in doc], [])
-				self.assertTrue(all("enable" in doc[m] for m in config.MODULES))
+				missing = [m for m in config.MODULES if m not in doc]
+				self.assertEqual(missing, list(NEWER_THAN_THE_SNAPSHOTS))
+				self.assertTrue(all("enable" in doc[m] for m in config.MODULES if m in doc))
+				self.assertTrue(all(defaults[m]["enable"] is False for m in missing))
 
 	def test_the_schema_defines_exactly_the_modules(self):
 		modules = schema.load("profile.schema.json")["$defs"]["modules"]
 		self.assertEqual(list(modules), list(config.MODULES))
-		self.assertEqual(len(config.MODULES), 29)
+		self.assertEqual(len(config.MODULES), 30)
 
 	def test_minimal_enables_only_the_dev_shell(self):
 		doc = load("minimal")
-		self.assertEqual([m for m in config.MODULES if doc[m]["enable"]], ["dev-shell"])
-		self.assertEqual({k for m in config.MODULES for k in doc[m]}, {"enable"})
+		self.assertEqual([m for m in config.MODULES if doc.get(m, {}).get("enable")], ["dev-shell"])
+		self.assertEqual({k for m in config.MODULES if m in doc for k in doc[m]}, {"enable"})
 
 	def test_recommended_sets_no_organisation_value(self):
 		org = load("recommended@1.0")["org"]
@@ -67,6 +74,8 @@ class TestBuiltinProfiles(unittest.TestCase):
 			return default
 
 		for m in config.MODULES:
+			if m in NEWER_THAN_THE_SNAPSHOTS:
+				continue
 			params = {k: v for k, v in recommended[m].items() if k != "enable"}
 			with self.subTest(module=m):
 				self.assertEqual({k: subset(defaults[m][k], v) for k, v in params.items()}, params)

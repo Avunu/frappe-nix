@@ -77,6 +77,10 @@ class GitignoreHandler(BlocksHandler):
 		self, plan: Plan, entry: Entry, path: str, current: str | None, templates: Path | None
 	) -> list[Item]:
 		body = data_path("templates/gitignore.block").read_text()
+		extra = plan.ctx.get("claude_code", {}).get("gitignore", "")
+		if extra:
+			# The core's claude-code lines, after a blank line, at the end of the block.
+			body = body.rstrip("\n") + "\n\n" + extra
 		return [item(entry, path, current, blocks.gitignore(current, body, path))]
 
 

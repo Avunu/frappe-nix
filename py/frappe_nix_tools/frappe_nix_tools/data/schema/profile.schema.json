@@ -88,7 +88,8 @@
               "screenshots",
               "demo",
               "test-utils",
-              "docs-site"
+              "docs-site",
+              "claude-code"
             ]
           }
         },
@@ -173,7 +174,8 @@
               "screenshots",
               "demo",
               "test-utils",
-              "docs-site"
+              "docs-site",
+              "claude-code"
             ]
           },
           "when": {
@@ -289,6 +291,9 @@
     },
     "docs-site": {
       "$ref": "#/$defs/modules/docs-site"
+    },
+    "claude-code": {
+      "$ref": "#/$defs/modules/claude-code"
     }
   },
   "$defs": {
@@ -1844,6 +1849,24 @@
           }
         },
         "description": "Dependabot entries and groups for a docs site (\u00a72.17), and the docs-site node-target exclusion (\u00a75.11). Needs dependabot."
+      },
+      "claude-code": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enable": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether the module is on (spec \u00a78.2). A module is effectively on only when every module it needs is on too."
+          },
+          "timeout": {
+            "type": "integer",
+            "default": 600,
+            "minimum": 1,
+            "description": "Seconds Claude Code gives the hook (its first run in a clone installs the hook environments and may enter the dev shell); past it, the command runs unchecked."
+          }
+        },
+        "description": "Claude Code's PreToolUse hook that runs the app's prek hooks before a git commit: .claude/hooks/prek-pre-commit.sh and its entry in .claude/settings.json, while .pre-commit-config.yaml is live (\u00a72.22)."
       }
     }
   }
