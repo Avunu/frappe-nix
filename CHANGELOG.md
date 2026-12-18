@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.1.0](https://github.com/Avunu/frappe-nix/compare/v3.0.0...v3.1.0) (2026-12-18)
+
+
+### Features
+
+* **release:** derive a pnpm app's yarn.lock on the release branch ([#395](https://github.com/Avunu/frappe-nix/issues/395)) ([3aa7847](https://github.com/Avunu/frappe-nix/commit/3aa78471bebfb046488cd5327324329401f48043))
+
+
+### Bug Fixes
+
+* **presets:** add the version-16 overrides an app's relock needs ([#394](https://github.com/Avunu/frappe-nix/issues/394)) ([a1da08d](https://github.com/Avunu/frappe-nix/commit/a1da08d53ad23566c32d902e5da780d9b5d7aa70))
+
 ## [3.0.0](https://github.com/Avunu/frappe-nix/compare/v2.11.1...v3.0.0) (2026-12-18)
 
 
