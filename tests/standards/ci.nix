@@ -228,8 +228,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             if not path.endswith("/rollout.yml"):
                 assert "FRAPPE_NIX_ROLLOUT_PRIVATE_KEY" not in open(path).read(), path
         # `frappe-nix repo rollout` reads this env.BOT (rollout_bot) to know the rollout's commits.
-        from frappe_nix_tools.commands.repo import rollout as repo_rollout
-        assert repo_rollout.ROLLOUT_WORKFLOW == ".github/workflows/rollout.yml"
+        from frappe_nix_tools.product import PRODUCT
+        assert PRODUCT.engine.rollout_workflow == ".github/workflows/rollout.yml"
         assert doc["env"]["BOT"] == "avunu-release-manager[bot]", doc["env"]
         steps = jobs["publish"]["steps"]
         verify = next(i for i, s in enumerate(steps) if "ci verify-rollout-patch" in s.get("run", ""))

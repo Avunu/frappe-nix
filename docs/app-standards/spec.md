@@ -166,7 +166,8 @@ frappe-nix/
 │   ├── frappe_nix_tools/commands/ratchet.py   [N4]
 │   ├── frappe_nix_tools/commands/minibench.py [N4]
 │   ├── frappe_nix_tools/commands/gate.py      [N4]   `frappe-nix gate lint|typecheck|marketplace` (S43, §4.2)
-│   ├── frappe_nix_tools/commands/repo/{apply,audit,rollout,doctor}.py [N4]  `frappe-nix repo apply|audit|rollout|doctor`
+│   ├── frappe_nix_tools/commands/repo.py      [N4]   `frappe-nix repo apply|audit|rollout|doctor|targets`: standards-core's,
+│   │                                                  with plugin/fleet.py's hooks
 │   ├── frappe_nix_tools/commands/listing.py   [N5]   plus frappe_nix_tools/listing/** [N5]
 │   ├── frappe_nix_tools/commands/icon.py      [N5]   plus frappe_nix_tools/icon/** [N5]
 │   └── tests/test_<module>.py                 [owner of <module>]

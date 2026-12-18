@@ -6,9 +6,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from frappe_nix_tools.commands.repo import apply, targets
+from frappe_nix_tools.product import PRODUCT
 from helpers import run_cli
 from repo_helpers import ONLY_LINT_TEST, REPO_POLICY_ON, RepoCase, write_app
+from standards_core.commands.repo import apply, targets
 
 R = "example/demo_app"
 
@@ -53,8 +54,8 @@ class TestRepoApply(RepoCase):
 		return root
 
 	def policy(self, phase: str = "full"):
-		t = targets.load(R, {}, {})
-		return apply.plan_policy(t, phase, "")
+		t = targets.load(PRODUCT, R, {}, {})
+		return apply.plan_policy(PRODUCT, t, phase, "")
 
 	def test_dry_run_on_a_matching_repository_writes_nothing(self):
 		self.app()
@@ -164,7 +165,7 @@ class TestRepoApply(RepoCase):
 				"--rename-default-branch",
 			)
 			self.assertEqual(code, 0, err)
-			fetch.assert_called_with("github:example/standards-profile/v1")
+			fetch.assert_called_with(PRODUCT, "github:example/standards-profile/v1")
 		writes = self.gh.writes()
 		self.assertEqual(writes[0][:2], ("POST", f"repos/{R}/branches/main/rename"))
 		self.assertEqual(writes[0][2], {"new_name": "develop"})
@@ -224,6 +225,54 @@ class TestRepoApply(RepoCase):
 		code, _, err = run_cli("repo", "apply", R, "--rulesets-only")
 		self.assertEqual(code, 1)
 		self.assertIn("user:<id>", err)
+
+
+class TestRepoTargets(RepoCase):
+	"""``repo targets`` (the core's, new in frappe-nix-tools): the fleet file's ``apps``; a
+	repository that has not opted in resolves with the fleet's profile and frappe-major 16."""
+
+	def test_lists_the_fleet(self):
+		self.clones[(R, None)] = write_app(self.tmp / "app", REPO_POLICY_ON)
+		other = "example/bare_app"
+		self.clones[(other, None)] = write_app(self.tmp / "bare", opted_in=False, branch="main")
+		fleet = self.tmp / "fleet.json"
+		fleet.write_text(
+			json.dumps(
+				{
+					"schema": 1,
+					"profile": "recommended",
+					"apps": [
+						{"repo": R, "app": "demo_app"},
+						{"repo": other, "app": "bare_app", "private": True},
+					],
+				}
+			)
+		)
+		code, out, err = run_cli("repo", "targets", "--all", "--fleet", str(fleet), "--format", "json")
+		self.assertEqual(code, 0, err)
+		self.assertEqual(
+			json.loads(out),
+			[
+				{
+					"repo": R,
+					"branches": ["develop"],
+					"integration": "develop",
+					"opted_in": True,
+					"profile": "recommended",
+					"private": False,
+				},
+				{
+					"repo": other,
+					"branches": ["develop"],
+					"integration": "develop",
+					"opted_in": False,
+					"profile": "recommended",
+					"private": True,
+				},
+			],
+		)
+		t = targets.load(PRODUCT, other, {}, {}, "recommended")
+		self.assertEqual(t.cfg["frappe-major"], 16)
 
 
 class TestNormalise(unittest.TestCase):

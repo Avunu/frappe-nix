@@ -4,16 +4,17 @@ import json
 import unittest
 from unittest import mock
 
-from frappe_nix_tools.commands.repo import audit
+from frappe_nix_tools.plugin import fleet
 from helpers import run_cli
 from repo_helpers import RepoCase, write_app
+from standards_core.commands.repo import audit
 
 R = "example/demo_app"
 SHA = "c" * 40
 
 
 class TestRepoAudit(RepoCase):
-	def _tool(self, root, argv, spec):
+	def _tool(self, product, root, argv, spec):
 		self.tool_calls.append(argv)
 		if argv[:2] == ["sync", "--check"]:
 			return 0, json.dumps({"status": "clean", "files": []})
@@ -23,8 +24,8 @@ class TestRepoAudit(RepoCase):
 		super().setUp()
 		patches = [
 			mock.patch.object(audit, "run_tool", side_effect=self._tool),
-			mock.patch.object(audit, "download_report", return_value=None),
-			mock.patch.object(audit, "fetch_url", return_value=None),
+			mock.patch.object(fleet, "download_report", return_value=None),
+			mock.patch.object(fleet, "fetch_url", return_value=None),
 		]
 		for p in patches:
 			p.start()
@@ -110,6 +111,42 @@ class TestRepoAudit(RepoCase):
 		_, rows = self.rows()
 		self.assertEqual(rows["A5"]["status"], "red")
 
+	def test_a5_leaves_the_nightly_out_when_the_app_turns_it_off(self):
+		run = {"id": 9, "conclusion": "success"}
+		self.gh.routes[
+			("GET", f"repos/{R}/actions/workflows/ci.yml/runs?status=completed&per_page=1&branch=develop")
+		] = {"workflow_runs": [run]}
+		self.gh.routes[
+			("GET", f"repos/{R}/actions/workflows/pr-policy.yml/runs?status=completed&per_page=1")
+		] = {"workflow_runs": [run]}
+		self.gh.routes[
+			("GET", f"repos/{R}/actions/workflows/nightly.yml/runs?status=completed&per_page=1")
+		] = {"workflow_runs": []}
+		self.gh.routes[("GET", f"repos/{R}/actions/runs/9/jobs?per_page=100")] = {
+			"jobs": [
+				{"name": "ci / lint", "conclusion": "success"},
+				{"name": "ci / test", "conclusion": "success"},
+			]
+		}
+		_, rows = self.rows()
+		self.assertEqual((rows["A5"]["status"], rows["A5"]["detail"]), ("red", "nightly never ran"))
+		_, rows = self.rows("\n[tool.frappe-nix.ci]\nnightly = false\n")
+		self.assertEqual(rows["A5"]["status"], "green", rows["A5"])
+
+	def test_a9_names_frappes_legacy_tooling(self):
+		_, rows = self.rows()
+		self.assertEqual(rows["A9"]["status"], "green", rows["A9"])
+		root = write_app(self.tmp / "legacy")
+		(root / ".pre-commit-config.yaml").write_text(
+			"repos:\n  - repo: https://github.com/asottile/pyupgrade\n"
+		)
+		self.clones[(R, None)] = root
+		_, out, _ = run_cli("repo", "audit", "--repo", R, "--format", "json")
+		rows = {row["id"]: row for row in json.loads(out)["repos"][0]["rows"]}
+		self.assertEqual(
+			(rows["A9"]["status"], rows["A9"]["detail"]), ("red", "pyupgrade in .pre-commit-config.yaml")
+		)
+
 	def test_issue_is_opened_then_updated(self):
 		self.clones[(R, None)] = write_app(self.tmp / "app")
 		self.gh.routes[("GET", "repos/example/profile/issues?state=open&per_page=100")] = []
@@ -137,7 +174,7 @@ class TestA15(unittest.TestCase):
 			mock.patch.object(audit, "run_jobs", return_value=jobs),
 			mock.patch.object(audit.github, "get", return_value=[]),
 		):
-			return audit.a15(mock.Mock(r=R))
+			return fleet.a15(mock.Mock(r=R))
 
 	def test_shots_then_push(self):
 		ok = {"name": "nightly / shots", "conclusion": "success"}

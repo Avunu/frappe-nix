@@ -20,8 +20,10 @@ two cannot drift apart while both exist.
 F3 gave the discovery, template and gate hooks, the handlers and the sync hooks
 (``plugin/``). F4: ``ci`` is ``plugin/ci.py``'s (labels, the decision table, the old flag
 names, ``relock-doctypes``, the relock and rollout lock rules), and ``version_schemes`` and
-``branching`` are ``plugin/release.py``'s. The fleet hooks are F5's. Fields not set here keep
-the core's defaults.
+``branching`` are ``plugin/release.py``'s. F5: the fleet hooks are ``plugin/fleet.py``'s (the
+not-opted-in app layer, the documentation URL, the doctor's listing rows, the scorecard rows
+only frappe-nix has, the rollout's frozen-branch move and relock), with ``fleet_key`` ``apps``
+and ``self_repo`` frappe-nix's own repository. Fields not set here keep the core's defaults.
 """
 
 from collections.abc import Mapping
@@ -47,7 +49,7 @@ from standards_core.scaffold.context import Checkout
 from frappe_nix_tools import __version__
 from frappe_nix_tools.common import config, pyproject
 from frappe_nix_tools.common.report import ConfigError
-from frappe_nix_tools.plugin import ci, handlers, hooks, release, sync
+from frappe_nix_tools.plugin import ci, fleet, handlers, hooks, release, sync
 from frappe_nix_tools.scaffold import fixtures
 
 DATA = Path(str(files("frappe_nix_tools") / "data"))
@@ -173,6 +175,7 @@ HELP = MappingProxyType(
 	{
 		**sync.HELP,
 		**ci.HELP,
+		**fleet.HELP,
 		"pin-path": (
 			"Print a directory holding the tree flake.lock pins for <input>: the app's own input "
 			"(frappe, erpnext, standards-profile, …) or one frappe-nix pins (frappe-semgrep-rules, "
@@ -250,6 +253,9 @@ PRODUCT = Product(
 		new_target_table=hooks.new_target_table,
 		semantic_compare=hooks.semantic_compare,
 		write_fixture=fixtures.write,
+		fleet_table=fleet.fleet_table,
+		documentation_url=fleet.documentation_url,
+		doctor_rows=fleet.doctor_rows,
 	),
 	sync=sync.SYNC,
 	ci=ci.CI,
@@ -259,5 +265,8 @@ PRODUCT = Product(
 	handlers=handlers.HANDLERS,
 	first_opt_in=FIRST_OPT_IN,
 	fixtures=fixtures.FIXTURES,
+	fleet_key="apps",
+	self_repo="Avunu/frappe-nix",
+	audit_rows=fleet.AUDIT_ROWS,
 	help=HELP,
 )

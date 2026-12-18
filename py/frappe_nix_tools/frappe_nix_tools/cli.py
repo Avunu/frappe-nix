@@ -1,11 +1,11 @@
 """``frappe-nix <command>``: the dispatcher.
 
-``ci`` and ``sync`` are standards-core's commands with frappe-nix's product
-(``commands/ci.py``, ``commands/sync.py``); ``EXTRA_COMMANDS`` are the Frappe-only ones, as
-standards-core's extra commands (``standards_core.commands.Command``); ``OWN_COMMANDS`` are
-frappe-nix-tools' own until the core's take them over (``config``, ``profile``, ``data-path``
-and ``pin-path`` once the core names a checkout as frappe-nix does; ``policy`` and ``repo`` with
-the fleet hooks). The commands are listed by module name, as they always were.
+``ci``, ``repo`` and ``sync`` are standards-core's commands with frappe-nix's product
+(``commands/ci.py``, ``commands/repo.py``, ``commands/sync.py``); ``EXTRA_COMMANDS`` are the
+Frappe-only ones, as standards-core's extra commands (``standards_core.commands.Command``);
+``OWN_COMMANDS`` are frappe-nix-tools' own until the core's take them over (``config``,
+``profile``, ``data-path`` and ``pin-path`` once the core names a checkout as frappe-nix does;
+``policy`` with its PR hooks). The commands are listed by module name, as they always were.
 """
 
 import argparse
@@ -32,7 +32,7 @@ def _command(name: str, module: str) -> Command:
 
 
 #: standards-core's commands, with frappe-nix's product.
-CORE_COMMANDS = (_command("ci", "ci"), _command("sync", "sync"))
+CORE_COMMANDS = (_command("ci", "ci"), _command("repo", "repo"), _command("sync", "sync"))
 
 #: The Frappe-only commands (standards-core's ``extra_commands``).
 EXTRA_COMMANDS = (
@@ -54,7 +54,6 @@ OWN_COMMANDS = (
 	_command("data-path", "paths"),
 	_command("policy", "policy"),
 	_command("profile", "profile"),
-	_command("repo", "repo"),
 )
 
 

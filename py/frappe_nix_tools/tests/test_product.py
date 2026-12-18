@@ -12,7 +12,6 @@ import unittest
 from fnmatch import fnmatchcase
 
 from frappe_nix_tools import __version__, cli
-from frappe_nix_tools.commands.repo import rollout
 from frappe_nix_tools.common import config, data_path, flakelock, pins, pyproject
 from frappe_nix_tools.common.report import ConfigError
 from frappe_nix_tools.product import PRODUCT
@@ -51,7 +50,7 @@ class TestProduct(unittest.TestCase):
 		self.assertEqual(eng.release_branch, context.RELEASE_BRANCH)
 		section, key = eng.url_key.split(".")
 		self.assertEqual(context.frappe_nix_url({section: {key: "path:/x"}}), "path:/x")
-		self.assertEqual(eng.rollout_workflow, rollout.ROLLOUT_WORKFLOW)
+		self.assertEqual(eng.rollout_workflow, ".github/workflows/rollout.yml")
 		self.assertEqual(
 			eng.install_spec.format(owner="Avunu", repo="frappe-nix", rev="0" * 40),
 			"frappe-nix-tools @ git+https://github.com/Avunu/frappe-nix@"

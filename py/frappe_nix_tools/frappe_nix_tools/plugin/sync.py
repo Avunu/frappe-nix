@@ -10,6 +10,8 @@ steps after the core's lock commands (spec §3.3 steps 8 to 11).
   form already) and ``ruff format`` over ``<app>/__init__.py``; then the node-lock seeds of
   the apps the bench carries, and the bench relock (``.#relock``) when ``flake.lock``
   changed or there is no ``nix/uv.lock``.
+- ``repo rollout``: the bench relock after ``nix flake update frappe-nix``, and, first, the
+  move off a frozen ``release-<N>`` branch (``plugin/fleet.py``).
 - ``--skip-lock`` is the core's: it skips phase A's Nix steps as well as the relock. A dry
   run that does not lock still says it would (frappe-nix's text, offline too).
 """
@@ -28,6 +30,7 @@ from standards_core.scaffold.bootstrap import Runner
 from standards_core.scaffold.engine import Plan
 
 from frappe_nix_tools.common import data_path
+from frappe_nix_tools.plugin import fleet
 from frappe_nix_tools.scaffold import engine
 
 # frappe_nix_tools/data/node-locks/version-<major>/<key>: the seeds per app (bootstrap.NODE_LOCKS).
@@ -212,4 +215,6 @@ SYNC = SyncHooks(
 	phase_a_after=phase_a_after,
 	post_write=post_write,
 	phase_b_after=phase_b_after,
+	rollout_steps=fleet.ROLLOUT_STEPS,
+	rollout_prepare=fleet.rollout_prepare,
 )
