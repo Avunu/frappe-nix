@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.11.1](https://github.com/Avunu/frappe-nix/compare/v2.11.0...v2.11.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **bench:** search pnpm's hidden hoist for Sass includePaths ([#378](https://github.com/Avunu/frappe-nix/issues/378)) ([7ff619d](https://github.com/Avunu/frappe-nix/commit/7ff619d81ac9a00cb4522dc71738018143dd6ea9))
+* **devenv:** start Mailpit with --database, not the removed --db-file ([#379](https://github.com/Avunu/frappe-nix/issues/379)) ([e8d275f](https://github.com/Avunu/frappe-nix/commit/e8d275f0f58976a922b251b53d9135494f7648c2))
+* **sync:** a pnpm app needs no yarn.lock seed ([#373](https://github.com/Avunu/frappe-nix/issues/373)) ([1e81e9b](https://github.com/Avunu/frappe-nix/commit/1e81e9b98a8ca4a827a85f9c0fe7521a1a6f17d0))
+
 ## [2.11.0](https://github.com/Avunu/frappe-nix/compare/v2.10.3...v2.11.0) (2026-12-16)
 
 
