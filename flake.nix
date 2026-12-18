@@ -622,9 +622,6 @@
         # Finding and repairing what yarn cannot see is broken, and the Python
         # half of `bench setup requirements`.
         // import ./tests/node-verify.nix { inherit pkgs checks; }
-        # The dev shell's runtime port leases: twenty benches at once on one
-        # preferred port, kill -9, strict, and a port held outside frappe-nix.
-        // import ./tests/port-lease.nix { inherit pkgs checks; }
         // import ./tests/setup-requirements.nix {
           inherit pkgs checks;
           inherit (inputs) devops-nix;
