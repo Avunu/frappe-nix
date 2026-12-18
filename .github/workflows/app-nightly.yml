@@ -103,8 +103,9 @@ permissions: {}
 
 env:
   FORCE_COLOR: "1"
-  # The tools/ project's Python: uv would take its newest, which semgrep 1.179.0 crashes on.
-  UV_PYTHON: "3.14"
+  # UV_PYTHON, the tools/ project's Python (uv would take its newest, which semgrep 1.179.0
+  # crashes on), is set by each job but shots-push, whose standards-install (`hardened`)
+  # refuses a UV_* in the job's environment.
 
 jobs:
   integration:
@@ -114,6 +115,8 @@ jobs:
     permissions:
       contents: read # the checkout
       id-token: write # niks3: the push to the binary cache (S15); the caller must grant it too
+    env:
+      UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
       # A self-hosted runner reuses $RUNNER_TEMP and the workspace, and an interrupted job leaves
       # read-only files there (copies out of the Nix store) that the runner's cleanup and checkout
@@ -186,7 +189,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/devops-nix/.github/actions/nix-cache@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -229,7 +232,7 @@ jobs:
       # repository's integration branch, on a push or a schedule.
       - if: success() && steps.cache.outputs.kind == 'niks3' && github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')
         name: Push to the niks3 cache
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/devops-nix/.github/actions/nix-cache@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
           push: ${{ runner.temp }}/nix-cache-push
           url: ${{ secrets.NIX_CACHE_URL }}
@@ -247,6 +250,8 @@ jobs:
       changed: ${{ steps.patch.outputs.changed }}
       sha: ${{ steps.patch.outputs.sha }}
       diffs: ${{ steps.diffs.outputs.artifact-url }}
+    env:
+      UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
       # A self-hosted runner reuses $RUNNER_TEMP and the workspace, and an interrupted job leaves
       # read-only files there (copies out of the Nix store) that the runner's cleanup and checkout
@@ -330,7 +335,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.spec.outputs.tracked == 'true' && (steps.cache.outputs.kind == 'niks3')
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/devops-nix/.github/actions/nix-cache@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -471,58 +476,48 @@ jobs:
           fi
           git --no-pager diff --cached --stat HEAD
 
+      # The integration branch's flake.lock, through the API (never the PR's): the frappe-nix
+      # revision standards-install reads. With frappe-nix-override there is none to read.
       - if: inputs.auto-merge
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.6"
-          enable-cache: "false"
-
-      # This job can hold the App's key, so nothing it installs is resolved at run time:
-      # frappe-nix-tools from frappe-nix-repo alone, at the full revision the integration branch's
-      # flake.lock pins (never the PR's), every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel, and only frappe-nix-tools itself built,
-      # against a hashed flit_core. uv is pinned above, without its cache, and reads no
-      # configuration. Before the App's token is minted.
-      - if: inputs.auto-merge
-        name: Install frappe-nix-tools, hash-locked, at the frappe-nix revision the integration branch pins
+        name: The integration branch's flake.lock
         env:
           OVERRIDE: ${{ inputs.frappe-nix-override }}
           INTEGRATION: ${{ inputs.integration-branch }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          FLIT_CORE: flit-core==3.12.0 --hash=sha256:e7a0304069ea895172e3c7bb703292e992c5d1555dd1233ab7b5621b5b69e62c
-          ALLOWED: ${{ inputs.frappe-nix-repo }}
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          tools="$RUNNER_TEMP/frappe-nix-tools"
-          mkdir -p "$tools/bin"
-          if [ -n "$OVERRIDE" ]; then
-            project="$GITHUB_WORKSPACE/$OVERRIDE/py/frappe_nix_tools"
-          else
-            node="$(gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
-              | jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked')"
-            src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"
-            rev="$(jq -r .rev <<<"$node")"
-            if ! [[ "$ALLOWED" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] \
-              || [ "${src,,}" != "${ALLOWED,,}" ] || ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::flake.lock locks frappe-nix at ${src@Q} ${rev@Q}: a job that can hold the App's key installs frappe-nix-tools only from ${ALLOWED@Q} (the frappe-nix-repo input) at a full revision"
-              exit 1
-            fi
-            git init -q "$tools/src"
-            git -C "$tools/src" fetch -q --depth 1 --no-tags "https://github.com/$ALLOWED.git" "$rev"
-            git -C "$tools/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
-            project="$tools/src/py/frappe_nix_tools"
+          mkdir -p "$RUNNER_TEMP/integration"
+          if [ -z "$OVERRIDE" ]; then
+            gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/flake.lock?ref=$INTEGRATION" \
+              > "$RUNNER_TEMP/integration/flake.lock"
           fi
-          uv --no-config export -q --frozen --no-dev --no-emit-project --no-header --project "$project" \
-            -o "$tools/requirements.txt"
-          echo "$FLIT_CORE" > "$tools/build.txt"
-          uv --no-config venv -q --python 3.14 --no-project "$tools/venv"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --require-hashes --no-build \
-            -r "$tools/requirements.txt" -r "$tools/build.txt"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --offline --no-deps --no-build-isolation "$project"
-          ln -s "$tools/venv/bin/frappe-nix" "$tools/bin/frappe-nix"
-          echo "$tools/bin" >> "$GITHUB_PATH"
+
+      # This job can hold the App's key, so nothing it installs is resolved at run time
+      # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
+      # full revision the integration branch's flake.lock pins and only if frappe-nix-repo's
+      # protected default branch has it; every dependency from that revision's
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
+      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
+      # checked uv without its cache or configuration, under an empty environment, on the
+      # CPython it installs itself. Before the App's token is minted.
+      - if: inputs.auto-merge
+        uses: Avunu/devops-nix/.github/actions/standards-install@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
+        with:
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/devops-nix
+          source: ${{ inputs.frappe-nix-repo }}
+          override: ${{ inputs.frappe-nix-override }}
+          working-directory: ${{ runner.temp }}/integration
 
       # A GitHub App's token when the caller passes one (ci.github-app), minted in this job
       # alone, which runs no app code: the PR it pushes then starts CI like any other push.
@@ -589,6 +584,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read # the checkout
+    env:
+      UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
       # A self-hosted runner reuses $RUNNER_TEMP and the workspace, and an interrupted job leaves
       # read-only files there (copies out of the Nix store) that the runner's cleanup and checkout
@@ -694,7 +691,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cfg.outputs.icons == 'true' && (steps.cache.outputs.kind == 'niks3')
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@f58f8f6c5bd0d916f66ae8df8eb292477edd2f68 # v1.13.0
+        uses: Avunu/devops-nix/.github/actions/nix-cache@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -713,6 +710,8 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read # the checkout
+    env:
+      UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
       # A self-hosted runner reuses $RUNNER_TEMP and the workspace, and an interrupted job leaves
       # read-only files there (copies out of the Nix store) that the runner's cleanup and checkout
@@ -755,6 +754,8 @@ jobs:
     permissions:
       contents: read # the checkout
       issues: write # the reminder issues
+    env:
+      UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
       # A self-hosted runner reuses $RUNNER_TEMP and the workspace, and an interrupted job leaves
       # read-only files there (copies out of the Nix store) that the runner's cleanup and checkout
@@ -806,6 +807,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read # the checkout
+    env:
+      UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
       # A self-hosted runner reuses $RUNNER_TEMP and the workspace, and an interrupted job leaves
       # read-only files there (copies out of the Nix store) that the runner's cleanup and checkout

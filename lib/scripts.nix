@@ -9,6 +9,10 @@
   # devops-nix's lib, for the drop-ins that build frappe-nix-tools
   # (lib/standards/outputs.nix).
   base,
+  # The devops-nix input's rev, which the same drop-ins' frappe-nix-tools
+  # records for standards-core (lib/standards/outputs.nix); null when the input
+  # has none.
+  coreRev ? null,
   appsWithNode,
   # Absolute path to the real bench CLI (devPythonEnv/bin/bench). The umbrella
   # `bench` wrapper and the re-entrancy guard use it to reach the unwrapped bench.
@@ -290,6 +294,7 @@ let
       lib
       pkgs
       base
+      coreRev
       appsWithNode
       benchBin
       secrets

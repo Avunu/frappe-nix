@@ -15,7 +15,8 @@
 let
   inherit (pkgs) lib;
   base = devops-nix.lib;
-  inherit (import ../lib/standards/outputs.nix { inherit pkgs base; }) frappeNixTools;
+  coreRev = devops-nix.rev or null;
+  inherit (import ../lib/standards/outputs.nix { inherit pkgs base coreRev; }) frappeNixTools;
   shellTools = import ../lib/shell-tools.nix {
     inherit pkgs;
     base = devops-nix.lib;
@@ -23,7 +24,12 @@ let
 
   rendered =
     (import ../lib/scripts.nix {
-      inherit lib pkgs base;
+      inherit
+        lib
+        pkgs
+        base
+        coreRev
+        ;
       appsWithNode = [ ];
       benchBin = "bench";
       benchCli = import ../lib/bench-cli.nix { inherit pkgs frappeNixTools; };

@@ -9,7 +9,7 @@
 #                            wins; one offset sets web, db and the three
 #                            Mailpit ports, through the real module. Those
 #                            are preferred ports: frappe-ports leases them at
-#                            `devenv up` (lib/port-lease.py, tests/port-lease.nix),
+#                            `devenv up` (devops-nix's lib.portLease),
 #                            first, with nginx, Mailpit and frappe:config
 #                            after it, strict in bench mode.
 #   standards-ci-mode         FRAPPE_NIX_CI's enterShell snippets, rendered and
@@ -238,12 +238,9 @@ let
         && task.showOutput
       )
       "the lease is polled through Python, without a deadline (FRAPPE_NIX_UP_TIMEOUT's), with its failure hidden until the wrapper exits, or with a probe threshold a slow start exhausts";
-    # The holder, and every other run of the tool, is isolated (python3 -I,
-    # lib/port-lease.nix): its script sits directly in /nix/store, which an
-    # unisolated start-up listed for each import Nix had changed it before.
-    assert lib.assertMsg (lib.hasSuffix "/bin/python3 -I"
-      (import ../../lib/port-lease.nix { inherit pkgs; }).python
-    ) "frappe-nix-port-lease runs Python without -I";
+    # The holder, and every other run of the tool, is devops-nix's
+    # lib.portLease.tool, isolated (python3 -I, lib.python.command), which
+    # devops-nix's lib-port-lease checks hold it to.
     # process-compose reads a dependency's health once, late: one failed probe
     # of a process that was ready skips its dependents for good (nginx, on a
     # loaded CI host). So whatever something waits on is latched once ready,
@@ -299,10 +296,10 @@ let
     # Bench mode is strict (its web port is committed), before anything starts
     # and in the holder; the old bound-port check is gone.
     assert lib.assertMsg (
-      lib.hasInfix "_frappe_nix_strict=--strict
+      lib.hasInfix "_port_lease_strict=--strict
 " benchUpPreamble
-      && lib.hasInfix "hold --dry-run $_frappe_nix_strict" benchUpPreamble
-      && lib.hasInfix "_frappe_nix_strict=--strict
+      && lib.hasInfix "hold --dry-run $_port_lease_strict" benchUpPreamble
+      && lib.hasInfix "_port_lease_strict=--strict
 " benchShell.processes.frappe-ports.exec
       && !(contains "portsFreeCheck" devenvSource)
     ) "bench mode's devenv up is not strict, or the old bound-port check is still there";
@@ -321,20 +318,21 @@ let
       failed "ports.strict = false is app mode's only" looseShell != [ ]
       && failed "ports.strict" benchShell == [ ]
       && failed "ports.strict" tcpShell == [ ]
-      && !(lib.hasInfix "--offset" benchUpPreamble)
+      && !(lib.hasInfix "FRAPPE_NIX_PORT_OFFSET=<n>" benchUpPreamble)
+      && lib.hasInfix "--hint 'Pick other ports for this bench: change ports.offset (or ports.base) in flake.nix.'" benchUpPreamble
     ) "bench mode accepts ports.strict = false, or its refusal names FRAPPE_NIX_PORT_OFFSET";
     # FRAPPE_NIX_STRICT_PORTS=0 never loosens bench mode; it does app mode's.
     assert lib.assertMsg (
       lib.hasInfix "0 | false | no) : ;;" benchUpPreamble
-      && contains ''0 | false | no) ''${if appMode && sockets then "_frappe_nix_strict=" else ":"} ;;'' devenvSource
+      && contains "relaxable = appMode && sockets;" devenvSource
       && contains "!appMode;" devenvSource
     ) "FRAPPE_NIX_STRICT_PORTS=0 loosens bench mode, or app mode is not loose by default";
     assert lib.assertMsg (
-      lib.hasInfix "_frappe_nix_strict=
+      lib.hasInfix "_port_lease_strict=
 " looseShell.process.manager.before
       && lib.hasInfix "--pin web" baseShell.process.manager.before
-      && lib.hasInfix "--base 8111" baseShell.process.manager.before
-      && lib.hasInfix "_frappe_nix_strict=--strict
+      && lib.hasInfix "--pin-hint 'The web port is frappe-nix.ports.base (8111), which FRAPPE_NIX_PORT_OFFSET'" baseShell.process.manager.before
+      && lib.hasInfix "_port_lease_strict=--strict
 " tcpShell.process.manager.before
       && lib.hasInfix "'web/web=127.0.0.1:" tcpShell.processes.frappe-ports.exec
     ) "ports.strict = false, ports.base's pin or TCP mode's strictness is not what the lease runs";
@@ -538,6 +536,7 @@ let
     (import ../../lib/scripts.d/frappe-test.nix {
       inherit lib pkgs;
       base = inputs.devops-nix.lib;
+      coreRev = inputs.devops-nix.rev or null;
       appMode = true;
     }).frappe-test.exec;
 in

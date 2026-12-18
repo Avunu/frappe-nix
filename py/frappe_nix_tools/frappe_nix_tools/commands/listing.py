@@ -160,9 +160,18 @@ def run_readme(args: argparse.Namespace) -> int:
 	t = _target(args, "readme")
 	if t is None:
 		return CLEAN
-	from frappe_nix_tools.scaffold import engine
+	from standards_core.scaffold import engine
 
-	plan = engine.build(t.root, only=["README.md"], profile_dir=_profile(args), phases=("b",))
+	from frappe_nix_tools.product import PRODUCT
+
+	plan = engine.build(
+		PRODUCT,
+		t.root,
+		only=["README.md"],
+		options={"force": False, **PRODUCT.sync.options(argparse.Namespace())},
+		profile_dir=_profile(args),
+		phases=("b",),
+	)
 	items = [i for i in plan.items if i.path == "README.md"]
 	if not items:
 		print(

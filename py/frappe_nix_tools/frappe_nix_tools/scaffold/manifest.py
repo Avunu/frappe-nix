@@ -59,6 +59,7 @@ ENTRY_KEYS = {
 	"local_regions",
 	"handler",
 	"command",
+	"relock_when",
 	"phase",
 }
 RETIRE_KEYS = {

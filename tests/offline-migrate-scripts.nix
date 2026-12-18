@@ -19,6 +19,7 @@ let
     import ../lib/scripts.nix {
       inherit lib pkgs offlineMigrate;
       base = devops-nix.lib;
+      coreRev = devops-nix.rev or null;
       appsWithNode = [ ];
       benchBin = "bench";
       pythonBin = "python-stub";

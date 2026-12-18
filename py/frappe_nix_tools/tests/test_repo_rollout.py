@@ -1,4 +1,5 @@
-"""``frappe-nix repo rollout``: arguments, the dry-run plan, ``--emit-patch`` and the run by hand (spec §5.8)."""
+"""``frappe-nix repo rollout`` (standards-core's, with frappe-nix's product): arguments, the dry-run
+plan, ``--emit-patch`` and the run by hand (spec §5.8)."""
 
 import base64
 import json
@@ -8,11 +9,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from frappe_nix_tools.commands.repo import rollout, targets
-from frappe_nix_tools.common import appgates, github
+from frappe_nix_tools.plugin import fleet
+from frappe_nix_tools.product import PRODUCT
 from helpers import run_cli
 from repo_helpers import RepoCase, write_app
 from scaffold_helpers import git
+from standards_core.ci import rolloutpatch
+from standards_core.commands.repo import rollout, targets
+from standards_core.common import github, repoconfig
 
 R = "example/demo_app"
 OLD = "a" * 40
@@ -170,14 +174,14 @@ class TestScrubbedEnv(unittest.TestCase):
 
 class TestYarnIgnoreScripts(unittest.TestCase):
 	def test_the_plan_job_runs_no_lifecycle_script(self):
-		from frappe_nix_tools.commands import sync
+		from frappe_nix_tools.plugin import handlers
 
 		with mock.patch.dict(os.environ, {"FRAPPE_NIX_YARN_IGNORE_SCRIPTS": "1"}):
 			self.assertEqual(
-				sync.yarn_install(), ["yarn", "install", "--non-interactive", "--ignore-scripts"]
+				handlers.yarn_install(), ["yarn", "install", "--non-interactive", "--ignore-scripts"]
 			)
 		with mock.patch.dict(os.environ, {"FRAPPE_NIX_YARN_IGNORE_SCRIPTS": ""}):
-			self.assertEqual(sync.yarn_install(), ["yarn", "install", "--non-interactive"])
+			self.assertEqual(handlers.yarn_install(), ["yarn", "install", "--non-interactive"])
 
 
 def push_commit(
@@ -356,7 +360,7 @@ class TestEmitPatch(RolloutRepoCase):
 				root = write_app(self.tmp / f"plain-{i}", extra)
 				(root / "flake.nix").write_text(flake(ref))
 				(root / "flake.lock").write_text(lock(OLD, ref))
-				self.assertFalse(rollout.leave_frozen_release(root, appgates.load(root)))
+				self.assertFalse(fleet.leave_frozen_release(root, repoconfig.load(PRODUCT, root).cfg))
 				self.assertEqual((root / "flake.nix").read_text(), flake(ref))
 
 	def test_base_must_be_on_the_integration_branch(self):
@@ -381,7 +385,7 @@ class TestForeignCommits(RolloutRepoCase):
 
 	def foreign(self, bot: str = BOT) -> list[str]:
 		return rollout.foreign_commits(
-			self.clone, "standards/frappe-nix", "develop", "person@example.com", bot
+			PRODUCT, self.clone, "standards/frappe-nix", "develop", "person@example.com", bot
 		)
 
 	def test_the_rollout_bot_is_its_own(self):
@@ -427,7 +431,7 @@ class TestRolloutBot(RepoCase):
 
 	def test_reads_env_bot(self):
 		self.gh.routes[("GET", ROLLOUT_YML)] = contents(f"on: push\nenv:\n  BOT: {BOT}\n")
-		self.assertEqual(rollout.rollout_bot(LOCKED, TAG), BOT)
+		self.assertEqual(rollout.rollout_bot(PRODUCT, LOCKED, TAG), BOT)
 
 	def test_unreadable_or_odd_is_none(self):
 		cases = {
@@ -443,7 +447,7 @@ class TestRolloutBot(RepoCase):
 				self.gh.routes.pop(("GET", ROLLOUT_YML), None)
 				if answer is not None:
 					self.gh.routes[("GET", ROLLOUT_YML)] = answer
-				self.assertEqual(rollout.rollout_bot(LOCKED, TAG), "")
+				self.assertEqual(rollout.rollout_bot(PRODUCT, LOCKED, TAG), "")
 
 
 class TestRolloutByHand(RolloutRepoCase):
@@ -486,7 +490,7 @@ class TestRolloutByHand(RolloutRepoCase):
 
 	def test_auto_merge_names_the_commit_it_pushed(self):
 		"""``gh pr merge --auto --match-head-commit``: GitHub arms it only for the rollout's commit."""
-		with mock.patch.object(github, "gates_protected", return_value=True):
+		with mock.patch("standards_core.common.github.gates_protected", return_value=True):
 			code, text = self.run_rollout()
 		self.assertEqual(code, 0, text)
 		pushed = git(self.origin, "rev-parse", "standards/frappe-nix").strip()
@@ -498,7 +502,9 @@ class TestRolloutByHand(RolloutRepoCase):
 	def test_turns_off_an_earlier_auto_merge_before_the_push(self):
 		"""GitHub keeps auto-merge on across a push: the open PR's comes off while the branch is
 		still at the earlier rollout's commit."""
-		before = push_commit(self, BOT, f"1+{BOT}@users.noreply.github.com", f"{rollout.SUBJECT} v1.1.0")
+		before = push_commit(
+			self, BOT, f"1+{BOT}@users.noreply.github.com", f"{rolloutpatch.subject(PRODUCT)} v1.1.0"
+		)
 		url = "https://github.com/example/demo_app/pull/5"
 		self.gh.routes[("GET", f"repos/{R}/pulls?state=open&head=example:standards/frappe-nix")] = [
 			{"number": 5, "html_url": url}
@@ -533,7 +539,7 @@ class TestRolloutByHand(RolloutRepoCase):
 		return push_commit(self, "Human", "h@example.com", "fix")
 
 	def test_updates_over_the_rollout_bots_commit(self):
-		push_commit(self, BOT, f"1+{BOT}@users.noreply.github.com", f"{rollout.SUBJECT} v1.1.0")
+		push_commit(self, BOT, f"1+{BOT}@users.noreply.github.com", f"{rolloutpatch.subject(PRODUCT)} v1.1.0")
 		code, text = self.run_rollout()
 		self.assertEqual(code, 0, text)
 		self.assertNotIn("has commits by", text)
@@ -544,7 +550,10 @@ class TestRolloutByHand(RolloutRepoCase):
 		"""Only avunu-release-manager[bot] (or you) makes the rollout's commits; Dependabot's are foreign."""
 		bot = "dependabot[bot]"
 		before = push_commit(
-			self, bot, "49699333+dependabot[bot]@users.noreply.github.com", f"{rollout.SUBJECT} v1.1.0"
+			self,
+			bot,
+			"49699333+dependabot[bot]@users.noreply.github.com",
+			f"{rolloutpatch.subject(PRODUCT)} v1.1.0",
 		)
 		self.gh.routes[("GET", f"repos/{R}/pulls?state=open&head=example:standards/frappe-nix")] = [
 			{"number": 5, "html_url": "https://github.com/example/demo_app/pull/5"}

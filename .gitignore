@@ -18,3 +18,5 @@ result-*
 /lib/devguard/frappe_devguard/guards/mail_stdlib.py
 /lib/*/frappe_*/_hook.py
 /lib/journald/frappe_journald/_journald.py
+# standards-core (the devops-nix input's standards/), linked by the dev shell.
+/dev/standards-core

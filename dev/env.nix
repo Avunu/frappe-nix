@@ -72,5 +72,8 @@ in
     "lib/journald"
     "lib/nodebuild"
     "py/frappe_nix_tools"
+    # The devops-nix input's standards/ (standards-core, which
+    # frappe-nix-tools depends on), linked by the shell and the ty check.
+    "dev/standards-core"
   ];
 }

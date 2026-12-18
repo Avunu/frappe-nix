@@ -3,7 +3,7 @@ title: Profiles
 description: "How an app opts in, the built-in minimal and recommended profiles, org profiles, and how [tool.frappe-nix] layers over them."
 order: 1
 tags: [app-standards, profiles, configuration]
-updated: 2026-10-31
+updated: 2026-12-17
 ---
 
 The app standards are opt-in and profile-driven. A profile decides which modules are on (lint, types, tests, commits, releases, Dependabot, CI, …) and sets their parameters and the organisation's values. An app picks one in `[tool.frappe-nix] profile`, and can change any value for itself in the same table. The [interface spec](spec.md) (§8) is the contract this page summarises.
@@ -32,9 +32,9 @@ A table without `profile` means `minimal`. Without the table, nothing changes: `
 | Profile | What it turns on |
 |---|---|
 | `minimal` | The dev shell only: `flake.nix`, `.envrc` and the `.gitignore` block. Frozen for all of v1. |
-| `recommended` | Vendor-neutral defaults: EditorConfig, packaging metadata, ruff, ty, oxlint and oxfmt, TypeScript, stylelint, frappe-test with coverage, semgrep, workflow and shell linting, Nix linting, the basic git hygiene hooks, conventional commits, release-please, Dependabot and the CI callers. Nothing that needs an organisation's values or repository admin: repo policy, marketplace listing, README blocks, icons, screenshots, the demo, test_utils, a docs site and pilot assets are off. |
+| `recommended` | Vendor-neutral defaults: EditorConfig, packaging metadata, ruff, ty, oxlint and oxfmt, TypeScript, stylelint, frappe-test with coverage, semgrep, workflow and shell linting, Nix linting, the basic git hygiene hooks, conventional commits, release-please, Dependabot and the CI callers. Nothing that needs an organisation's values or repository admin: repo policy, marketplace listing, README blocks, icons, screenshots, the demo, test_utils, a docs site and pilot assets are off, and so is Claude Code's commit hook (`claude-code`), one vendor's tool. |
 
-`frappe-nix profile list` prints them. `recommended` is shipped as frozen snapshots named after the frappe-nix minor that introduced them (`recommended@1.0` first). Plain `recommended` means the newest snapshot of the running frappe-nix; `profile = "recommended@1.0"` stays on that snapshot through every later `v1.x`. `recommended@2.10` is `recommended@1.0` with a 7-day Dependabot cooldown instead of 3, so plain `recommended` now means 7 days and `recommended@1.0` keeps 3. When a frappe-nix bump moves plain `recommended` to a newer snapshot, `frappe-init --sync` prints each default that changed and suggests pinning the old snapshot, so the bump PR says in its own log which defaults moved.
+`frappe-nix profile list` prints them. `recommended` is shipped as frozen snapshots named after the frappe-nix minor that introduced them (`recommended@1.0` first). Plain `recommended` means the newest snapshot of the running frappe-nix; `profile = "recommended@1.0"` stays on that snapshot through every later `v1.x`. `recommended@2.10` is `recommended@1.0` with a 7-day Dependabot cooldown instead of 3, so plain `recommended` now means 7 days and `recommended@1.0` keeps 3. A module newer than a snapshot (`claude-code`) has no table in it and is off there, as in `minimal`. When a frappe-nix bump moves plain `recommended` to a newer snapshot, `frappe-init --sync` prints each default that changed and suggests pinning the old snapshot, so the bump PR says in its own log which defaults moved.
 
 ## Modules
 
@@ -52,7 +52,8 @@ The modules and their parameters are in the spec (§8.2), and in the schema `fra
 - `releases`: `branching` (`"develop+version"` or `"main+tags"`), `version-scheme` (`"semver"` or `"frappe-major"`), `tag-prefix`;
 - `tests`: `coverage.initial-floor`, `js-unit`, `js-coverage-min`;
 - `dependabot`: `auto-merge`, and `auto-merge-policy` (`"decision-table"`, the default, or `"all"`: every Dependabot PR and the screenshots PR, with the required checks as the only gate) and `update-branches` (keep bot PRs up to date with the integration branch; see [CI](ci.md#dependency-prs-depsyml));
-- `ci`: `test-timeout-minutes`, `schedules`, `runs-on`, the runner of the reusable workflows' Linux jobs (unset: `ubuntu-latest`; see [CI](ci.md#runners)), and `github-app`, the names of the variable and secret holding a GitHub App's ID and private key, whose token the bot pushes and PRs then use (unset: `GITHUB_TOKEN`; see [CI](ci.md#a-github-app)).
+- `ci`: `test-timeout-minutes`, `schedules`, `runs-on`, the runner of the reusable workflows' Linux jobs (unset: `ubuntu-latest`; see [CI](ci.md#runners)), and `github-app`, the names of the variable and secret holding a GitHub App's ID and private key, whose token the bot pushes and PRs then use (unset: `GITHUB_TOKEN`; see [CI](ci.md#a-github-app));
+- `claude-code`: `timeout`, the seconds Claude Code gives its commit hook ([Managed files](managed-files.md#claude-code)).
 
 ## Resolution
 

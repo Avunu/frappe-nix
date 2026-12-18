@@ -23,8 +23,9 @@ from typing import Any
 
 from frappe_nix_tools import cli
 from frappe_nix_tools.common import config, schema
-from frappe_nix_tools.scaffold import context, engine, manifest
+from frappe_nix_tools.scaffold import context, manifest
 from frappe_nix_tools.scaffold.fixtures import CONTEXTS
+from standards_core.scaffold import engine as core_engine
 
 BASE = """[project]
 name = "ctx_app"
@@ -99,22 +100,41 @@ def static_problems() -> list[str]:
 
 
 READS: dict[str, set[str]] = {}
-_entry_item = engine._entry_item
+_handler_for = core_engine.handler_for
 
 
-def recording_entry_item(plan, entry, path, *args):
-	"""``engine._entry_item`` with the configuration recording what this entry reads."""
-	log: set[str] = set()
-	real = plan.ctx["cfg"]
-	plan.ctx["cfg"] = Recording(real, "", log)
-	try:
-		return _entry_item(plan, entry, path, *args)
-	finally:
-		plan.ctx["cfg"] = real
-		heads = (*config.MODULES, "org")
-		for read in log:
-			if read.split(".", 1)[0] in heads and read not in ENGINE_READS and not covered(read, entry.uses):
-				READS.setdefault(f"{entry.path} reads {read}, which its uses does not name", set()).add(path)
+class Recorded:
+	"""An entry's handler, rendering with the configuration recording what the entry reads."""
+
+	def __init__(self, handler: Any) -> None:
+		self._handler = handler
+
+	def render(self, plan, entry, path, *args):
+		log: set[str] = set()
+		real = plan.ctx["cfg"]
+		plan.ctx["cfg"] = Recording(real, "", log)
+		try:
+			return self._handler.render(plan, entry, path, *args)
+		finally:
+			plan.ctx["cfg"] = real
+			heads = (*config.MODULES, "org")
+			for read in log:
+				if (
+					read.split(".", 1)[0] in heads
+					and read not in ENGINE_READS
+					and not covered(read, entry.uses)
+				):
+					READS.setdefault(f"{entry.path} reads {read}, which its uses does not name", set()).add(
+						path
+					)
+
+	def __getattr__(self, name: str) -> Any:
+		return getattr(self._handler, name)
+
+
+def recording_handler_for(product, entry):
+	"""The core engine's ``handler_for``, with a handler that records the entry's reads."""
+	return Recorded(_handler_for(product, entry))
 
 
 def git(root: Path, *args: str) -> None:
@@ -205,12 +225,12 @@ def run(
 	before = snapshot(root)
 	if fn(root, "sync", "--write") != 0 or snapshot(root) != before:
 		problems.append(f"{label}: a second sync --write changed the tree")
-	engine._entry_item = recording_entry_item
+	core_engine.handler_for = recording_handler_for
 	try:
 		if fn(root, "sync", "--check") != 0:
 			problems.append(f"{label}: --check after --write is not clean")
 	finally:
-		engine._entry_item = _entry_item
+		core_engine.handler_for = _handler_for
 	fmt = subprocess.run(["nixfmt", "--check", str(root / "flake.nix")], capture_output=True, text=True)
 	if fmt.returncode != 0:
 		problems.append(f"{label}: flake.nix is not nixfmt-stable:\n{fmt.stderr}")

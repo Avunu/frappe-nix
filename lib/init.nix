@@ -34,6 +34,7 @@ let
   standards = import ./standards/outputs.nix {
     inherit pkgs;
     base = devops-nix.lib;
+    coreRev = devops-nix.rev or null;
   };
   frappeNixTools = (standards.frappeNixTools.override { checkRich = false; }).overridePythonAttrs {
     doCheck = false;

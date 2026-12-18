@@ -8,11 +8,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from frappe_nix_tools.ci import automerge, drift, release, verdict
-from frappe_nix_tools.common import github
-from frappe_nix_tools.common.github import GitHubError, Result
 from frappe_nix_tools.common.report import ConfigError, EnvError
+from frappe_nix_tools.product import PRODUCT
 from helpers import run_cli
+from standards_core.ci import automerge, conventional, drift, release, verdict
+from standards_core.common import github
+from standards_core.common.github import GitHubError, Result
 
 REPO = "example/app"
 PR = "https://github.com/example/app/pull/7"
@@ -230,6 +231,7 @@ class TestVerdict(FakeCase):
 		for meta, want in METADATA:
 			with self.subTest(meta=meta):
 				got = verdict.decide(
+					PRODUCT,
 					meta["package-ecosystem"],
 					update_type=meta["update-type"],
 					group=meta["dependency-group"],
@@ -246,6 +248,7 @@ class TestVerdict(FakeCase):
 				for policy in ("decision-table", "all"):
 					with self.subTest(name=name, update=update, policy=policy):
 						got = verdict.decide(
+							PRODUCT,
 							"github_actions", update_type=update, group="actions", dependency_names=name,
 							policy=policy,
 						)  # fmt: skip
@@ -254,27 +257,30 @@ class TestVerdict(FakeCase):
 	def test_docs_patterns_and_frappe_nix(self):
 		self.assertEqual(
 			verdict.decide(
+				PRODUCT,
 				"github_actions",
 				dependency_names="example/docs-tool",
-				docs_patterns=["example/docs-tool*"],
+				params={"docs-patterns": ["example/docs-tool*"]},
 			),
 			"review",
 		)
 		self.assertEqual(
 			verdict.decide(
+				PRODUCT,
 				"github_actions",
 				group="actions",
 				dependency_names="example/frappe-nix",
-				frappe_nix_repo="Example/frappe-nix",
+				engine_repo="Example/frappe-nix",
 			),
 			"close",
 		)
-		self.assertEqual(verdict.decide("cargo", dependency_names="x"), "review")
+		self.assertEqual(verdict.decide(PRODUCT, "cargo", dependency_names="x"), "review")
 
 	def test_frappe_nix_pins_by_path_close(self):
 		"""Dependabot names reusable workflows by path: a PR moving only those pins is closed (S5)."""
 		got = verdict.decide(
-			"github_actions", group="actions", frappe_nix_repo="Example/frappe-nix",
+			PRODUCT,
+			"github_actions", group="actions", engine_repo="Example/frappe-nix",
 			dependency_names="Example/frappe-nix/.github/workflows/app-lint.yml, "
 			"Example/frappe-nix/.github/workflows/app-test.yml",
 		)  # fmt: skip
@@ -282,7 +288,8 @@ class TestVerdict(FakeCase):
 
 	def test_frappe_nix_pins_mixed_with_other_actions_are_review(self):
 		got = verdict.decide(
-			"github_actions", group="actions", frappe_nix_repo="Example/frappe-nix",
+			PRODUCT,
+			"github_actions", group="actions", engine_repo="Example/frappe-nix",
 			dependency_names="Example/frappe-nix/.github/workflows/app-lint.yml, actions/checkout",
 		)  # fmt: skip
 		self.assertEqual(got, "review")
@@ -294,8 +301,9 @@ class TestVerdict(FakeCase):
 			for policy in ("decision-table", "all"):
 				with self.subTest(deps=deps, policy=policy):
 					got = verdict.decide(
+						PRODUCT,
 						"github_actions", group="actions", dependency_names=deps,
-						frappe_nix_repo="Example/frappe-nix", policy=policy,
+						engine_repo="Example/frappe-nix", policy=policy,
 					)  # fmt: skip
 					self.assertEqual(got, "review")
 
@@ -315,6 +323,7 @@ class TestVerdict(FakeCase):
 		for meta, table in METADATA:
 			with self.subTest(meta=meta):
 				got = verdict.decide(
+					PRODUCT,
 					meta["package-ecosystem"],
 					update_type=meta["update-type"],
 					group=meta["dependency-group"],
@@ -324,10 +333,11 @@ class TestVerdict(FakeCase):
 				)
 				held = meta["package-ecosystem"] == "github_actions"
 				self.assertEqual(got, "auto" if table == "review" and not held else table)
-		self.assertEqual(verdict.decide("cargo", dependency_names="x", policy="all"), "auto")
+		self.assertEqual(verdict.decide(PRODUCT, "cargo", dependency_names="x", policy="all"), "auto")
 		self.assertEqual(
 			verdict.decide(
-				"github_actions", dependency_names="example/docs-tool", docs_patterns=["example/docs-tool*"],
+				PRODUCT,
+				"github_actions", dependency_names="example/docs-tool", params={"docs-patterns": ["example/docs-tool*"]},
 				policy="all",
 			),
 			"review",
@@ -342,8 +352,9 @@ class TestVerdict(FakeCase):
 		):
 			with self.subTest(deps=deps):
 				got = verdict.decide(
+					PRODUCT,
 					"github_actions", group="actions", dependency_names=deps,
-					frappe_nix_repo="Example/frappe-nix", policy="all",
+					engine_repo="Example/frappe-nix", policy="all",
 				)  # fmt: skip
 				self.assertEqual(got, want)
 
@@ -366,6 +377,7 @@ class TestVerdict(FakeCase):
 class TestAutomerge(FakeCase):
 	def apply(self, decision, **kw):
 		return automerge.apply(
+			PRODUCT,
 			decision,
 			pr_url=PR,
 			repo=REPO,
@@ -530,10 +542,10 @@ class TestAutomerge(FakeCase):
 				with mock.patch("builtins.print"):
 					if raises:
 						with self.assertRaises(EnvError):
-							automerge.hold(PR, REPO)
+							automerge.hold(PRODUCT, PR, REPO)
 						self.assertFalse(any(c[:2] == ("pr", "edit") for c in fake.clis))
 					else:
-						self.assertEqual(automerge.hold(PR, REPO), "needs-review")
+						self.assertEqual(automerge.hold(PRODUCT, PR, REPO), "needs-review")
 						self.assertTrue(any(c[:2] == ("pr", "edit") for c in fake.clis))
 
 	def test_cli_hold(self):
@@ -662,10 +674,12 @@ class TestFastForward(FakeCase):
 			routes[("GET", f"repos/{REPO}/git/ref/heads/version-16")] = {"object": {"sha": branch_at}}
 		return routes
 
-	def ff(self, tag="v1.3.0", scheme="semver", **kw):
+	def ff(self, tag="v1.3.0", scheme="semver", pilot_assets=False, **kw):
+		"""The core's fast-forward with frappe-nix's version schemes, as ``ci fast-forward`` runs it."""
 		return release.FastForward(
-			repo=REPO, branch="version-16", sha=self.SHA, tag=tag, version_scheme=scheme, tag_prefix="v",
-			frappe_major=16, **kw,
+			repo=REPO, branch="version-16", sha=self.SHA, tag=tag, scheme=conventional.scheme(PRODUCT, scheme),
+			cfg={"frappe-major": 16, "releases": {"tag-prefix": "v"}},
+			dispatch_after=("assets.yml",) if pilot_assets else (), **kw,
 		)  # fmt: skip
 
 	def test_semver_dry_run_passes(self):
@@ -788,13 +802,17 @@ class TestDrift(FakeCase):
 			("POST", f"repos/{REPO}/issues"): {}, ("PATCH", f"repos/{REPO}/issues/9"): {}}))  # fmt: skip
 		from packaging.version import Version
 
-		with mock.patch("frappe_nix_tools.scaffold.defaults.head_version", return_value=Version("1.0.0")):
-			self.assertEqual(drift.run(root, REPO, "v1.2.0", check_profile=False), {"frappe-nix": "opened"})
+		with mock.patch("standards_core.scaffold.defaults.head_version", return_value=Version("1.0.0")):
+			self.assertEqual(
+				drift.run(PRODUCT, root, REPO, "v1.2.0", check_profile=False), {"frappe-nix": "opened"}
+			)
 			post = fake.writes()[-1]
 			self.assertEqual(post[2]["title"], "frappe-nix v1.2.0 available")
 			self.assertIn(f"frappe-nix repo rollout --to v1.2.0 --repo {REPO}", post[2]["body"])
 			issues.append({"number": 9, "title": "frappe-nix v1.2.0 available"})
-			self.assertEqual(drift.run(root, REPO, "v1.0.0", check_profile=False), {"frappe-nix": "closed"})
+			self.assertEqual(
+				drift.run(PRODUCT, root, REPO, "v1.0.0", check_profile=False), {"frappe-nix": "closed"}
+			)
 			self.assertEqual(fake.writes()[-1], ("PATCH", f"repos/{REPO}/issues/9", {"state": "closed"}))
 
 	def test_profile_issue(self):
@@ -813,10 +831,10 @@ class TestDrift(FakeCase):
 		fake = self.use(Fake({("GET", f"repos/{REPO}/issues?state=open&per_page=100"): [],
 			("POST", f"repos/{REPO}/issues"): {}}))  # fmt: skip
 		with (
-			mock.patch("frappe_nix_tools.scaffold.defaults.head_version", return_value=None),
-			mock.patch("frappe_nix_tools.ci.drift.ls_remote", return_value="2" * 40) as ls,
+			mock.patch("standards_core.scaffold.defaults.head_version", return_value=None),
+			mock.patch("standards_core.ci.drift.ls_remote", return_value="2" * 40) as ls,
 		):
-			out = drift.run(root, REPO, "v1.0.0")
+			out = drift.run(PRODUCT, root, REPO, "v1.0.0")
 		ls.assert_called_with("https://github.com/example/profile", "v1")
 		self.assertEqual(out["profile"], "opened")
 		self.assertEqual(fake.writes()[-1][2]["title"], "standards profile update available")

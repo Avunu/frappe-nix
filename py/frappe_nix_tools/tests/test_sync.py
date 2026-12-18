@@ -17,7 +17,8 @@ from typing import ClassVar
 from unittest import mock
 
 import yaml
-from frappe_nix_tools.commands import sync
+from frappe_nix_tools.plugin import handlers
+from frappe_nix_tools.product import PRODUCT
 from frappe_nix_tools.scaffold import manifest
 from helpers import run_cli
 from scaffold_helpers import AppCase, git
@@ -903,8 +904,8 @@ class TestOddSiblingNames(AppCase):
 		for name in ("my.app", "1st-app", "or"):
 			self.assertIn(f'    "{name}" = {{', flake)
 			self.assertIn(f'src = inputs."{name}";', flake)
-		self.assertIn("my.app", engine.flake_inputs(flake))
-		self.assertIn("1st-app", engine.flake_inputs(flake))
+		self.assertIn("my.app", engine.flake_input_specs(flake))
+		self.assertIn("1st-app", engine.flake_input_specs(flake))
 		if shutil.which("nix-instantiate"):
 			parsed = subprocess.run(
 				["nix-instantiate", "--parse", str(self.root / "flake.nix")], capture_output=True, text=True
@@ -1139,7 +1140,7 @@ class TestCommitMsgPolicyHook(AppCase):
 		hidden = mock.patch.object(
 			importlib.util,
 			"find_spec",
-			lambda name, *a: None if name == "frappe_nix_tools.commands.policy" else real(name, *a),
+			lambda name, *a: None if name == "standards_core.commands.policy" else real(name, *a),
 		)
 		with hidden:
 			self.synced()
@@ -1642,44 +1643,53 @@ class TestLockFollowsFlake(AppCase):
 class TestYarnLockStepUnderPnpm(unittest.TestCase):
 	"""Step 9 in a root with a pnpm lock: a touched package.json runs no yarn install, and the
 	derived yarn.lock beside the pnpm lock is left as it is (a rewritten one would lose its marker,
-	and the next shell entry refuses it)."""
+	and the next shell entry refuses it). The step is standards-core's lock step over the
+	yarn.lock entry (relock_when package.json) and frappe-nix's yarn-lock handler."""
 
 	MARKER = "# yarn lockfile v1\n# derived-from: pnpm-lock.yaml sha256=" + "0" * 64 + "\n"
 
 	def setUp(self):
+		from standards_core.scaffold import manifest
+
 		tmp = tempfile.TemporaryDirectory()
 		self.addCleanup(tmp.cleanup)
 		self.root = Path(tmp.name)
 		(self.root / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
 		(self.root / "yarn.lock").write_text(self.MARKER, encoding="utf-8")
 		self.runner = mock.Mock(dry_run=True)
-		self.item = SimpleNamespace(command=None)
+		self.entry = next(e for e in manifest.load(PRODUCT).entries if e.path == "yarn.lock")
+
+	def steps(self, touched: list[str], command: str | None = None) -> list[str]:
+		from standards_core.commands import sync as core_sync
+		from standards_core.scaffold.engine import Item
+
+		item = Item("yarn.lock", "seed", self.MARKER, self.MARKER, "", 0, command, entry=self.entry)
+		plan = SimpleNamespace(root=self.root, items=[item])
+		return core_sync.lock_steps(PRODUCT, plan, self.runner, touched)
 
 	def test_a_touched_package_json_runs_no_yarn_and_keeps_the_derived_lock(self):
-		touched = ["package.json"]
 		err = io.StringIO()
 		with contextlib.redirect_stderr(err):
-			sync.yarn_lock_step(self.root, self.item, touched, self.runner)
+			ran = self.steps(["package.json"])
 		self.runner.run.assert_not_called()
-		self.assertEqual(touched, ["package.json"])
+		self.assertEqual(ran, [])
 		self.assertEqual((self.root / "yarn.lock").read_text(encoding="utf-8"), self.MARKER)
 		self.assertIn("pnpm-lock.yaml is the lock here, so no yarn install writes yarn.lock", err.getvalue())
 
 	def test_a_planned_yarn_lock_is_not_written_either(self):
-		self.runner.run.reset_mock()
-		sync.yarn_lock_step(self.root, SimpleNamespace(command="write"), [], self.runner)
+		with contextlib.redirect_stderr(io.StringIO()):
+			self.steps([], command="yarn install --non-interactive")
 		self.runner.run.assert_not_called()
 
 	def test_without_a_pnpm_lock_a_touched_package_json_runs_yarn(self):
 		(self.root / "pnpm-lock.yaml").unlink()
-		touched = ["package.json"]
 		with contextlib.redirect_stderr(io.StringIO()):
-			sync.yarn_lock_step(self.root, self.item, touched, self.runner)
-		self.runner.run.assert_called_once_with(sync.yarn_install())
-		self.assertEqual(touched, ["package.json", "yarn.lock"])
+			ran = self.steps(["package.json"])
+		self.runner.run.assert_called_once_with(handlers.yarn_install())
+		self.assertEqual(ran, ["yarn.lock"])
 
 	def test_nothing_touched_and_nothing_planned_runs_nothing(self):
-		sync.yarn_lock_step(self.root, self.item, [], self.runner)
+		self.steps([])
 		self.runner.run.assert_not_called()
 
 

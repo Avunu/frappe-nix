@@ -6,6 +6,7 @@ forges the result, and checks the decision verify reaches on the base checkout."
 
 import base64
 import copy
+import dataclasses
 import json
 import os
 import subprocess
@@ -17,11 +18,14 @@ from unittest import mock
 
 import frappe_nix_tools
 from frappe_nix_tools.ci import lockcheck, rolloutpatch
-from frappe_nix_tools.common import appgates, data_path, github
+from frappe_nix_tools.common import appgates, data_path
+from frappe_nix_tools.product import PRODUCT
 from frappe_nix_tools.scaffold import manifest
 from helpers import run_cli
 from repo_helpers import FakeGitHub
 from scaffold_helpers import REV, AppCase, flake_lock, git
+from standards_core.ci import rolloutpatch as core_rolloutpatch
+from standards_core.common import github
 
 R = "example/demo_app"
 TAG = f"v{frappe_nix_tools.__version__}"
@@ -509,7 +513,8 @@ class TestReject(VerifyCase):
 		self.assertDecision(self.verify(path), "reject", "renames")
 
 	def test_tools_from_another_release(self):
-		with mock.patch.object(frappe_nix_tools, "__version__", "0.0.1"):
+		older = dataclasses.replace(PRODUCT, identity=dataclasses.replace(PRODUCT.identity, version="0.0.1"))
+		with mock.patch("frappe_nix_tools.cli.PRODUCT", older):
 			self.assertDecision(self.verify(self.plan()), "reject", "not " + TAG)
 
 	def test_bad_arguments_are_exit_2(self):
@@ -527,19 +532,25 @@ class TestLockChecks(unittest.TestCase):
 		lock = json.loads(app_lock(TS))
 		lock["nodes"]["root"]["inputs"]["evil"] = "evil"
 		lock["nodes"]["evil"] = {"locked": {"type": "github", "owner": "e", "repo": "e", "rev": "1" * 40}}
-		problems = rolloutpatch.flake_lock_problems(app_lock(REV), json.dumps(lock), TS, FN_LOCK)
+		problems = core_rolloutpatch.flake_lock_problems(
+			PRODUCT, app_lock(REV), json.dumps(lock), TS, FN_LOCK
+		)
 		self.assertTrue(any("root inputs" in p for p in problems), problems)
 
 	def test_flake_lock_renumbered_nodes_are_the_same(self):
 		lock = json.loads(app_lock(TS))
 		lock["nodes"]["frappe_2"] = lock["nodes"].pop("frappe")
 		lock["nodes"]["root"]["inputs"]["frappe"] = "frappe_2"
-		self.assertEqual(rolloutpatch.flake_lock_problems(app_lock(REV), json.dumps(lock), TS, FN_LOCK), [])
+		self.assertEqual(
+			core_rolloutpatch.flake_lock_problems(PRODUCT, app_lock(REV), json.dumps(lock), TS, FN_LOCK), []
+		)
 
 	def test_flake_lock_unreachable_node(self):
 		lock = json.loads(app_lock(TS))
 		lock["nodes"]["stray"] = {"locked": {"type": "path", "path": "/"}}
-		problems = rolloutpatch.flake_lock_problems(app_lock(REV), json.dumps(lock), TS, FN_LOCK)
+		problems = core_rolloutpatch.flake_lock_problems(
+			PRODUCT, app_lock(REV), json.dumps(lock), TS, FN_LOCK
+		)
 		self.assertTrue(any("stray" in p for p in problems), problems)
 
 	def test_frappe_nix_original_moves_only_off_a_frozen_release_branch(self):
@@ -549,7 +560,11 @@ class TestLockChecks(unittest.TestCase):
 			return json.dumps(lock)
 
 		def problems(base: str, new: str) -> list[str]:
-			return [p for p in rolloutpatch.flake_lock_problems(base, new, TS, FN_LOCK) if "original" in p]
+			return [
+				p
+				for p in core_rolloutpatch.flake_lock_problems(PRODUCT, base, new, TS, FN_LOCK)
+				if "original" in p
+			]
 
 		self.assertEqual(problems(lock_on("release-2", REV), lock_on("release", TS)), [])
 		self.assertEqual(problems(lock_on("release-1", REV), lock_on("release", TS)), [])
@@ -572,9 +587,13 @@ class TestLockChecks(unittest.TestCase):
 			del lock["nodes"]["nixpkgs_2"]
 			lock["nodes"]["root"]["inputs"]["nixpkgs"] = "nixpkgs"
 			lock["nodes"]["nixpkgs"] = copy.deepcopy(NIXPKGS)
-		self.assertEqual(rolloutpatch.flake_lock_problems(json.dumps(base), json.dumps(new), TS, FN_LOCK), [])
+		self.assertEqual(
+			core_rolloutpatch.flake_lock_problems(PRODUCT, json.dumps(base), json.dumps(new), TS, FN_LOCK), []
+		)
 		new["nodes"]["frappe-nix"]["inputs"]["nixpkgs"] = ["frappe"]
-		problems = rolloutpatch.flake_lock_problems(json.dumps(base), json.dumps(new), TS, FN_LOCK)
+		problems = core_rolloutpatch.flake_lock_problems(
+			PRODUCT, json.dumps(base), json.dumps(new), TS, FN_LOCK
+		)
 		self.assertTrue(any("follows" in p for p in problems), problems)
 
 	def test_a_lock_of_shared_nodes_is_bounded(self):
@@ -594,13 +613,13 @@ class TestLockChecks(unittest.TestCase):
 		fn["nodes"].update(diamond())
 		fn["nodes"]["root"]["inputs"]["nixpkgs"] = "n0"
 		del new["nodes"]["nixpkgs_2"]
-		problems = rolloutpatch.flake_lock_problems(app_lock(REV), json.dumps(new), TS, fn)
+		problems = core_rolloutpatch.flake_lock_problems(PRODUCT, app_lock(REV), json.dumps(new), TS, fn)
 		self.assertTrue(any("too large" in p for p in problems), problems)
 
 	def test_paths(self):
 		for path in ("/etc/passwd", "../x", "a/../b", "a/.git/config", ".GIT/hooks/x", "a\nb"):
-			self.assertIsNotNone(rolloutpatch.path_problem(path), path)
-		self.assertIsNone(rolloutpatch.path_problem(".github/workflows/ci.yml"))
+			self.assertIsNotNone(core_rolloutpatch.path_problem(path), path)
+		self.assertIsNone(core_rolloutpatch.path_problem(".github/workflows/ci.yml"))
 
 	def uv_reviews(
 		self, path: str, base: str, new: str, explained: frozenset[str] = frozenset()

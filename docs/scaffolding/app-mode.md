@@ -31,7 +31,7 @@ It never touches the app's own `pyproject.toml`. That file is the app's packagin
 | Bench name     | Derived from the app's `[project].name`, normalized. An app repository has exactly one bench, so it is not asked for. |
 | Default site   | `<BENCH_NAME>.localhost`, or `--default-site`.                                                                        |
 | Preview        | `--dry-run` prints the plan and changes nothing.                                                                      |
-| First lock     | `--skip-lock` skips `nix run .#relock`; run it yourself before you enter the shell.                                   |
+| First lock     | `--skip-lock` skips `nix flake lock` and `nix run .#relock`; run them yourself before you enter the shell.            |
 
 > [!IMPORTANT]
 > Commit `flake.nix`, `.envrc` and the `nix/` directory. A flake's source tree is only its tracked files, so an uncommitted `nix/uv.lock` is invisible to the build and reads as missing.

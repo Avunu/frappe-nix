@@ -3,7 +3,7 @@ title: Interface spec
 description: "The contract the app standards are built to: managed files, profiles, CI gates, tools, versioning and acceptance tests."
 order: 12
 tags: [app-standards, spec]
-updated: 2026-12-02
+updated: 2026-12-17
 ---
 
 # App Standards and Quality Gates: Interface Spec (frappe-nix v1)
@@ -126,18 +126,14 @@ frappe-nix/
 │   │                                                  [project.scripts] frappe-nix = "frappe_nix_tools.cli:main";
 │   │                                                  flit's include ships frappe_nix_tools/data/**
 │   ├── frappe_nix_tools/__init__.py           [N3a]  release-please version block (N6 adds it to extra-files)
-│   ├── frappe_nix_tools/cli.py                [N3a]  `frappe-nix <command>`; imports every module in commands/;
-│   │                                                  `repo` is a command group (apply, audit, rollout)
+│   ├── frappe_nix_tools/cli.py                [N3a]  `frappe-nix <command>`: standards-core's dispatcher with PRODUCT;
+│   │                                                  its ci, config, data-path, pin-path, policy, profile, repo and
+│   │                                                  sync, and the Frappe-only commands in commands/ (EXTRA_COMMANDS)
 │   ├── frappe_nix_tools/common/               [N3a]  repo.py, flakelock.py, pyproject.py ([tool.frappe-nix] loader),
 │   │                                                  config.py (profile resolution and the merge, §8.4),
-│   │                                                  known_apps.py, gh.py (thin `gh api` wrapper), report.py,
+│   │                                                  known_apps.py, report.py,
 │   │                                                  pins.py (fetch a flake-locked GitHub tree into .dev-dist/pins/
 │   │                                                  and verify its narHash), nar.py
-│   ├── frappe_nix_tools/commands/paths.py     [N3a]  `frappe-nix data-path <rel>` (importlib.resources over
-│   │                                                  frappe_nix_tools/data), `frappe-nix pin-path <input>` for any locked
-│   │                                                  GitHub input: frappe-nix's (frappe-semgrep-rules, marketplace,
-│   │                                                  pilot), the app's own (frappe, erpnext, …) or `standards-profile`
-│   ├── frappe_nix_tools/commands/config.py    [N3a]  `frappe-nix config <key>` (prints a resolved value, §8.4)
 │   ├── frappe_nix_tools/data/                 everything sync, listing and the hooks read at run time (S10):
 │   │   ├── profiles/minimal.toml              [N3a creates both in full from §8.5; then N3; others ask N3]
 │   │   ├── profiles/recommended@1.0.toml      [N3a, then N3]  frozen once v1.0.0 is tagged; a later MINOR that
@@ -157,16 +153,12 @@ frappe-nix/
 │   │   ├── semgrep/test-correctness.yml       [N4]   (carbon_frappe's semgrep/test-correctness.yml)
 │   │   ├── ci/nightly.sh                      [N4]   (§4.6)
 │   │   └── shots/shots.d.ts                   [N5]   (copy of lib/shots/shots.d.ts; a nix check asserts equality)
-│   ├── frappe_nix_tools/commands/sync.py      [N3]   `frappe-nix sync --write|--check`
-│   ├── frappe_nix_tools/commands/profile.py   [N3]   `frappe-nix profile show|validate` (§5.13)
 │   ├── frappe_nix_tools/commands/compat.py    [N3]
 │   ├── frappe_nix_tools/commands/unchecked_js.py [N3] `frappe-nix unchecked-js --stale` (§2.9)
 │   ├── frappe_nix_tools/commands/testmap.py   [N1]   plus frappe_nix_tools/bench/{testmap_probe,composition}.py [N1]
-│   ├── frappe_nix_tools/commands/policy.py    [N4]
 │   ├── frappe_nix_tools/commands/ratchet.py   [N4]
 │   ├── frappe_nix_tools/commands/minibench.py [N4]
 │   ├── frappe_nix_tools/commands/gate.py      [N4]   `frappe-nix gate lint|typecheck|marketplace` (S43, §4.2)
-│   ├── frappe_nix_tools/commands/repo/{apply,audit,rollout,doctor}.py [N4]  `frappe-nix repo apply|audit|rollout|doctor`
 │   ├── frappe_nix_tools/commands/listing.py   [N5]   plus frappe_nix_tools/listing/** [N5]
 │   ├── frappe_nix_tools/commands/icon.py      [N5]   plus frappe_nix_tools/icon/** [N5]
 │   └── tests/test_<module>.py                 [owner of <module>]
@@ -601,7 +593,7 @@ Files whose entry isn't live MUST NOT exist. Sync deletes them (and retracts mer
 |---|---|---|---|---|
 | `flake.nix` | whole + local region `inputs` (§2.5) | `dev-shell` | `dev-shell.systems`, `dev-shell.extra-substituters`, `dev-shell.extra-trusted-public-keys`, `dev-shell.frappe-nix-url` (the `standards-profile` input comes from `profile`, §8.3) | N3 |
 | `.envrc` | whole + local region `envrc` | `dev-shell` | none | N3 |
-| `.gitignore` | blocks (`# >>> frappe-nix >>>` block, legacy markers kept) | `dev-shell` | none | N3 |
+| `.gitignore` | blocks (`# >>> frappe-nix >>>` block, legacy markers kept); `/.claude/settings.local.json` in it while `claude-code` is on | `dev-shell` | none | N3 |
 | `.editorconfig` | whole + local region `editorconfig` | `editorconfig` | `editorconfig.indent`, `editorconfig.line-length` | N3 |
 | `.pre-commit-config.yaml` | whole + local region `repos`; third-party revs are floors | any hook module: `python-lint`, `ssort`, `js`, `stylelint`, `workflow-lint`, `shell-lint`, `hygiene`, `metadata` (compat hook), `commits`, `test-utils` | each hook's module switch; `hygiene.max-file-kb`; `test-utils.hooks`, `test-utils.track-overrides` | N3 |
 | `committed.toml` | whole | `commits` | `commits.allowed-types`, `commits.subject-length`, `releases.version-scheme` (comment only) | N3 |
@@ -641,6 +633,8 @@ Files whose entry isn't live MUST NOT exist. Sync deletes them (and retracts mer
 | `marketplace/listing.toml` | seed from `templates/marketplace/listing.toml.j2` (overridable) and validated by frappe-listing | `listing` (sync `--init-listing` only) | `org.website-url`, `org.docs-url` | N5 |
 | `README.md` | blocks (`<!-- frappe-nix:begin <name> -->`, §2.19); block templates overridable | `readme` (`discover.has_listing`) | `org.license`, `org.copyright-holder`, `org.email`, `org.support-url`, `org.docs-url`, `org.dev-docs-url`, `org.repo-url`, `org.readme.badges`, `org.readme.links`, `readme.install-ref` | N5 |
 | `<app>/desktop_icon/<app>.json` | generated by `frappe-icon build --write-fixture`; freshness checked by `frappe-icon check` | `icons` (`app_type == "application"`) | none | N5 |
+| `.claude/hooks/prek-pre-commit.sh` | whole (no header line of its own: the managed comment follows the shebang), executable (§2.22) | `claude-code` (`precommit_live`) | none | N3 |
+| `.claude/settings.json` | json-merge: one PreToolUse hook (§2.22) | `claude-code` (`precommit_live`) | `claude-code.timeout` | N3 |
 | each `[[extra-files]]` entry of the org profile | `whole` or `seed` (§8.1) | the module the entry names | as the entry declares | P (the profile) |
 
 These are **not managed**, but are checked or tolerated:
@@ -1702,6 +1696,34 @@ The baseline is a multiset (S21). `(rule, path, line_sha1)` is unique within the
 
 **`<app>/demo.py`** (module `demo`) is app-owned: `setup(ctx)` (§5.4). **Icons** (module `icons`) are app-owned sources: `<app>/public/images/<app>-symbolic.svg`, and `<app>-logo.svg`, which `frappe-icon tile` generates and which is committed.
 
+### 2.22 Claude Code's commit hook (`claude-code`)
+
+Module `claude-code` (off in `recommended`: it is one vendor's tool). Both files are live while the module is on and `.pre-commit-config.yaml` is (`precommit_live`): with no hook module on there is nothing for the hook to run. Profile value: `claude-code.timeout` (seconds, 600).
+
+**Why.** prek runs on `git commit` only in a clone where someone ran `prek install`. A Claude Code session in a fresh clone commits without the hooks, and the first to run them is CI's `lint` job. The hook makes Claude Code run them itself, before the commit, whether or not they are installed and whatever `--no-verify` says.
+
+**`.claude/settings.json`** (json-merge, `handler: claude-settings`). The module's key group is one hook in `hooks.PreToolUse`:
+
+```json
+{ "matcher": "Bash",
+  "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/prek-pre-commit.sh\"", "timeout": 600 }] }
+```
+
+Every hook whose `command` runs `.claude/hooks/prek-pre-commit.sh` is the module's, and nothing else in the file is: the app's own hooks (in `PreToolUse` or any other event, in a matcher group of their own or beside this one), `permissions`, `env` and every other setting stay the app's. Sync appends the group when no group equal to it is there, keeps it where it is when one is, and drops any other hook that runs the script (a stale timeout, a hand edit), keeping the app's hooks of a group it shared. `--check` compares the parsed file. While the entry is not live, sync drops the module's hooks the same way and leaves the rest; a file that held nothing else is deleted. A settings file whose shape the merge can't keep the app's keys in (not an object, `hooks` not an object, `PreToolUse` not a list) is exit 2 while the module is on, and left alone while it is off. The command goes through `bash`, so a checkout without the executable bit (`core.fileMode = false`) still runs it.
+
+**`.claude/hooks/prek-pre-commit.sh`** (whole, `executable`). Sync writes it with the executable bits, and `--check` reports a copy without them as drift (`not executable`). Its first line is the shebang, so the managed comment is its second line, and the manifest entry has `header: none`; it is deleted on retraction when it is what sync renders, like a headerless JSON file (§3.3). What it does, as Claude Code runs it before every Bash command:
+
+1. Reads the PreToolUse JSON on stdin: `tool_input.command` and `cwd` (with `jq`, else `python3`, else a small reader of its own). A command without `git` … `commit` in it exits 0 at once.
+2. Splits the command the way the shell would, far enough to find each `git [global options] commit`: `&&`, `||`, `;`, `|`, newlines and subshells separate commands; `cd <dir>` and `git -C <dir>` move where git runs; quoted text (`echo "git commit"`), comments and here-document bodies are not commands; `git commit-tree` is not `commit`. Expansions are never run.
+3. For each repository a commit runs in that has a `.pre-commit-config.yaml`, picks the files: the staged ones (`git diff --cached`), and, when the commit may take more (a `git add`, `rm`, `mv` or `stage` in the same command, `-a`, `-i`, `-o`, or a pathspec), also the modified tracked files and the untracked ones git doesn't ignore. PreToolUse fires before a chained `git add` runs, so the work tree is what is checked. Deleted files are left out.
+4. Takes the message when the command gives it: `-m`/`--message` (several, joined as git joins them), `-F <file>`, `-F -` with a here-document, and `-m "$(cat <<'EOF' … EOF)"`, the form Claude Code writes. A message built from an expansion, `--amend` without one, `-C`/`-c`/`--fixup`/`--squash` and the editor get no commit-msg run.
+5. Runs, from the repository's root, `prek run --files <files>` and, with a message, `prek run --stage commit-msg --commit-msg-filename <file>`. prek comes from the app's dev shell: from `PATH` when `prek` and `frappe-nix` are both there (the session runs in the dev shell), else `direnv exec <root>` when the `.envrc` is allowed, else `nix develop --no-pure-eval <root>`, else a `prek` on `PATH` outside the dev shell (the hooks that call `frappe-nix` then skip, §2.14). Nothing to check runs nothing.
+6. Exits 0 when prek passes. When it fails, exits 2 with prek's output and an instruction on stderr, which Claude Code shows to Claude and which blocks the command: fix what the hooks report, `git add` what they rewrote, retry, and don't use `--no-verify`. When there is no prek, direnv or nix, or the dev shell can't be entered, it exits 0 with a `systemMessage` warning, so a machine without the tools is never locked out of committing.
+
+`--parse` prints what it would check without running prek, and `--command '<command>'` takes the command instead of the JSON ([Managed files](managed-files.md#claude-code)).
+
+**`.gitignore`.** While the module is on, the managed block ends with `/.claude/settings.local.json`: Claude Code's per-developer settings and permissions, beside the project's `settings.json`.
+
 ---
 
 ## 3. The managed-file mechanism (N3)
@@ -1789,6 +1811,8 @@ frappe-init --app   [--standards <profile>] …                      (the existi
 3. If `flake.lock` is missing, its input set differs from `flake.nix` (this covers adding, removing or re-pointing `standards-profile`), or its `frappe-nix` node's `original` doesn't match the rendered URL (`release`, or `dev-shell.frappe-nix-url` when set): `nix flake lock` (moving frappe-nix in the last case). A pinned tag, rev, fork or mirror in `frappe-nix-url` is therefore kept on every run. The lock now holds a `release` commit and, for an org profile, a `standards-profile` commit. Then read `profile.toml` from the locked `standards-profile` tree and finish resolving the configuration (§8.4); a resolution error is exit 2 before phase B writes anything. For frappe-nix's own self-tests only, `FRAPPE_NIX_URL_OVERRIDE` (e.g. `path:$GITHUB_WORKSPACE`) is passed as `--override-input frappe-nix <url>` to the lock step and every later `nix` call; it is never rendered into `flake.nix`, and sync refuses it unless `FRAPPE_NIX_ALLOW_SKEW=1`.
 4. Re-read `frappe_nix.rev` from the new lock. If it differs from the running frappe-nix-tools' own rev (a bootstrap from a newer or older release), sync re-executes itself as `nix run --no-pure-eval .#frappe-init -- --sync <same args>` once, so phase B always renders with the frappe-nix-tools that the lock pins. The environment variable `FRAPPE_NIX_SYNC_REEXEC=1` prevents a second re-exec.
 
+`--offline` and `--skip-lock` run steps 1 and 2 only: no release-branch check, no lock, no re-exec (standards-core's sync, which `frappe-nix sync` runs since F3).
+
 **Phase B: everything else.** If `yarn` or `uv` is missing from PATH, sync re-enters through `FRAPPE_NIX_CI=1 nix develop --no-pure-eval -c frappe-nix sync --write --phase b <same args>` once, so the lock steps below always run.
 
 5. Render every other live entry (module on and `when` true, §2.4), and apply its strategy. When this turns a module on that needs a repository setting (`releases`, `dependabot` with `auto-merge`), sync prints `run frappe-nix repo doctor` (§5.6).
@@ -1804,7 +1828,7 @@ frappe-init --app   [--standards <profile>] …                      (the existi
 10. Seed the missing `nix/node-locks/<key>` for each present sibling, where key ∈ {`frappe/ui`, `erpnext/banking`, `hrms/frontend`, `hrms/roster`}.
 11. If the `frappe-nix` or a sibling lock node changed since the last relock, and `--skip-lock` isn't given: `nix run --no-pure-eval .#relock`. The last relocked state is recorded in `nix/uv.lock`'s header comment, which relock writes.
 12. If `readme` is on and `discover.has_listing`: `frappe-nix listing readme --write`.
-13. `git add -A` every path written or deleted. Nothing is committed.
+13. `git add -A` every path written or deleted, except a tracked file that had unstaged changes when the run started: sync writes it, leaves it unstaged and says so (`<path>: left unstaged: it had changes of yours`). Nothing is committed.
 
 `--dry-run` prints the unified diff of steps 2, 5, 6 and 7 and the commands the other steps would run, and writes nothing. A dry run on an unbootstrapped app renders phase B against the rev phase A *would* lock, resolved with `git ls-remote https://github.com/Avunu/frappe-nix refs/heads/release`.
 
@@ -3332,7 +3356,7 @@ Bench mode keeps the name-derived offset. Its `common_site_config.json` is commi
 
 **Port leases.** devenv's port allocator is the identity under its flake integration, so nothing evaluated can move a taken port, and the salt cannot tell apart two copies of one app that are not linked worktrees (CI checkouts, a fixture copied twice). `devenv up` therefore leases the TCP ports a bench binds (nginx's, Mailpit's SMTP, UI and POP3), in every mode:
 
-- The first process, `frappe-ports` (`lib/port-lease.py`), walks from each preferred port to `preferred + ports.span - 1` (default 100). It claims a port host-wide (an abstract unix socket `@frappe-nix/port/<port>` on Linux, which every process in the network namespace sees, systemd-sandboxed CI runners included; an `flock` under `/tmp/frappe-nix-ports` elsewhere), checks with a `SO_REUSEADDR` bind that nothing outside frappe-nix has it, and holds the claim until the bench stops; the kernel drops it however the process ends. A connect to a claim reads the holder's identity.
+- The first process, `frappe-ports` (devops-nix's `lib.portLease`), walks from each preferred port to `preferred + ports.span - 1` (default 100). It claims a port host-wide (an abstract unix socket `@frappe-nix/port/<port>` on Linux, which every process in the network namespace sees, systemd-sandboxed CI runners included; an `flock` under `/tmp/frappe-nix-ports` elsewhere), checks with a `SO_REUSEADDR` bind that nothing outside frappe-nix has it, and holds the claim until the bench stops; the kernel drops it however the process ends. A connect to a claim reads the holder's identity.
 - It renders `$DEVENV_RUNTIME/frappe-nix/nginx.conf` and writes `$DEVENV_RUNTIME/frappe-nix/ports.json` (`bench_id`, `name`, `root`, `pid`, the leased ports, `preferred`, `moved`). nginx, Mailpit and the `frappe:config` task run after it and read their ports there; `frappe:config` writes `webserver_port` (app mode) and `devguard-runtime.json` from it. `frappe-nix-ports` prints it.
 - Before it claims anything it takes an exclusive `flock` on `$DEVENV_RUNTIME/frappe-nix/ports.lock`, holds it until it exits, and removes a `ports.json` a killed holder left; a second holder on the same runtime is refused. The lease is up when `ports.json` is there and that lock is held. The `frappe-ports` readiness probe, `frappe:config`'s wait and the check before `devenv up` test exactly that with `frappe-nix-lease-ready` (`lib/port-lease-ready.sh`: a file test and a non-blocking `flock`, no Python), and `frappe-nix-port-lease ready` decides the same way. `frappe:config` waits for it up to `FRAPPE_NIX_UP_TIMEOUT` (300 when unset) less 30 seconds, at least 30, then fails, naming what is missing in the process's log as it happens. The holder logs `frappe-nix: frappe-ports: leased nginx=127.0.0.1:<port> …` once `ports.json` is written. `frappe-nix-port-lease` runs its interpreter isolated (`python3 -I`), so no import searches `PYTHONPATH` or the directory its script is in, `/nix/store`.
 - nginx answers `GET /__frappe_nix/bench` with the bench's identity, `<name>/<basename of $DEVENV_RUNTIME>`, and adds `X-Frappe-Nix-Bench` to every response. `frappe-test`, `frappe-demo` and `frappe-shots` wait for the web port to answer with their own bench's identity, so a neighbour's nginx on the same port never passes their readiness check.
@@ -3702,6 +3726,7 @@ Every module has `enable` (boolean). A module is effectively on when its own `en
 | `demo` | frappe-demo (§5.4) | `company-name` ("Demo Company"); `company-abbr` ("DC"); `country` ("United States"); `currency` ("USD"); `timezone` ("America/New_York"); `language` ("English"); `date` ("2026-01-15"); `seed` (1); `erpnext-demo` (false) | — | off | off | on (company "Avunu Demo", "AD") |
 | `test-utils` | the agritheory/test_utils hooks (S19), minibench customizations, nightly duplication | `hooks` (list of hook ids, all eight of §2.14); `track-overrides` (bool, false) | — | off | off | on |
 | `docs-site` | dependabot entries and groups for a docs site (§2.17), and the `docs-site` node-target exclusion (§5.11) | `action-patterns` (list, []); `cooldown-exclude-actions` (list, []); `package-names` (list, []) | `dependabot` | off | off | off |
+| `claude-code` | Claude Code's PreToolUse hook that runs the prek hooks before a `git commit`: `.claude/hooks/prek-pre-commit.sh`, its entry in `.claude/settings.json`, and the `.gitignore` line for `.claude/settings.local.json` (§2.22). Its files are live only while `.pre-commit-config.yaml` is | `timeout` (int, 600) | — | off (no table: newer than the snapshot) | off (no table) | on |
 
 Notes:
 
@@ -4269,6 +4294,10 @@ track-overrides = false
 
 [docs-site]
 enable = false                              # the documentation is built by Avunu/site-docs, not from a docs-site/ in each app
+
+[claude-code]
+enable = true                               # the prek hooks run before a Claude Code session's commits (§2.22)
+timeout = 600
 
 [[retire]]                                  # the fleet's old workflows whose jobs moved to ci.yml (§2.4.1)
 paths = [".github/workflows/check.yml", ".github/workflows/version-branch-guard.yml"]

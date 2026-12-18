@@ -53,6 +53,7 @@ let
     (import ../../lib/standards/outputs.nix {
       inherit pkgs;
       base = inputs.devops-nix.lib;
+      coreRev = inputs.devops-nix.rev or null;
     }).tools.frappe-nix;
   python = pkgs.python314.withPackages (_: [ frappeNixTools ]);
   fixture = ../fixtures/standards-app;

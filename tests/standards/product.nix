@@ -49,6 +49,7 @@ let
     (import ../../lib/standards/outputs.nix {
       inherit pkgs;
       base = inputs.devops-nix.lib;
+      coreRev = inputs.devops-nix.rev or null;
     })
     tools
     ;

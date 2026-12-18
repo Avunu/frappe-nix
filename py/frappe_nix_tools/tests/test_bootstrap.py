@@ -16,11 +16,14 @@ from typing import ClassVar
 from unittest import mock
 
 import frappe_nix_tools
-from frappe_nix_tools.commands import sync
 from frappe_nix_tools.common.report import EnvError
 from frappe_nix_tools.frappe_init.args import parse_args
+from frappe_nix_tools.product import PRODUCT
 from frappe_nix_tools.scaffold import bootstrap
 from scaffold_helpers import RELEASE, AppCase, _github, flake_lock, git, write_profile
+from standards_core.commands import sync as core_sync
+from standards_core.scaffold import bootstrap as core_bootstrap
+from standards_core.scaffold import engine as core_engine
 
 FAKE_NIX = """#!{python}
 import json, os, sys
@@ -259,7 +262,7 @@ class TestPassthrough(unittest.TestCase):
 
 	def setUp(self) -> None:
 		parser = argparse.ArgumentParser()
-		sync.register(parser.add_subparsers())
+		core_sync.register(parser.add_subparsers(), PRODUCT)
 		self.parser = parser
 		self.args = parser.parse_args(
 			[
@@ -271,7 +274,7 @@ class TestPassthrough(unittest.TestCase):
 	def test_the_reexec_reads_as_frappe_init(self):
 		with mock.patch.dict(os.environ):
 			os.environ.pop("FRAPPE_NIX_SYNC_REEXEC", None)
-			a = parse_args(["--sync", *sync._passthrough(self.args, frappe_init=True)])
+			a = parse_args(["--sync", *core_sync.passthrough(PRODUCT, self.args, init=True)])
 		self.assertEqual(
 			(a.app_action, a.version, a.site, a.standards, a.skip_lock, a.force),
 			("sync", "version-16", "dev.localhost", "recommended", True, True),
@@ -279,7 +282,7 @@ class TestPassthrough(unittest.TestCase):
 		self.assertEqual(a.sync_args, ["--only", "a,b"])
 
 	def test_the_reentry_reads_as_frappe_nix_sync(self):
-		again = self.parser.parse_args(["sync", "--write", *sync._passthrough(self.args)])
+		again = self.parser.parse_args(["sync", "--write", *core_sync.passthrough(PRODUCT, self.args)])
 		self.assertEqual(
 			(again.frappe_version, again.site, again.standards, again.only),
 			("version-16", "dev.localhost", "recommended", ["a,b"]),
@@ -416,9 +419,11 @@ class TestReleaseBranchPreflight(FakeNix):
 	anything (review: `frappe-init --app` failed in `nix flake lock` with a staged tree)."""
 
 	def absent(self) -> None:
-		probe = mock.patch.object(bootstrap, "release_branch_exists", return_value=False)
-		probe.start()
-		self.addCleanup(probe.stop)
+		# sync runs standards-core's bootstrap; the probes below test frappe-nix-tools' own.
+		for module in (bootstrap, core_bootstrap):
+			probe = mock.patch.object(module, "release_branch_exists", return_value=False)
+			probe.start()
+			self.addCleanup(probe.stop)
 
 	def test_unbootstrapped_app_is_refused_with_nothing_written(self):
 		self.absent()
@@ -476,19 +481,17 @@ class TestReleaseBranchPreflight(FakeNix):
 	def test_a_dry_run_renders_against_the_rev_the_lock_would_take(self):
 		"""§3.3: a dry run on an unbootstrapped app renders phase B against the release branch's head,
 		as `git ls-remote` reports it, not an empty rev."""
-		from frappe_nix_tools.scaffold import engine
-
 		revs = []
-		real = engine.build
+		real = core_engine.build
 
 		def build(*a, **kw):
 			plan = real(*a, **kw)
-			revs.append((kw.get("phases"), plan.ctx.frappe_nix.rev))
+			revs.append((kw.get("phases"), plan.ctx.engine.rev))
 			return plan
 
 		with (
-			mock.patch.object(bootstrap, "release_branch_rev", return_value="c" * 40),
-			mock.patch.object(engine, "build", build),
+			mock.patch.object(core_bootstrap, "release_branch_rev", return_value="c" * 40),
+			mock.patch.object(core_engine, "build", build),
 		):
 			code, _, err = self.fn("sync", "--write", "--dry-run")
 		self.assertEqual(code, 0, err)

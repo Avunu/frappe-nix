@@ -106,14 +106,10 @@ jobs:
             echo "FRAPPE_NIX_EXPECT_REV=$rev" >> "$GITHUB_ENV"
           fi
 
+      # `frappe-nix policy --pr`, from the event (devops-nix's standards-pr-policy).
       - name: frappe-nix policy --pr
-        env:
-          GH_TOKEN: ${{ github.token }}
-          INTEGRATION: ${{ inputs.integration-branch }}
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          REF_NAME: ${{ github.ref_name }}
-        run: frappe-nix policy --pr
+        uses: Avunu/devops-nix/.github/actions/standards-pr-policy@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
+        with:
+          cli: frappe-nix
+          integration: ${{ inputs.integration-branch }}
+          working-directory: ${{ inputs.app-root }}

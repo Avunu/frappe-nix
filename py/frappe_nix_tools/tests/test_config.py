@@ -404,7 +404,10 @@ class TestConfigCommand(unittest.TestCase):
 		)
 		self.path.write_text(PYPROJECT.replace('profile = "recommended"', 'profile = "./prof"'))
 		code, out, err = self.config("replace-apps", "--json")
-		self.assertEqual((code, err), (0, ""))
+		# The org profile extends a named snapshot, which resolves to its family with a
+		# warning (devops-nix DESIGN §16.D, G14).
+		self.assertEqual(code, 0, err)
+		self.assertTrue(all(line.startswith("frappe-nix: warning: ") for line in err.splitlines()), err)
 		self.assertEqual(json.loads(out), [{"from": "old_app", "to": "new_app"}])
 		code, out, _ = self.config("retire", "--json")
 		self.assertEqual(json.loads(out), [{"paths": [".github/workflows/check.yml"], "module": "ci"}])

@@ -116,36 +116,26 @@ jobs:
           ref: ${{ steps.pr.outputs.head }}
           persist-credentials: false
 
+      # This job can hold the App's key, so nothing it installs is resolved at run time
+      # (standards-install's `hardened`): frappe-nix-tools from this checkout; every dependency
+      # from its py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from
+      # Avunu/devops-nix alone, at the full revision that lock names and only if devops-nix's
+      # protected default branch has it; only those two built, offline, against a hashed
+      # flit_core; a pinned and checked uv without its cache or configuration, under an empty
+      # environment, on the CPython it installs itself. Before the App's token is minted.
       - if: steps.pr.outputs.head != ''
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        uses: Avunu/devops-nix/.github/actions/standards-install@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
-          version: "0.13.6"
-          enable-cache: "false"
-
-      # This job can hold the App's key, so nothing it installs is resolved at run time:
-      # frappe-nix-tools from this checkout, every dependency from its
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel, and only frappe-nix-tools itself
-      # built, against a hashed flit_core. uv is pinned above, without its cache, and reads no
-      # configuration. Before the App's token is minted.
-      - if: steps.pr.outputs.head != ''
-        name: Install frappe-nix-tools, hash-locked, from this checkout
-        env:
-          FLIT_CORE: flit-core==3.12.0 --hash=sha256:e7a0304069ea895172e3c7bb703292e992c5d1555dd1233ab7b5621b5b69e62c
-        working-directory: ${{ runner.temp }}
-        run: |
-          set -euo pipefail
-          tools="$RUNNER_TEMP/frappe-nix-tools"
-          mkdir -p "$tools/bin"
-          project="$GITHUB_WORKSPACE/py/frappe_nix_tools"
-          uv --no-config export -q --frozen --no-dev --no-emit-project --no-header --project "$project" \
-            -o "$tools/requirements.txt"
-          echo "$FLIT_CORE" > "$tools/build.txt"
-          uv --no-config venv -q --python 3.14 --no-project "$tools/venv"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --require-hashes --no-build \
-            -r "$tools/requirements.txt" -r "$tools/build.txt"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --offline --no-deps --no-build-isolation "$project"
-          ln -s "$tools/venv/bin/frappe-nix" "$tools/bin/frappe-nix"
-          echo "$tools/bin" >> "$GITHUB_PATH"
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/devops-nix
+          override: "."
 
       - if: steps.pr.outputs.head != ''
         name: Re-render the fixtures with the release PR's frappe-nix-tools
@@ -257,34 +247,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # This job can hold the App's key, so nothing it installs is resolved at run time
+      # (standards-install's `hardened`): frappe-nix-tools from this checkout; every dependency
+      # from its py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from
+      # Avunu/devops-nix alone, at the full revision that lock names and only if devops-nix's
+      # protected default branch has it; only those two built, offline, against a hashed
+      # flit_core; a pinned and checked uv without its cache or configuration, under an empty
+      # environment, on the CPython it installs itself. Before the App's token is minted.
+      - uses: Avunu/devops-nix/.github/actions/standards-install@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
         with:
-          version: "0.13.6"
-          enable-cache: "false"
-
-      # This job can hold the App's key, so nothing it installs is resolved at run time:
-      # frappe-nix-tools from this checkout, every dependency from its
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel, and only frappe-nix-tools itself
-      # built, against a hashed flit_core. uv is pinned above, without its cache, and reads no
-      # configuration. Before the App's token is minted.
-      - name: Install frappe-nix-tools, hash-locked, from this checkout
-        env:
-          FLIT_CORE: flit-core==3.12.0 --hash=sha256:e7a0304069ea895172e3c7bb703292e992c5d1555dd1233ab7b5621b5b69e62c
-        working-directory: ${{ runner.temp }}
-        run: |
-          set -euo pipefail
-          tools="$RUNNER_TEMP/frappe-nix-tools"
-          mkdir -p "$tools/bin"
-          project="$GITHUB_WORKSPACE/py/frappe_nix_tools"
-          uv --no-config export -q --frozen --no-dev --no-emit-project --no-header --project "$project" \
-            -o "$tools/requirements.txt"
-          echo "$FLIT_CORE" > "$tools/build.txt"
-          uv --no-config venv -q --python 3.14 --no-project "$tools/venv"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --require-hashes --no-build \
-            -r "$tools/requirements.txt" -r "$tools/build.txt"
-          uv --no-config pip install -q --python "$tools/venv/bin/python" --offline --no-deps --no-build-isolation "$project"
-          ln -s "$tools/venv/bin/frappe-nix" "$tools/bin/frappe-nix"
-          echo "$tools/bin" >> "$GITHUB_PATH"
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/devops-nix
+          override: "."
 
       # GitHub refuses a ref update from GITHUB_TOKEN onto commits that change .github/workflows/
       # (most releases: Dependabot action bumps, frappe-init --sync), so with the GitHub App the
@@ -307,17 +288,26 @@ jobs:
           permission-contents: write
           permission-workflows: write
 
-      - name: Fast-forward release to the new tag, and check it
+      # semver's tag rule takes any tag, so frappe-nix's vX.Y.Z is checked here first.
+      - name: Check release-please's tag
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ needs.release-please.outputs.sha }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
-          set -euo pipefail
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::release-please's tag ${TAG@Q} is not vX.Y.Z"
             exit 1
           fi
-          frappe-nix ci fast-forward --repo "$REPO" --release-branch release \
-            --sha "$SHA" --tag "$TAG" --version-scheme semver --tag-prefix v
+
+      # `frappe-nix ci fast-forward` (devops-nix's standards-release-ff, the tags flow), outside
+      # an opted-in checkout: frappe-nix has no [tool.frappe-nix], so the scheme and the prefix
+      # are named.
+      - name: Fast-forward release to the new tag, and check it
+        uses: Avunu/devops-nix/.github/actions/standards-release-ff@ce60b983671c2f829fab6339d4293df45918bd32 # v1.16.0
+        with:
+          cli: frappe-nix
+          release-branch: release
+          sha: ${{ needs.release-please.outputs.sha }}
+          tag: ${{ needs.release-please.outputs.tag_name }}
+          version-scheme: semver
+          tag-prefix: v
+          token: ${{ steps.app-token.outputs.token || github.token }}
