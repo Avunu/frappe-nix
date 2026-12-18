@@ -1,7 +1,7 @@
 # frappe-nix's own commit rules, checked by `committed` in the pr-policy workflow
 # (.github/workflows/pr-policy.yml, docs/app-standards/versioning.md). Conventional commits:
-# `fix:` → patch, `feat:` → minor. frappe-nix's pr-policy refuses `!` and BREAKING CHANGE;
-# a major release is a deliberate `Release-As: <N>.0.0` footer (docs/app-standards/spec.md §6.3).
+# `fix:` → patch, `feat:` → minor, `!` or BREAKING CHANGE → major, on the one rolling
+# `release` channel (docs/app-standards/versioning.md).
 style = "conventional"
 allowed_types = [
 	"build",

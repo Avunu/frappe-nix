@@ -3,7 +3,7 @@ title: Build production images
 description: How frappe-nix turns a bench into an immutable build, which OCI images come out of it, and how to build, load, push and run them.
 order: 1
 tags: [oci, containers, builtbench, docker]
-updated: 2026-10-28
+updated: 2026-12-18
 ---
 
 This page explains how frappe-nix turns a Frappe bench into an immutable build, which container images come out of it, and how to build and run them. Use it when you want a Frappe deployment where nothing is installed or compiled at container start.
@@ -88,10 +88,6 @@ Set `runtime.enable = false` and frappe-nix builds the classic split instead. Yo
 > [!NOTE]
 > With the default `runtime.enable = true`, the `container-web` package does not exist. Build `container-runtime` instead.
 
-### The old package names
-
-Before 1.2.0 the packages were named by role alone (`runtime`, `nginx`, `web`, …), and `container-bench` was `bench-cli`. The image names have not changed. Through 1.x the old package names built the same images with a warning, and `containers.aliases = false` dropped them. Both went in 2.0.0: build `container-<role>`, and remove `containers.aliases` from the flake, which is refused now. See [1.x to 2.0](../development/upgrading.md#1x-to-20).
-
 ## Building, loading and pushing
 
 Build an image from your bench repository:
@@ -148,7 +144,7 @@ Every image except `nginx` and `socketio` starts through the same entrypoint. It
 
 ### Running as non-root
 
-Every image runs as `frappe`, uid 1000 and gid 1000 (`containers.nonRoot`, `true` by default since 2.0.0). Through 1.x the images ran as root unless you set it. To keep running as root for now:
+Every image runs as `frappe`, uid 1000 and gid 1000 (`containers.nonRoot`, `true` by default). To run them as root instead:
 
 ```nix
 frappe-nix.containers.nonRoot = false;
@@ -161,7 +157,7 @@ With it on, the image owns what that user writes: `/bench/sites`, `/bench/logs`,
 - Secret files in `/secrets` must be readable by uid 1000.
 
 > [!IMPORTANT]
-> A sites volume that a root image wrote (a 1.x image, or one built with `nonRoot = false`) is owned by root, so a non-root image cannot write to it, and the entrypoint fails on `site_config.json`. Before the first start of a non-root image on an existing deployment, change the volume's owner once, with the image's own `chown`:
+> A sites volume that a root image wrote (one built with `nonRoot = false`) is owned by root, so a non-root image cannot write to it, and the entrypoint fails on `site_config.json`. Before the first start of a non-root image on an existing deployment, change the volume's owner once, with the image's own `chown`:
 >
 > ```bash
 > docker run --rm --user 0 --entrypoint chown \

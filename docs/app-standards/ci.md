@@ -3,7 +3,7 @@ title: CI
 description: "The gate commands and the reusable workflows behind ci / lint, typecheck, test, marketplace and pr-policy, and the files that call them."
 order: 5
 tags: [app-standards, ci, workflows]
-updated: 2026-11-16
+updated: 2026-12-18
 ---
 
 An opted-in app with the `ci` module on gets small caller workflows in `.github/workflows/`, rendered by `frappe-init --sync`. Each one calls a reusable workflow in frappe-nix, pinned to the frappe-nix revision the app's `flake.lock` locks. The gates are commands, not YAML: every step of `lint`, `typecheck` and `marketplace` is `frappe-nix gate <gate>`, and `test` is `frappe-test --ci`, so any CI, or a laptop, runs exactly what GitHub runs.
@@ -198,7 +198,7 @@ The Nix jobs (`test`, the relock and the nightly jobs) use a binary cache when t
 
 An app whose flake already lists the cache in its `nixConfig` (`extra-substituters` and `extra-trusted-public-keys`) can leave `FRAPPE_NIX_CACHE_URL` and `FRAPPE_NIX_CACHE_KEY` unset for reading: the jobs turn on `accept-flake-config`, so Nix reads the flake's caches. Pushing needs `FRAPPE_NIX_CACHE_URL` all the same, and a push without it fails with an error that names it. A self-hosted runner reads a cache that `NIX_CONFIG` or a flake names only when the runner's user is in `trusted-users` (see [above](#a-self-hosted-nixos-runner)) or the cache is in the daemon's `trusted-substituters`.
 
-A niks3 cache needs no write secret: `test` and nightly's `integration` push with the job's GitHub OIDC token, and the cache accepts it only from the repositories, ref and events its push rule names (the integration branch's pushes and schedules). Those jobs ask for `id-token: write`, and a reusable workflow's job can have no more than its caller grants, so the callers frappe-nix generates grant `id-token: write` to the `test` job of `ci.yml` and to `nightly.yml`'s job, whatever `FRAPPE_NIX_CACHE` is. A caller written by hand, or one from a frappe-nix before 3.0, must add it, or GitHub refuses to start the run:
+A niks3 cache needs no write secret: `test` and nightly's `integration` push with the job's GitHub OIDC token, and the cache accepts it only from the repositories, ref and events its push rule names (the integration branch's pushes and schedules). Those jobs ask for `id-token: write`, and a reusable workflow's job can have no more than its caller grants, so the callers frappe-nix generates grant `id-token: write` to the `test` job of `ci.yml` and to `nightly.yml`'s job, whatever `FRAPPE_NIX_CACHE` is. A caller written by hand must add it, or GitHub refuses to start the run:
 
 ```yaml
 jobs:
@@ -218,7 +218,7 @@ jobs:
 
 Pull requests, Dependabot runs and every job that resolves new third-party code get the read token or none, and a niks3 cache refuses their OIDC token, so nothing they run can poison the cache. The pull request's own code still runs in a job that can mint an OIDC token, as it can for any workflow with `id-token: write`: a cloud account that trusts this repository's tokens should bind the ref and event too, as the cache does.
 
-Attic (`attic:<endpoint>/<cache>`) is no longer supported: a caller that still sets it fails in its first cache step. Move the cache to niks3 or Cachix and set `FRAPPE_NIX_CACHE` to match.
+`FRAPPE_NIX_CACHE` takes `niks3:` and `cachix:` only. Any other kind, `attic:` included, fails the caller in its first cache step.
 
 ## Private sources
 

@@ -3,7 +3,7 @@ title: GitHub settings
 description: "The optional rulesets and repository settings, the release flow, and how they are applied and audited."
 order: 6
 tags: [app-standards, github, rulesets, releases]
-updated: 2026-11-16
+updated: 2026-12-18
 ---
 
 The CI gates and the release flow need a few repository settings to work, and rulesets to be worth anything: auto-merge is only as safe as the checks the integration branch requires. frappe-nix renders the settings and rulesets from an app's resolved configuration, and `frappe-nix repo apply` applies them, but only for an app whose profile turns on `repo-policy` (it is off in `recommended`). Without it nobody applies anything, and `frappe-nix repo doctor` tells you what the enabled modules rely on.
@@ -78,7 +78,7 @@ Exit status: 0 applied or already matching, 1 some repository failed (the rest c
 `--all` reads a fleet file, which belongs to the organisation (usually its profile repository), not to frappe-nix:
 
 ```json
-{ "schema": 1, "profile": "github:example-org/standards-profile/v1", "apps": [
+{ "schema": 1, "profile": "github:example-org/standards-profile", "apps": [
   { "repo": "example-org/my_app", "app": "my_app", "private": false, "list": true,
     "documentation": "https://docs.example.org/my-app/" }
 ] }
@@ -103,11 +103,11 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: Avunu/frappe-nix/.github/workflows/fleet-audit.yml@<sha> # v1.x.y
+    uses: Avunu/frappe-nix/.github/workflows/fleet-audit.yml@<sha> # vX.Y.Z
     with:
       fleet: fleet.json
       issue-repo: ${{ github.repository }}
-      frappe-nix-version: v1.x.y
+      frappe-nix-version: vX.Y.Z
     secrets:
       FRAPPE_NIX_AUDIT_TOKEN: ${{ secrets.FRAPPE_NIX_AUDIT_TOKEN }}
 ```
@@ -141,12 +141,12 @@ The manual fallback, and the mover for an org profile. It uses your own token, w
 
 ```bash
 gh auth refresh -s workflow
-frappe-nix repo rollout --to v1.2.0 --repo example-org/my_app --dry-run
-frappe-nix repo rollout --to v1.2.0 --all --fleet fleet.json
+frappe-nix repo rollout --to vX.Y.Z --repo example-org/my_app --dry-run
+frappe-nix repo rollout --to vX.Y.Z --all --fleet fleet.json
 frappe-nix repo rollout --profile-to latest --all --fleet fleet.json
 ```
 
-For each repository it clones the integration branch and runs `nix flake update frappe-nix` (and/or `standards-profile`), `nix run .#relock` and `frappe-init --sync`, with no token in their environment. It commits `chore(deps): frappe-nix v1.2.0` and pushes the one branch `standards/frappe-nix` with `--force-with-lease`; it leaves alone a branch that has someone else's commits. It turns off an auto-merge an earlier run enabled before it pushes, opens or edits the PR, closes the old `standards/frappe-nix-v*` PRs and, unless `--no-auto-merge`, enables auto-merge for the commit it pushed under the same safety rule (else the `needs-review` label). The nightly drift issues and audit row A10 remind you when an app is behind. An app without CI callers needs none of this: `nix flake update frappe-nix && frappe-init --sync` in any commit is enough.
+For each repository it clones the integration branch and runs `nix flake update frappe-nix` (and/or `standards-profile`), `nix run .#relock` and `frappe-init --sync`, with no token in their environment. It commits `chore(deps): frappe-nix vX.Y.Z` and pushes the one branch `standards/frappe-nix` with `--force-with-lease`; it leaves alone a branch that has someone else's commits. It turns off an auto-merge an earlier run enabled before it pushes, opens or edits the PR, closes the old `standards/frappe-nix-v*` PRs and, unless `--no-auto-merge`, enables auto-merge for the commit it pushed under the same safety rule (else the `needs-review` label). The nightly drift issues and audit row A10 remind you when an app is behind. An app without CI callers needs none of this: `nix flake update frappe-nix && frappe-init --sync` in any commit is enough.
 
 ## Landing a workflow change without a PAT
 

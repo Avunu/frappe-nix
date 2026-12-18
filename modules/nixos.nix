@@ -1765,7 +1765,7 @@ let
           example = lib.literalExpression ''{ host_name = "https://erp.example.com"; monitor = 1; }'';
           description = ''
             The site's site_config.json, under Frappe's own spelling (Nix
-            values, no secrets: they land in the store). Was `extraConfig`.
+            values, no secrets: they land in the store).
 
             It already holds the keys this module computes from the other
             options (`db_*`, `redis_*`, `socketio_*`), so reading it shows the
@@ -1784,7 +1784,7 @@ let
           description = ''
             JSON files deep-merged into site_config.json at activation, for
             secrets: each is read through LoadCredential, never copied to the
-            store. Was `extraConfigFiles`.
+            store.
           '';
         };
 
@@ -2212,8 +2212,7 @@ in
         writable-and-executable memory except for the units that run Node or a
         PDF renderer. Off, the units get none of it.
 
-        On by default since frappe-nix 2.0.0 (opt-in through 1.x). Watch a
-        deployment's first start with it, especially inside NixOS containers
+        Watch a deployment's first start with it, especially inside NixOS containers
         (systemd-nspawn), where a namespace the sandbox needs can fail the
         unit with status 226/NAMESPACE. Each key is a `mkDefault`, so
         `systemd.services.<unit>.serviceConfig.<key>` relaxes one.

@@ -1,9 +1,9 @@
 name: pr-policy
 
 # frappe-nix's own pr-policy check (docs/app-standards/versioning.md, spec §4.10): the base is
-# main, and the title and every commit pass `committed` (committed.toml) and refuse `!` and
-# BREAKING CHANGE, because a frappe-nix major is a deliberate `Release-As: <N>.0.0` footer.
-# `--major-free` drops what only an app has: the Frappe-major `Release-As` rule and compat.
+# main, and the title and every commit pass `committed` (committed.toml). `!` or a BREAKING
+# CHANGE footer makes a major, on the one rolling `release` channel. `--major-free` drops
+# what only an app has: the Frappe-major `Release-As` rule and compat.
 #
 # Its own file, not a check.yml job, so a retitle (`edited`) re-runs this alone and never
 # rebuilds `flake`. release.yml dispatches it on the release PR, whose GITHUB_TOKEN push

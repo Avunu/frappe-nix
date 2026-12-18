@@ -3,7 +3,7 @@ title: Everyday commands
 description: The bench wrapper that redirects the commands needing frappe-nix handling, and the scripts behind it, from bench provision to bench-update.
 order: 1
 tags: [bench, scripts, cli]
-updated: 2026-12-01
+updated: 2026-12-18
 ---
 
 The shell ships an umbrella **`bench` wrapper**. It shadows the virtualenv's `bench` (devenv wraps scripts with `lib.hiPrioSet`, so it wins on `PATH`) and transparently redirects the subcommands that need frappe-nix handling. You run normal `bench` commands and the right thing happens on a read-only Nix store, in a uv workspace, with git submodules. `bench ui` opens the [menu](menu.md).
@@ -71,8 +71,6 @@ These back the wrapper and are also callable directly.
 - When `bench new-site` asks for the MariaDB root password, leave it blank and press Enter.
 - It stops at the first `bench new-site` or `install-app` that fails, with that command's exit status. A missing `FRAPPE_SITE` or `FRAPPE_DB_SOCKET` is exit 1, and a second argument is exit 2, before anything runs.
 - It ends with the site's URL, on the port the running bench leased, or on `webserver_port` from `sites/common_site_config.json` when the bench is down.
-
-`provision-site` was its name before frappe-nix 1.2, and an alias through 1.x. It went in frappe-nix 2.0.0.
 
 ### bench-update
 

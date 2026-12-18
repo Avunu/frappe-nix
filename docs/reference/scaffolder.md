@@ -3,7 +3,7 @@ title: Scaffolder
 description: The flags and exit codes of frappe-init, the program behind nix run github:Avunu/frappe-nix that creates, migrates and sets up benches and app repositories.
 order: 4
 tags: [reference, frappe-init, cli, scaffolding]
-updated: 2026-10-28
+updated: 2026-12-18
 ---
 
 `nix run github:Avunu/frappe-nix` runs `frappe-init`, the scaffolder. The flags below follow `frappe-init --help`. Pass them after `--`:
@@ -45,9 +45,9 @@ Without a mode flag, the mode is detected from the target directory, which is th
 
 New benches default to the site `frappe.localhost`. App mode defaults to `<BENCH_NAME>.localhost`.
 
-### Renamed flags
+### `--version` and `--default-site` under `--sync`
 
-`--version` was `--frappe-version`, and `--default-site` was `--site`, before frappe-nix and odoo-nix agreed on one set of scaffolder flags. The old names worked, with a warning, through 1.x. Since frappe-nix 2.0.0 each is a usage error that names the new flag. Under `--sync` and `--check` the new flags reach `frappe-nix sync` as its own `--frappe-version` and `--site`, which keep their names. A `frappe-nix sync` that hands over to the `frappe-init` its `flake.lock` pins passes them back as `--version` and `--default-site`. A 1.x sync passes the old names there, and 2.x reads them on that handover only.
+Under `--sync` and `--check`, `--version` and `--default-site` reach `frappe-nix sync` as its own `--frappe-version` and `--site`. A `frappe-nix sync` that hands over to the `frappe-init` its `flake.lock` pins passes them back as `--version` and `--default-site`. `frappe-init --frappe-version` and `--site` are usage errors that name the flag to use.
 
 ## App standards
 
