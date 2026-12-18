@@ -7,6 +7,7 @@ deletes an engine copy takes its comparisons out of this file.
 """
 
 import json
+import re
 import unittest
 from fnmatch import fnmatchcase
 
@@ -15,7 +16,7 @@ from frappe_nix_tools.commands.repo import rollout
 from frappe_nix_tools.common import config, data_path, flakelock, pins, pyproject
 from frappe_nix_tools.common.report import ConfigError
 from frappe_nix_tools.product import PRODUCT
-from frappe_nix_tools.scaffold import context, defaults, engine, fixtures, regions, render
+from frappe_nix_tools.scaffold import context, fixtures, render
 from standards_core.common import config as core_config
 from standards_core.common import schema as core_schema
 
@@ -39,8 +40,10 @@ class TestProduct(unittest.TestCase):
 		self.assertEqual(marks.header, render.BASE)
 		self.assertEqual(render.header("toml", True), f"# {marks.header} {marks.header_local}\n")
 		self.assertEqual(render.header("jsonc", False), f"// {marks.header} {marks.header_whole}\n")
+		# The local-region marker the deleted scaffold/regions.py matched.
+		marker = re.compile(r"^[ \t]*# frappe-nix:local-(?P<kind>begin|end) (?P<name>[A-Za-z0-9_-]+)[ \t]*$")
 		for kind in ("begin", "end"):
-			self.assertTrue(regions._MARKER.match(f"# {marks.local}-{kind} inputs"))
+			self.assertTrue(marker.match(f"# {marks.local}-{kind} inputs"))
 
 	def test_engine(self):
 		eng = PRODUCT.engine
@@ -56,15 +59,20 @@ class TestProduct(unittest.TestCase):
 			+ "#subdirectory=py/frappe_nix_tools",
 		)
 		caller = "Avunu/frappe-nix/.github/workflows/app-lint.yml@" + "0" * 40 + " # v2.11.1"
-		self.assertTrue(defaults._CALLER.search(caller))
+		# The caller line the deleted scaffold/defaults.py read a version from.
+		called = re.compile(
+			r"/\.github/workflows/app-[A-Za-z0-9_-]+\.ya?ml@[0-9a-f]{40}[ \t]+#[ \t]*v(?P<ver>\S+)"
+		)
+		self.assertTrue(called.search(caller))
 		self.assertTrue(fnmatchcase("app-lint", eng.caller_stem))
 
 	def test_pins(self):
 		p = PRODUCT.pins
 		self.assertEqual(p.dir, pins.PINS_DIR)
 		self.assertEqual(dict(p.engine_pinned), flakelock.FRAPPE_NIX_PINS)
-		self.assertEqual(p.lock_paths, tuple(x for x in engine.LOCK_PATHS if x != "flake.lock"))
-		self.assertEqual(p.managed_inputs(None), engine.MANAGED_INPUTS)
+		# The deleted engine's LOCK_PATHS (without flake.lock) and MANAGED_INPUTS.
+		self.assertEqual(p.lock_paths, ("tools/uv.lock", "yarn.lock", "nix/uv.lock", "nix/node-locks"))
+		self.assertEqual(p.managed_inputs(None), ("frappe-nix", "nixpkgs", "frappe", flakelock.PROFILE_INPUT))
 
 	def test_modules(self):
 		mods = PRODUCT.modules

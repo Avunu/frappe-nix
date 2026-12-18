@@ -904,8 +904,8 @@ class TestOddSiblingNames(AppCase):
 		for name in ("my.app", "1st-app", "or"):
 			self.assertIn(f'    "{name}" = {{', flake)
 			self.assertIn(f'src = inputs."{name}";', flake)
-		self.assertIn("my.app", engine.flake_inputs(flake))
-		self.assertIn("1st-app", engine.flake_inputs(flake))
+		self.assertIn("my.app", engine.flake_input_specs(flake))
+		self.assertIn("1st-app", engine.flake_input_specs(flake))
 		if shutil.which("nix-instantiate"):
 			parsed = subprocess.run(
 				["nix-instantiate", "--parse", str(self.root / "flake.nix")], capture_output=True, text=True

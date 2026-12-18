@@ -1,14 +1,17 @@
 import importlib
 import os
+import pkgutil
 import re
 import unittest
 from unittest import mock
 
 import frappe_nix_tools
+import frappe_nix_tools.commands
 from frappe_nix_tools import cli
 from frappe_nix_tools.commands import paths
 from frappe_nix_tools.common.report import ConfigError
 from helpers import run_cli
+from standards_core.commands import CORE_COMMANDS
 
 
 class TestCli(unittest.TestCase):
@@ -68,6 +71,32 @@ class TestCli(unittest.TestCase):
 		self.assertEqual(
 			err, "frappe-nix: internal error: ModuleNotFoundError: No module named 'packaging'\n"
 		)
+
+	def test_every_command_module_is_listed(self):
+		"""A module in commands/ is a command only through cli.py's lists, each once."""
+		listed = [c.sort_key for c in (*cli.CORE_COMMANDS, *cli.EXTRA_COMMANDS, *cli.OWN_COMMANDS)]
+		self.assertEqual(sorted(listed), sorted(set(listed)))
+		modules = {m.name for m in pkgutil.iter_modules(frappe_nix_tools.commands.__path__)}
+		self.assertEqual(set(listed), modules)
+
+	def test_the_frappe_only_commands_are_extra_commands(self):
+		names = {c.name for c in cli.EXTRA_COMMANDS}
+		self.assertEqual(
+			names,
+			{
+				"apps-catalog",
+				"compat",
+				"gate",
+				"icon",
+				"listing",
+				"minibench",
+				"ratchet",
+				"test-report",
+				"testmap",
+				"unchecked-js",
+			},
+		)
+		self.assertFalse(names & {c.name for c in CORE_COMMANDS})
 
 
 if __name__ == "__main__":

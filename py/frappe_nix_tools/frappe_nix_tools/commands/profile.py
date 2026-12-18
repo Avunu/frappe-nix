@@ -33,11 +33,12 @@ from typing import Any
 
 import jinja2
 import tomlkit
+from standards_core.scaffold import engine
+from standards_core.scaffold import render as rendering
 
 from frappe_nix_tools.common import config, repo
 from frappe_nix_tools.common.report import CLEAN, ConfigError, EnvError
-from frappe_nix_tools.scaffold import engine, fixtures
-from frappe_nix_tools.scaffold import render as rendering
+from frappe_nix_tools.scaffold import fixtures
 
 # The throwaway apps a profile's templates must render for (§7 N3's fixture contexts).
 
@@ -191,6 +192,10 @@ def validate(args: argparse.Namespace) -> int:
 			# A link in it is refused here, as sync refuses it, rather than copied as its target.
 			rendering.template_files(templates)
 			shutil.copytree(templates, profile / "templates", symlinks=True)
+		# The sync engine's, as profile validate builds it (standards_core.commands.profile).
+		from frappe_nix_tools.product import PRODUCT
+
+		options = {"force": False, "throwaway": True, **PRODUCT.sync.options(argparse.Namespace())}
 		plain: engine.Plan | None = None
 		for name, fixture in fixtures.FIXTURES.items():
 			if fixture.requires and plain is not None:
@@ -201,7 +206,7 @@ def validate(args: argparse.Namespace) -> int:
 			# Resolution checks the needs under the profile's own switches (the app sets none),
 			# and the plan checks [[extra-files]], every override's place and every [[retire]].
 			try:
-				plan = engine.build(app, options={"init_listing": False})
+				plan = engine.build(PRODUCT, app, options=options)
 			except ConfigError as e:
 				raise ConfigError(f"the {name} app: {e}") from e
 			plain = plain or plan
@@ -210,7 +215,7 @@ def validate(args: argparse.Namespace) -> int:
 			):
 				rel = file.relative_to(profile / "templates").as_posix()
 				try:
-					rendering.render(rel, plan.ctx, None, directory=profile / "templates")
+					rendering.render(PRODUCT, rel, plan.ctx, None, directory=profile / "templates")
 				except jinja2.TemplateError as e:
 					raise ConfigError(f"templates/{rel} does not render for the {name} app: {e}") from e
 	print(f"{path}: valid (extends {doc['extends']})")

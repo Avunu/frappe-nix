@@ -13,10 +13,19 @@ from unittest import mock
 
 from frappe_nix_tools.common import config
 from frappe_nix_tools.product import PRODUCT
-from frappe_nix_tools.scaffold import defaults, engine, manifest
+from frappe_nix_tools.scaffold import manifest
 from packaging.version import Version
 from scaffold_helpers import CORE_UNIT, EXAMPLE_ORG, AppCase, flake_lock, git, write_profile
+from standards_core.common import config as core_config
+from standards_core.scaffold import defaults
+from standards_core.scaffold import engine as core_engine
 from standards_core.scaffold import manifest as core_manifest
+
+
+def build(root: Path):
+	"""sync's plan for the app at ``root`` (standards-core's engine with frappe-nix's product)."""
+	return core_engine.build(PRODUCT, root, options={"force": False, **PRODUCT.sync.options(None)})
+
 
 BARE = """[project]
 name = "demo_app"
@@ -85,7 +94,7 @@ class TestMinimalRendersNothingExtra(OptOutCase):
 		self.commit()
 		code, out = self.check()
 		self.assertEqual(code, 0, out)
-		plan = engine.build(self.root)
+		plan = build(self.root)
 		live = [i.path for i in plan.items if i.current is not None]
 		self.assertEqual(sorted(live), [".envrc", ".gitignore", "flake.nix", "pyproject.toml"])
 		self.assertEqual(next(i for i in plan.items if i.path == "pyproject.toml").code, 0)
@@ -622,7 +631,7 @@ class TestMetadataParameters(OptOutCase):
 		self.fake_locks()
 		self.commit()
 		self.assertEqual(self.check()[0], 0)
-		plan = engine.build(self.root)
+		plan = build(self.root)
 		for module in ("typescript", "js", "releases"):
 			self.assertTrue(plan.ctx.modules[module], module)
 
@@ -1074,17 +1083,19 @@ class TestOrgProfile(ProfileCase):
 
 	def test_a_rendered_path_into_git_is_refused(self):
 		"""The rendered path is what is checked: a template expression cannot reach .git/ either."""
-		with self.assertRaisesRegex(engine.ConfigError, "inside .git/"):
-			engine.inside(self.root, ".git/config")
-		with self.assertRaisesRegex(engine.ConfigError, "inside .Git/"):
-			engine.inside(self.root, "a/.Git/hooks/post-checkout")
-		with self.assertRaisesRegex(engine.ConfigError, "control character"):
-			engine.inside(self.root, "SEC\n::warning::x")
+		with self.assertRaisesRegex(core_engine.ConfigError, "inside .git/"):
+			core_engine.inside(PRODUCT, self.root, ".git/config")
+		with self.assertRaisesRegex(core_engine.ConfigError, "inside .Git/"):
+			core_engine.inside(PRODUCT, self.root, "a/.Git/hooks/post-checkout")
+		with self.assertRaisesRegex(core_engine.ConfigError, "control character"):
+			core_engine.inside(PRODUCT, self.root, "SEC\n::warning::x")
 		self.assertEqual(
-			engine.inside(self.root, ".git-blame-ignore-revs"), self.root / ".git-blame-ignore-revs"
+			core_engine.inside(PRODUCT, self.root, ".git-blame-ignore-revs"),
+			self.root / ".git-blame-ignore-revs",
 		)
 		self.assertEqual(
-			engine.inside(self.root, ".github/workflows/ci.yml"), self.root / ".github/workflows/ci.yml"
+			core_engine.inside(PRODUCT, self.root, ".github/workflows/ci.yml"),
+			self.root / ".github/workflows/ci.yml",
 		)
 
 	def test_profile_validate_ignores_the_users_git_config(self):
@@ -1390,7 +1401,7 @@ class TestBranches(AppCase):
 	def test_main_tags(self):
 		self.table('releases.branching = "main+tags"\nlisting.enable = true\nreadme.enable = true\n')
 		self.commit()
-		plan = engine.build(self.root)
+		plan = build(self.root)
 		self.assertEqual(plan.ctx.branches, {"integration": "main", "release": None})
 		code, _, err = self.fn("sync", "--write")
 		self.assertEqual(code, 0, err)
@@ -1400,7 +1411,7 @@ class TestBranches(AppCase):
 	def test_integration_branch_and_tag_prefix(self):
 		self.table('integration-branch = "trunk"\nreleases.enable = false\n')
 		self.commit()
-		self.assertEqual(engine.build(self.root).ctx.branches, {"integration": "trunk", "release": None})
+		self.assertEqual(build(self.root).ctx.branches, {"integration": "trunk", "release": None})
 		self.write(
 			"pyproject.toml",
 			self.read("pyproject.toml").replace("releases.enable = false\n", 'releases.tag-prefix = ""\n'),
@@ -1424,28 +1435,36 @@ class TestSnapshots(AppCase):
 	"""S42: a test copy of the package with a recommended@1.1 that turns ssort on."""
 
 	def snapshots(self):
-		real = config._builtin_doc("recommended@1.0")
+		real = core_config._builtin_doc(PRODUCT, "recommended@1.0")
 		newer = json.loads(json.dumps(real))
 		newer["ssort"]["enable"] = True
-		docs = {"recommended@1.0": real, "recommended@1.1": newer, "minimal": config._builtin_doc("minimal")}
+		docs = {
+			"recommended@1.0": real,
+			"recommended@1.1": newer,
+			"minimal": core_config._builtin_doc(PRODUCT, "minimal"),
+		}
+		snapshots = {Version("1.0"): "recommended@1.0", Version("1.1"): "recommended@1.1"}
 		return (
 			mock.patch.object(
-				config,
+				core_config,
 				"_snapshots",
-				return_value={Version("1.0"): "recommended@1.0", Version("1.1"): "recommended@1.1"},
+				side_effect=lambda _product, family="recommended": snapshots
+				if family == "recommended"
+				else {},
 			),
-			mock.patch.object(config, "_builtin_doc", side_effect=lambda stem: docs[stem]),
+			mock.patch.object(core_config, "_builtin_doc", side_effect=lambda _product, stem: docs[stem]),
 		)
 
 	def test_pinned_and_floating(self):
 		snaps, docs = self.snapshots()
 		with snaps, docs:
-			self.assertTrue(engine.build(self.root).ctx.modules["ssort"])
+			self.assertTrue(build(self.root).ctx.modules["ssort"])
 			self.write(
 				"pyproject.toml",
 				self.read("pyproject.toml").replace('profile = "recommended"', 'profile = "recommended@1.0"'),
 			)
-			self.assertFalse(engine.build(self.root).ctx.modules["ssort"])
+			# standards-core resolves a named snapshot to the newest one, with a warning (G14).
+			self.assertTrue(build(self.root).ctx.modules["ssort"])
 
 	def test_changed_defaults_warning(self):
 		self.write(
@@ -1457,12 +1476,19 @@ class TestSnapshots(AppCase):
 		self.commit()
 		snaps, docs = self.snapshots()
 		with snaps, docs:
-			plan = engine.build(self.root)
-			lines = defaults.warn_changed(self.root, plan)
+			plan = build(self.root)
+			lines = defaults.warn_changed(PRODUCT, self.root, plan)
 		self.assertTrue(lines)
 		self.assertIn("recommended@1.1 (it was recommended@1.0 at HEAD)", lines[0])
 		self.assertIn("  ssort.enable: False → True", lines)
-		self.assertIn('pin profile = "recommended@1.0"', lines[-1])
+		# standards-core names no snapshot to pin (G14): an old value is set instead.
+		self.assertEqual(
+			lines[-2:],
+			[
+				"to keep an old value, set it in the org profile or [tool.frappe-nix]:",
+				"  ssort.enable = false",
+			],
+		)
 
 
 class TestManifestShape(unittest.TestCase):
