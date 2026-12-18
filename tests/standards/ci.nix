@@ -580,7 +580,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         for name in ("auto-merge", "update-branches"):
             assert set(own[name]["secrets"]) == {"APP_ID", "APP_PRIVATE_KEY"}, own[name]
 
-        from frappe_nix_tools.ci import relock as relock_mod
+        from standards_core.ci import relock as relock_mod
+        from frappe_nix_tools.product import PRODUCT
 
         def jq_moved(base, head):
             with tempfile.TemporaryDirectory() as tmp:
@@ -610,7 +611,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             ({"nodes": {"root": {}}, "root": "root"}, lock()),
         ]
         for base, head in cases:
-            want = relock_mod.moved_inputs(json.dumps(base), json.dumps(head))
+            want = relock_mod.moved_inputs(PRODUCT, json.dumps(base), json.dumps(head))
             assert jq_moved(base, head) == want, (base, head, want)
         assert jq_moved(lock(), lock(fn="b", profile="q")) == ["frappe-nix", "standards-profile"]
         assert jq_moved(lock(), lock(owner="attacker")) == ["frappe-nix"]

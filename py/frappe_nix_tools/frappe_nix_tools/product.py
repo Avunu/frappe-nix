@@ -17,9 +17,11 @@ pins what already agrees and each of those differences.
 tests/test_product.py holds every value here to the constant the engine uses today, so the
 two cannot drift apart while both exist.
 
-Later stages fill in the rest: the discovery, template and gate hooks, which raise until
-then, the handlers and the sync hooks (F3); ``ci`` (F4); and the fleet hooks (F5). Fields
-not set here keep the core's defaults.
+F3 gave the discovery, template and gate hooks, the handlers and the sync hooks
+(``plugin/``). F4: ``ci`` is ``plugin/ci.py``'s (labels, the decision table, the old flag
+names, ``relock-doctypes``, the relock and rollout lock rules), and ``version_schemes`` and
+``branching`` are ``plugin/release.py``'s. The fleet hooks are F5's. Fields not set here keep
+the core's defaults.
 """
 
 from collections.abc import Mapping
@@ -30,7 +32,6 @@ from typing import Any
 
 from standards_core.common import config as core_config
 from standards_core.product import (
-	CiConfig,
 	Engine,
 	FirstOptIn,
 	Hooks,
@@ -46,8 +47,8 @@ from standards_core.scaffold.context import Checkout
 from frappe_nix_tools import __version__
 from frappe_nix_tools.common import config, pyproject
 from frappe_nix_tools.common.report import ConfigError
-from frappe_nix_tools.plugin import handlers, hooks, sync
-from frappe_nix_tools.scaffold import context, fixtures
+from frappe_nix_tools.plugin import ci, handlers, hooks, release, sync
+from frappe_nix_tools.scaffold import fixtures
 
 DATA = Path(str(files("frappe_nix_tools") / "data"))
 DOCS = "https://github.com/Avunu/frappe-nix/tree/main/docs/app-standards"
@@ -171,6 +172,7 @@ def host_rules(cfg: dict, app: Mapping[str, Any], on_github: bool, notices: list
 HELP = MappingProxyType(
 	{
 		**sync.HELP,
+		**ci.HELP,
 		"pin-path": (
 			"Print a directory holding the tree flake.lock pins for <input>: the app's own input "
 			"(frappe, erpnext, standards-profile, …) or one frappe-nix pins (frappe-semgrep-rules, "
@@ -224,11 +226,6 @@ PATHS = Paths(
 	github_marks=(".github", "release-please-config.json", ".release-please-manifest.json"),
 )
 
-# The gates, in required-check order (scaffold.context.GATES): what repo-policy's
-# required-checks admits. The rest of CiConfig (contexts, labels, the decision table) is F4's.
-CI = CiConfig(gates=context.GATES)
-
-
 PRODUCT = Product(
 	identity=IDENTITY,
 	markers=MARKERS,
@@ -255,7 +252,9 @@ PRODUCT = Product(
 		write_fixture=fixtures.write,
 	),
 	sync=sync.SYNC,
-	ci=CI,
+	ci=ci.CI,
+	version_schemes=release.VERSION_SCHEMES,
+	branching=release.BRANCHING,
 	paths=PATHS,
 	handlers=handlers.HANDLERS,
 	first_opt_in=FIRST_OPT_IN,

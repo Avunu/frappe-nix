@@ -8,9 +8,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from frappe_nix_tools.ci import relock
 from frappe_nix_tools.common.repo import NO_AUTO_MAINTENANCE
+from frappe_nix_tools.product import PRODUCT
 from helpers import run_cli
+from standards_core.ci import relock
 
 
 def git(root: Path, *args: str) -> str:
@@ -69,6 +70,7 @@ class TestRelockInputs(Repo):
 	def test_standards_profile_moved(self):
 		self.assertEqual(
 			relock.moved_inputs(
+				PRODUCT,
 				lock(**{"frappe-nix": "2" * 40, "standards-profile": "5" * 40}),
 				lock(**{"frappe-nix": "2" * 40, "standards-profile": "6" * 40}),
 			),

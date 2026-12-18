@@ -486,7 +486,7 @@ class TestRolloutByHand(RolloutRepoCase):
 
 	def test_auto_merge_names_the_commit_it_pushed(self):
 		"""``gh pr merge --auto --match-head-commit``: GitHub arms it only for the rollout's commit."""
-		with mock.patch.object(github, "gates_protected", return_value=True):
+		with mock.patch("standards_core.common.github.gates_protected", return_value=True):
 			code, text = self.run_rollout()
 		self.assertEqual(code, 0, text)
 		pushed = git(self.origin, "rev-parse", "standards/frappe-nix").strip()

@@ -72,9 +72,9 @@ import tempfile
 from pathlib import Path
 
 import yaml
+from standards_core.ci import automerge
 
 import frappe_nix_tools
-from frappe_nix_tools.ci import automerge
 from frappe_nix_tools.commands.repo import targets
 from frappe_nix_tools.common import appgates, flakelock, github
 from frappe_nix_tools.common.config import ORG_PROFILE_PREFIXES
@@ -530,7 +530,9 @@ def rollout_one(r: str, args: argparse.Namespace) -> str:
 		if closed:
 			print(f"{r}: closed {', '.join(f'#{n}' for n in closed)} ({LEGACY_PREFIX}*)", file=sys.stderr)
 	if not args.no_auto_merge and url:
-		automerge.enable(url, r, integration, app.gates, method, pushed)
+		from frappe_nix_tools.product import PRODUCT
+
+		automerge.enable(PRODUCT, url, r, integration, app.gates, method, pushed)
 	elif url:
 		automerge.disarm(url)
 	return f"{r}: {url or head}"

@@ -6,12 +6,14 @@ a value that differs here would change an app's bytes on the switch. Each later 
 deletes an engine copy takes its comparisons out of this file.
 """
 
+import json
 import unittest
 from fnmatch import fnmatchcase
 
 from frappe_nix_tools import __version__, cli
 from frappe_nix_tools.commands.repo import rollout
-from frappe_nix_tools.common import config, flakelock, pins, pyproject
+from frappe_nix_tools.common import config, data_path, flakelock, pins, pyproject
+from frappe_nix_tools.common.report import ConfigError
 from frappe_nix_tools.product import PRODUCT
 from frappe_nix_tools.scaffold import context, defaults, engine, fixtures, regions, render
 from standards_core.common import config as core_config
@@ -120,6 +122,39 @@ class TestProduct(unittest.TestCase):
 
 	def test_gates(self):
 		self.assertEqual(PRODUCT.ci.gates, context.GATES)
+
+	def test_labels_are_the_settings_files(self):
+		"""``ci.labels`` and repo-settings.json name the same labels, with the same colours."""
+		settings = json.loads(data_path("repo-policy/repo-settings.json").read_text())
+		self.assertEqual(
+			{label["name"]: (label["color"], label["description"]) for label in settings["labels"]},
+			{name: (color, text) for name, (color, text, _module) in PRODUCT.ci.labels.items()},
+		)
+
+	def test_frappe_major(self):
+		scheme = PRODUCT.version_schemes["frappe-major"]
+		cfg = {"frappe-major": 16, "releases": {"tag-prefix": "v"}}
+		self.assertIsNone(scheme.valid("16.2.3", cfg, {}))
+		self.assertEqual(scheme.valid("15.2.3", cfg, {}), "15.2.3 is not on Frappe major 16")
+		self.assertEqual(scheme.bump("16.2.3", "minor", cfg, {}), "16.3.0")
+		self.assertEqual(scheme.bump("16.2.3", "patch", cfg, {}), "16.2.4")
+		with self.assertRaises(ConfigError):
+			scheme.bump("16.2.3", "major", cfg, {})
+		self.assertIsNone(scheme.tag_problem("v16.1.0", cfg, {}))
+		self.assertEqual(scheme.tag_problem("v1.3.0", cfg, {}), "it does not start with v16.")
+		self.assertEqual(
+			scheme.message_problems("feat!: x", cfg, {}),
+			["'feat!: x': `!` marks a major bump, and the major is the Frappe major (16)"],
+		)
+
+	def test_branching(self):
+		cfg = {"frappe-major": 16}
+		version, tags = PRODUCT.branching["develop+version"], PRODUCT.branching["main+tags"]
+		self.assertEqual(
+			(version.integration(cfg), version.release_branch(cfg, {})), ("develop", "version-16")
+		)
+		self.assertEqual((tags.integration(cfg), tags.release_branch(cfg, {})), ("main", ""))
+		self.assertEqual(list(PRODUCT.branching), ["develop+version", "main+tags"])
 
 
 if __name__ == "__main__":

@@ -229,6 +229,11 @@ class StylelintHandler(BaseHandler):
 		)
 
 
+def tools_floors(plan: Plan) -> dict[str, str]:
+	"""The ``uv`` floors of the tools ``tools/pyproject.toml`` lists (§2.15)."""
+	return {pkg: v for pkg, v in plan.ctx.floors.get("uv", {}).items() if pkg in plan.ctx.tools_deps}
+
+
 class ToolsUvLockHandler(UvLockHandler):
 	"""``tools/uv.lock``: the ``uv`` floors of the tools ``tools/pyproject.toml`` lists."""
 
@@ -238,7 +243,7 @@ class ToolsUvLockHandler(UvLockHandler):
 		super().__init__(packages=lambda ctx: ctx.tools_deps)
 
 	def floors(self, plan: Plan, entry: Entry) -> dict[str, str]:
-		return {pkg: v for pkg, v in plan.ctx.floors.get("uv", {}).items() if pkg in plan.ctx.tools_deps}
+		return tools_floors(plan)
 
 
 def _yarn_lock_missing(plan: Plan, lock: str) -> list[str]:
