@@ -5,9 +5,9 @@ import json
 import unittest
 from unittest import mock
 
-from frappe_nix_tools.common.github import Result
 from helpers import run_cli
 from standards_core.ci import branches
+from standards_core.common.github import Result
 from test_ci_steps import REPO, Fake, FakeCase
 
 DEPENDABOT = {"login": "app/dependabot", "is_bot": True}

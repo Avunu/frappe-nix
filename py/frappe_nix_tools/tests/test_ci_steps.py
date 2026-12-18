@@ -8,12 +8,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from frappe_nix_tools.common import github
-from frappe_nix_tools.common.github import GitHubError, Result
 from frappe_nix_tools.common.report import ConfigError, EnvError
 from frappe_nix_tools.product import PRODUCT
 from helpers import run_cli
 from standards_core.ci import automerge, conventional, drift, release, verdict
+from standards_core.common import github
+from standards_core.common.github import GitHubError, Result
 
 REPO = "example/app"
 PR = "https://github.com/example/app/pull/7"

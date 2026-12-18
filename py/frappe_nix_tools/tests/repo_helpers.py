@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from frappe_nix_tools.common import github
 from scaffold_helpers import HOOKS, INIT, PYPROJECT, git
 from standards_core.commands.repo import targets
+from standards_core.common import github
 
 
 class FakeGitHub(github.Transport):

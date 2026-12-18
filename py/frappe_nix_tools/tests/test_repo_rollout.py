@@ -9,7 +9,6 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from frappe_nix_tools.common import github
 from frappe_nix_tools.plugin import fleet
 from frappe_nix_tools.product import PRODUCT
 from helpers import run_cli
@@ -17,7 +16,7 @@ from repo_helpers import RepoCase, write_app
 from scaffold_helpers import git
 from standards_core.ci import rolloutpatch
 from standards_core.commands.repo import rollout, targets
-from standards_core.common import repoconfig
+from standards_core.common import github, repoconfig
 
 R = "example/demo_app"
 OLD = "a" * 40
