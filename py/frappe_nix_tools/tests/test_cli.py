@@ -1,5 +1,6 @@
 import importlib
 import os
+import re
 import unittest
 from unittest import mock
 
@@ -19,8 +20,12 @@ class TestCli(unittest.TestCase):
 	def test_unknown_command_exits_2_listing_commands(self):
 		code, _, err = run_cli("nonexistent")
 		self.assertEqual(code, 2)
+		# argparse quotes each choice on Python 3.14 and not on 3.12, the package's floor.
+		listed = re.search(r"\(choose from (.*)\)", err)
+		assert listed, err
+		choices = listed[1].replace("'", "").split(", ")
 		for name in ("config", "data-path", "pin-path"):
-			self.assertIn(f"'{name}'", err)
+			self.assertIn(name, choices)
 
 	def test_no_command_exits_2_with_help(self):
 		code, _, err = run_cli()
