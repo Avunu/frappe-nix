@@ -1517,26 +1517,26 @@ let
       };
     };
 
-  # sites.<name>.<from>, removed, inside the site submodule. Not
-  # lib.mkRemovedOptionModule: a submodule has no `assertions` to report
-  # through, so the message goes on the site's `removals`, which the module's
-  # top level turns into assertions. extraConfig and extraConfigFiles were 1.x's
-  # aliases of settings and settingsFiles, refused since 2.0.0.
-  removedSiteOption =
-    from: to:
-    { name, options, ... }:
-    {
-      options.${from} = mkOption {
-        type = types.anything;
-        visible = false;
-        description = "Removed: it is `${to}`.";
+  # The site submodule's own `assertions` and `warnings`, which a submodule
+  # does not have, so that lib.mkRemovedOptionModule and
+  # lib.mkRenamedOptionModule work on a site's options unchanged. The module's
+  # top level lifts both, prefixed with the site, into NixOS' own.
+  siteAssertionsAndWarnings = {
+    options = {
+      assertions = mkOption {
+        type = types.listOf types.unspecified;
+        default = [ ];
+        internal = true;
+        description = "This site's `{ assertion; message; }`s, each failed one a failed NixOS assertion.";
       };
-      config.removals =
-        lib.optional options.${from}.isDefined
-          "The option `services.frappe-nix.sites.\"${name}\".${from}' defined in ${
-            lib.showFiles options.${from}.files
-          } has been removed. It is `services.frappe-nix.sites.\"${name}\".${to}'.";
+      warnings = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        internal = true;
+        description = "This site's warnings, each a NixOS warning.";
+      };
     };
+  };
 
   # A site's socket paths, for lib.nixos.unixSocket. nginx *creates* its listen
   # socket and is only a member of cfg.group, so its directory is 0770 (group
@@ -1619,8 +1619,9 @@ let
     {
       # devops-nix docs/conventions.md, Framework config blocks.
       imports = [
-        (removedSiteOption "extraConfig" "settings")
-        (removedSiteOption "extraConfigFiles" "settingsFiles")
+        siteAssertionsAndWarnings
+        (lib.mkRemovedOptionModule [ "extraConfig" ] "It is this site's `settings`.")
+        (lib.mkRemovedOptionModule [ "extraConfigFiles" ] "It is this site's `settingsFiles`.")
       ];
 
       options = {
@@ -1787,13 +1788,6 @@ let
           '';
         };
 
-        removals = mkOption {
-          type = types.listOf types.str;
-          default = [ ];
-          internal = true;
-          description = "Removed options this site sets, each a failed assertion at the top level.";
-        };
-
         renamedApps = mkOption {
           type = appPairs;
           default = { };
@@ -1892,18 +1886,17 @@ let
 
 in
 {
-  # The module was services.frappe. It matches the devenv and flake-parts roots
-  # (frappe-nix.*) now, and cannot collide with a future nixpkgs module
-  # (devops-nix docs/conventions.md, NixOS module path). The old name
-  # was an alias through 1.x, and is refused since 2.0.0.
+  # Renamed and removed options (README.md, "Development"): a rename is
+  # lib.mkRenamedOptionModule, which warns, for about three months, then
+  # lib.mkRemovedOptionModule, which refuses naming the replacement. The
+  # module's root matches the devenv and flake-parts roots (frappe-nix.*), and
+  # cannot collide with a future nixpkgs module (devops-nix
+  # docs/conventions.md, NixOS module path).
   imports = [
-    (lib.mkRemovedOptionModule
-      [
-        "services"
-        "frappe"
-      ]
-      "It is services.frappe-nix, with the same options (see frappe-nix's docs/development/upgrading.md, \"1.x to 2.0\")."
-    )
+    (lib.mkRemovedOptionModule [
+      "services"
+      "frappe"
+    ] "It is services.frappe-nix, with the same options.")
   ];
 
   options.services.frappe-nix = {
@@ -2297,33 +2290,44 @@ in
           ) enabledSites
         )
         ++ lib.concatLists (mapAttrsToList settingsAssertions enabledSites)
-        # The site options 1.x renamed (removedSiteOption), on any site, enabled
-        # or not.
-        ++ map (message: {
-          assertion = false;
-          inherit message;
-        }) (lib.concatMap (siteCfg: siteCfg.removals) (lib.attrValues cfg.sites));
-
-      # The unified runtime has no separate realtime process and no gunicorn, so
-      # these configure nothing. Say so rather than letting a set value quietly
-      # do nothing.
-      warnings = lib.optionals cfg.runtime.enable (
-        lib.concatLists (
+        # Each site's own (siteAssertionsAndWarnings), on any site, enabled or
+        # not.
+        ++ lib.concatLists (
           mapAttrsToList (
             name: siteCfg:
-            lib.optional (siteCfg.socketio.socketPath != "") (
-              "services.frappe-nix.sites.\"${name}\".socketio.socketPath is ignored when"
-              + " services.frappe-nix.runtime.enable is true: the runtime serves /socket.io"
-              + " on web.socketPath. Remove it, or set runtime.enable = false."
-            )
-          ) enabledSites
+            map (
+              a: a // { message = "services.frappe-nix.sites.\"${name}\": ${a.message}"; }
+            ) siteCfg.assertions
+          ) cfg.sites
+        );
+
+      # Each site's own warnings (siteAssertionsAndWarnings). The unified
+      # runtime has no separate realtime process and no gunicorn, so the
+      # settings below configure nothing: say so rather than letting a set
+      # value quietly do nothing.
+      warnings =
+        lib.concatLists (
+          mapAttrsToList (
+            name: siteCfg: map (w: "services.frappe-nix.sites.\"${name}\": ${w}") siteCfg.warnings
+          ) cfg.sites
         )
-        ++ lib.optional (cfg.web.workers != 4) (
-          "services.frappe-nix.web.workers is ignored when services.frappe-nix.runtime.enable"
-          + " is true: the runtime sizes web concurrency with"
-          + " services.frappe-nix.runtime.webThreads instead."
-        )
-      );
+        ++ lib.optionals cfg.runtime.enable (
+          lib.concatLists (
+            mapAttrsToList (
+              name: siteCfg:
+              lib.optional (siteCfg.socketio.socketPath != "") (
+                "services.frappe-nix.sites.\"${name}\".socketio.socketPath is ignored when"
+                + " services.frappe-nix.runtime.enable is true: the runtime serves /socket.io"
+                + " on web.socketPath. Remove it, or set runtime.enable = false."
+              )
+            ) enabledSites
+          )
+          ++ lib.optional (cfg.web.workers != 4) (
+            "services.frappe-nix.web.workers is ignored when services.frappe-nix.runtime.enable"
+            + " is true: the runtime sizes web concurrency with"
+            + " services.frappe-nix.runtime.webThreads instead."
+          )
+        );
 
       environment.systemPackages = [
         benchCli

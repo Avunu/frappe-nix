@@ -21,27 +21,31 @@ let
     ;
   inherit (flake-parts-lib) mkPerSystemOption;
 
-  # A removed option, frappe-nix.<path>. Not lib.mkRemovedOptionModule: it
-  # reports through `assertions`, which perSystem has none of. Defining one
-  # puts its message on `removals`, and the config below fails the shell's
-  # evaluation with all of them. The names 1.x renamed and kept as aliases
-  # went in 2.0.0; each is refused naming its replacement
-  # (docs/development/upgrading.md, "1.x to 2.0").
-  removed =
-    path: instead:
-    { options, ... }:
-    let
-      full = [ "frappe-nix" ] ++ path;
-      opt = lib.getAttrFromPath full options;
-    in
-    {
-      options = lib.setAttrByPath full (mkOption {
-        type = types.anything;
-        visible = false;
-        description = "Removed: ${instead}";
-      });
-      config.frappe-nix.removals = lib.optional opt.isDefined "The option `${lib.showOption full}' defined in ${lib.showFiles opt.files} has been removed. ${instead}";
+  # perSystem's half of NixOS' assertions and warnings
+  # (nixos/modules/misc/assertions.nix), which flake-parts does not declare:
+  # lib.mkRemovedOptionModule reports through `assertions` and
+  # lib.mkRenamedOptionModule through `warnings`, so with these the stock
+  # nixpkgs helpers work under perSystem. The config below fails the shell's
+  # evaluation with every failed assertion and prints every warning.
+  assertionsAndWarnings = {
+    options = {
+      assertions = mkOption {
+        type = types.listOf types.unspecified;
+        default = [ ];
+        internal = true;
+        description = "As NixOS' `assertions`: `{ assertion; message; }`, each failed one an evaluation error of the shell.";
+      };
+      warnings = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        internal = true;
+        description = "As NixOS' `warnings`: printed when the shell evaluates.";
+      };
     };
+  };
+
+  # A removed frappe-nix.<path>, refused naming its replacement.
+  removed = path: lib.mkRemovedOptionModule ([ "frappe-nix" ] ++ path);
 
   # renamedApps/replacedApps: OLD = NEW, both app names. attrsOf checks only
   # the values; the names go into the migrate and reconcile scripts too.
@@ -131,10 +135,11 @@ in
       ...
     }:
     {
-      # The names 1.x renamed (devops-nix docs/conventions.md, Identity
-      # options, Restore, devguard and the development shell option tree),
-      # kept as aliases until 2.0.0 and refused since.
+      # Renamed and removed options (README.md, "Development"): a rename is
+      # lib.mkRenamedOptionModule, which warns, for about three months, then
+      # lib.mkRemovedOptionModule, which refuses naming the replacement.
       imports = [
+        assertionsAndWarnings
         (removed [ "benchName" ] "The project's identity is `name`.")
         (removed [ "siteName" ] "The default site is `defaultSite`.")
         (removed [ "restore" "withFiles" ] "It is restore.files.")
@@ -152,6 +157,9 @@ in
         (removed [ "containers" "aliases" ]
           "The packages are container-<role> only (container-runtime, container-nginx, container-bench, …); remove the option."
         )
+        (removed [ "nodeOfflineHashes" ]
+          "node_modules are built from each app's yarn.lock directly, with one fetch per tarball by the integrity the lock states. Delete the option and node-offline-hashes.json."
+        )
       ]
       ++ map (name: removed [ "devguard" "mail" name ] "It is mailpit.${name}.") [
         "host"
@@ -161,13 +169,6 @@ in
 
       options.frappe-nix = {
         enable = mkEnableOption "Frappe bench devenv shell";
-
-        removals = mkOption {
-          type = types.listOf types.str;
-          default = [ ];
-          internal = true;
-          description = "Removed options in use: evaluating the shell's config fails with all of them.";
-        };
 
         tui = mkOption {
           type = types.nullOr types.package;
@@ -1771,15 +1772,6 @@ in
           '';
         };
 
-        # Replaced by reading the yarn.lock itself. Kept as a hidden option so a
-        # bench that still sets it gets a sentence instead of "unexpected argument".
-        nodeOfflineHashes = mkOption {
-          type = types.attrsOf types.str;
-          default = { };
-          visible = false;
-          description = "Removed. node_modules are built from each app's yarn.lock directly; no hash is needed.";
-        };
-
         containers = {
           enable = mkEnableOption "OCI container builds";
           registry = mkOption {
@@ -1818,15 +1810,14 @@ in
         ...
       }:
       let
-        # Every read of cfg goes through the removed options' error first
-        # (perSystem has no `assertions` option to collect them).
+        # Every read of cfg goes through the failed assertions first, and
+        # prints the warnings once (assertionsAndWarnings, above).
+        failed = map (a: a.message) (lib.filter (a: !a.assertion) config.assertions);
         cfg =
-          if config.frappe-nix.removals != [ ] then
-            throw ''
-              frappe-nix: ${lib.concatStringsSep "\n" config.frappe-nix.removals}
-              See frappe-nix's docs/development/upgrading.md, "1.x to 2.0".''
+          if failed != [ ] then
+            throw "frappe-nix:\n${lib.concatMapStringsSep "\n" (m: "- ${m}") failed}"
           else
-            config.frappe-nix;
+            lib.foldr (w: lib.warn "frappe-nix: ${w}") config.frappe-nix config.warnings;
 
         appMode = cfg.app.enable;
 
@@ -2411,16 +2402,10 @@ in
           inherit benchcli;
         };
 
-        # A bench still carrying the hash-era options gets a sentence, not an
-        # "unexpected argument" from lib/bench.nix.
         benchInfraChecks =
-          lib.throwIf (cfg.nodeOfflineHashes != { })
-            "frappe-nix: nodeOfflineHashes was removed — node_modules are built from each app's yarn.lock directly, with one fetch per tarball by the integrity the lock states. Delete the option and node-offline-hashes.json."
-            (
-              lib.warnIf (lib.any (o: o ? yarnFlags) (lib.attrValues cfg.nodeOverrides))
-                "frappe-nix: nodeOverrides.<app>.yarnFlags is not read — the offline install's flags are yarnConfigHook's; see the nodeOverrides option for what it takes."
-                true
-            );
+          lib.warnIf (lib.any (o: o ? yarnFlags) (lib.attrValues cfg.nodeOverrides))
+            "frappe-nix: nodeOverrides.<app>.yarnFlags is not read — the offline install's flags are yarnConfigHook's; see the nodeOverrides option for what it takes."
+            true;
 
         benchInfra =
           assert benchInfraChecks;
