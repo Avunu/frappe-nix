@@ -3,7 +3,7 @@ title: Profiles
 description: "How an app opts in, the built-in minimal and recommended profiles, org profiles, and how [tool.frappe-nix] layers over them."
 order: 1
 tags: [app-standards, profiles, configuration]
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 The app standards are opt-in and profile-driven. A profile decides which modules are on (lint, types, tests, commits, releases, Dependabot, CI, …) and sets their parameters and the organisation's values. An app picks one in `[tool.frappe-nix] profile`, and can change any value for itself in the same table. The [interface spec](spec.md) (§8) is the contract this page summarises.
@@ -31,10 +31,10 @@ A table without `profile` means `minimal`. Without the table, nothing changes: `
 
 | Profile | What it turns on |
 |---|---|
-| `minimal` | The dev shell only: `flake.nix`, `.envrc` and the `.gitignore` block. Frozen for all of v1. |
+| `minimal` | The dev shell only: `flake.nix`, `.envrc` and the `.gitignore` block. |
 | `recommended` | Vendor-neutral defaults: EditorConfig, packaging metadata, ruff, ty, oxlint and oxfmt, TypeScript, stylelint, frappe-test with coverage, semgrep, workflow and shell linting, Nix linting, the basic git hygiene hooks, conventional commits, release-please, Dependabot and the CI callers. Nothing that needs an organisation's values or repository admin: repo policy, marketplace listing, README blocks, icons, screenshots, the demo, test_utils, a docs site and pilot assets are off, and so is Claude Code's commit hook (`claude-code`), one vendor's tool. |
 
-`frappe-nix profile list` prints them. `recommended` is shipped as frozen snapshots named after the frappe-nix minor that introduced them (`recommended@1.0` first). Plain `recommended` means the newest snapshot of the running frappe-nix; `profile = "recommended@1.0"` stays on that snapshot through every later `v1.x`. `recommended@2.10` is `recommended@1.0` with a 7-day Dependabot cooldown instead of 3, so plain `recommended` now means 7 days and `recommended@1.0` keeps 3. A module newer than a snapshot (`claude-code`) has no table in it and is off there, as in `minimal`. When a frappe-nix bump moves plain `recommended` to a newer snapshot, `frappe-init --sync` prints each default that changed and suggests pinning the old snapshot, so the bump PR says in its own log which defaults moved.
+`frappe-nix profile list` prints them. `recommended` moves with the release channel: when a frappe-nix bump changes one of its defaults, `frappe-init --sync` prints each default that changed, so the bump PR says in its own log what moved. A named snapshot, such as `recommended@1.0`, still resolves, to `recommended`, with a warning that lists the defaults that differ. To keep a default the profile has changed, set it in the app's table or in an org profile.
 
 ## Modules
 
@@ -78,8 +78,8 @@ An organisation keeps its choices in its own profile instead of in every app. A 
 ```toml
 schema = 1
 name = "example-org"
-extends = "recommended@1.0"          # a built-in; a frozen snapshot keeps the org stable
-requires-frappe-nix = ">=1.0,<2"     # optional
+extends = "recommended"              # a built-in
+requires-frappe-nix = ">=3.0"        # optional: the frappe-nix releases it is written for
 
 [org]
 publisher = "Example Org"
@@ -112,7 +112,7 @@ Besides a built-in name, an app names an org profile in one of two ways:
 | `"github:<owner>/<repo>[/<ref>]"`, `"gitlab:<group>/<repo>[/<ref>]"`, `"git+https://<host>/<path>?ref=<ref>"` | the flake input `standards-profile`, which sync adds to `flake.nix` and locks, so `flake.lock` pins the profile revision the files came from. No-Nix CI reads it with `frappe-nix pin-path standards-profile`, narHash-verified (`FRAPPE_NIX_FETCH_TOKEN` for a private repository). |
 | `"./<dir>"` | the app's own checkout: an in-repo profile, versioned with the app, with no input and no lock. The route for a single app that wants overrides or extra files without a profile repository. |
 
-Dependabot never moves `standards-profile`, because a profile change can rewrite workflow files. It moves with a reviewed `nix flake update standards-profile && nix run .#frappe-init -- --sync` commit. A profile should release like frappe-nix: tags `vX.Y.Z` and a moving branch `v<major>` that apps follow.
+Dependabot never moves `standards-profile`, because a profile change can rewrite workflow files. It moves with a reviewed `nix flake update standards-profile && nix run .#frappe-init -- --sync` commit. A profile should release like frappe-nix: tags `vX.Y.Z` and one moving branch, fast-forwarded to each tag, that apps follow.
 
 **Template overrides.** A file in the profile's `templates/` replaces a built-in template that is marked overridable (the README blocks, the listing seed and the repo-policy JSON), with the same context. Anything else there that isn't an `[[extra-files]]` template is exit 2: tool configs, merged keys and caller workflows change through parameters, never through an override.
 

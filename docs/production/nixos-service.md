@@ -3,7 +3,7 @@ title: Run Frappe as a NixOS service
 description: Deploy one or more Frappe sites on NixOS with the frappe-nix services.frappe-nix module, including secrets, MariaDB, Redis, nginx and the units it generates.
 order: 3
 tags: [nixos, services-frappe, systemd, deployment]
-updated: 2026-10-28
+updated: 2026-12-18
 ---
 
 `nixosModules.default` is a standalone NixOS module, not a flake-parts module, for multi-tenant production deployment. Use it when you want declarative Frappe or ERPNext sites with systemd units, automatic migrations and journald logging. You build the bench package as described in [Write the flake by hand](../scaffolding/write-the-flake.md).
@@ -96,7 +96,7 @@ The baseline also refuses memory that is both writable and executable, which a j
 | `frappe-socketio-<SITE>`                               | `jit` (Node)                                                                                              |
 | `frappe-scheduler-<SITE>`, `frappe-init-<SITE>`, `frappe-db-password-<SITE>` | none; `frappe-init` and `frappe-db-password` also reach nothing but unix sockets  |
 
-`hardening.enable` is `true` by default since frappe-nix 2.0.0; through 1.x it was off, and turned on per deployment. Watch a deployment's first start under it:
+`hardening.enable` is `true` by default. Watch a deployment's first start under it:
 
 ```bash
 systemctl status 'frappe-*'

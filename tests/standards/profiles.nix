@@ -1,14 +1,12 @@
 # The built-in profiles (docs/app-standards/spec.md §8.5, S42, §7 N3a).
 #
-#   standards-profiles  data/profiles/minimal.toml and recommended@1.0.toml are
-#                       byte-identical to the two TOML blocks of the committed
-#                       spec's §8.5, apart from each file's leading comment
-#                       header; both validate against the profile schema (the
-#                       package's own suite, test_profiles.py, checks that and
-#                       that every module has a table).
-#
-# From N6's first release on, a further check compares every released
-# recommended@<minor> snapshot with its content at the tag that introduced it.
+#   standards-profiles  data/profiles/minimal.toml and the newest
+#                       recommended@<minor>.toml, which plain `recommended`
+#                       means, are byte-identical to the two TOML blocks of the
+#                       committed spec's §8.5, apart from each file's leading
+#                       comment header; both validate against the profile
+#                       schema (the package's own suite, test_profiles.py,
+#                       checks that and that every module has a table).
 {
   pkgs,
   checks,
@@ -46,10 +44,16 @@ let
         return "".join(lines)
 
 
+    # The newest snapshot, by its version.
+    newest = max(
+        (p.name for p in profiles.glob("recommended@*.toml")),
+        key=lambda n: tuple(int(x) for x in n.removeprefix("recommended@").removesuffix(".toml").split(".")),
+    )
+
     failed = False
     for name, after in (
         ("minimal.toml", "`minimal.toml`, the dev shell and nothing else:"),
-        ("recommended@1.0.toml", "`recommended@1.0.toml`, vendor-neutral defaults:"),
+        (newest, f"`{newest}`, vendor-neutral defaults:"),
     ):
         if body(profiles / name) != block(after):
             print(f"FAIL {name} differs from the spec's §8.5 block", file=sys.stderr)

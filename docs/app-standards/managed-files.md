@@ -3,7 +3,7 @@ title: Managed files
 description: "The files frappe-nix keeps in an opted-in app, the [tool.frappe-nix] parameters, and frappe-init --sync and --check."
 order: 2
 tags: [app-standards, sync, managed-files]
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 An app that has opted in to the app standards carries a set of tool configs that frappe-nix writes and keeps in step: the flake, the git hooks, the formatter and linter settings, the TypeScript projects, the release-please files and the tool locks. Which of them an app gets is decided by its [profile](profiles.md): every file belongs to a module, and exists only while that module is on. The [interface spec](spec.md) (§2, §3) is the contract this page summarises.
@@ -20,7 +20,7 @@ nix run .#frappe-init -- --check    # report drift and change nothing (frappe-ni
 
 Both run in the app's repository: a git work tree whose `pyproject.toml` `[project].name` names a package with a `hooks.py`. `frappe-init` hands both to `frappe-nix sync`, which is on `PATH` in an opted-in app's dev shell too.
 
-`--standards <profile>` opts the app in: it creates `[tool.frappe-nix]` with that profile (`minimal`, `recommended`, a snapshot such as `recommended@1.0`, an org profile's flake URL, or an in-repo `./<dir>`). Given again on an app whose table names the same profile it changes nothing; naming another one is exit 2 (edit `profile` in the table instead).
+`--standards <profile>` opts the app in: it creates `[tool.frappe-nix]` with that profile (`minimal`, `recommended`, an org profile's flake URL, or an in-repo `./<dir>`). Given again on an app whose table names the same profile it changes nothing; naming another one is exit 2 (edit `profile` in the table instead).
 
 `--sync` stages what it writes with `git add` and commits nothing; a file that had changes of yours is written but left unstaged, and sync says so. It also takes `--force` (replace an unmanaged `flake.nix` or `.envrc` on first opt-in), `--dry-run` (print the diff and the commands), `--skip-lock` (don't lock the flake or relock the bench), `--only <path>[,<path>…]`, `--init-listing`, `--frappe-version version-<N>` and `--profile-path <dir>` (read an org profile from a local checkout, for profile authors; it prints a warning on every run and is never recorded). `frappe-nix sync --write --offline` (or `FRAPPE_NIX_OFFLINE=1`) runs no `nix`, `uv` or `yarn` command and reports the locks it left alone.
 

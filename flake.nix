@@ -613,8 +613,9 @@
         # grafts, devops-nix's core suite on the presets' interpreters,
         # and its absence from the production virtualenv (design rule 7).
         // import ./tests/devguard.nix { inherit self pkgs inputs; }
-        # The names 1.x renamed, shared with odoo-nix: each old option name is
-        # refused, naming the new one; and the development shell option tree.
+        # Renamed and removed options, through nixpkgs' own helpers: each
+        # removed name is refused, naming the new one, and a rename warns; and
+        # the development shell option tree.
         // import ./tests/removed.nix { inherit self pkgs inputs; }
         // import ./tests/ide.nix { inherit self pkgs inputs; }
         # `bench ui`: the menu's spec, the store's plugin and the TUI headless.

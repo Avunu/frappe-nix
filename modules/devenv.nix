@@ -189,7 +189,7 @@ in
             The project's identity, a slug. It seeds the port range and names
             the container images, the systemd scope of the dev processes and
             the shell's messages, and devenv's own top-level `name` defaults to
-            it. Was `benchName`.
+            it.
           '';
           example = "mybench";
         };
@@ -200,7 +200,7 @@ in
           description = ''
             Frappe's `default_site`, and the shell's `FRAPPE_SITE`. Empty for a
             multi-tenant bench, where each command picks its site (`--site`, or
-            `FRAPPE_SITE` in .env). Was `siteName`.
+            `FRAPPE_SITE` in .env).
           '';
           example = "erp.example.com";
         };
@@ -506,7 +506,7 @@ in
             description = ''
               Restart the server on a change to a Python source file: the
               runtime's `--dev` reloader, or `bench serve`'s own with
-              `runtime.enable = false`. Was `runtime.dev`.
+              `runtime.enable = false`.
 
               `/assets` and `/files` are served either way (the runtime's
               `--serve-assets`), since the dev nginx proxies them to it.
@@ -540,7 +540,7 @@ in
 
                 Needs `defaultSite` set — `bench execute` needs one site to run
                 in; an evaluation error if hooks are non-empty with
-                `defaultSite = ""`. Was `assets.reassert.hooks`.
+                `defaultSite = ""`.
               '';
             };
 
@@ -1033,7 +1033,7 @@ in
           host = mkOption {
             type = types.str;
             default = "127.0.0.1";
-            description = "Interface Mailpit binds and the mail guard redirects to. Was `devguard.mail.host`.";
+            description = "Interface Mailpit binds and the mail guard redirects to.";
           };
 
           port = mkOption {
@@ -1042,7 +1042,7 @@ in
             defaultText = lib.literalMD "`ports.smtp`";
             description = ''
               Mailpit's SMTP port, and where the mail guard sends every site's
-              mail. Was `devguard.mail.port` (`devguard.mail.smtpPort` before).
+              mail.
 
               Per-bench by default so several benches can catch mail at once.
               The preferred port: `devenv up` leases another when it is taken
@@ -1056,7 +1056,7 @@ in
             type = types.port;
             default = config.frappe-nix.ports.mailUi;
             defaultText = lib.literalMD "`ports.mailUi`";
-            description = "Mailpit's web UI port. Was `devguard.mail.httpPort`.";
+            description = "Mailpit's web UI port.";
           };
 
           pop3 = {
@@ -1084,13 +1084,13 @@ in
               type = types.port;
               default = config.frappe-nix.ports.pop3;
               defaultText = lib.literalMD "`ports.pop3`";
-              description = "Mailpit's POP3 port. Was `devguard.mail.pop3.port`.";
+              description = "Mailpit's POP3 port.";
             };
 
             user = mkOption {
               type = types.str;
               default = "dev";
-              description = "POP3 username, substituted for whatever the Email Account carries. Was `devguard.mail.pop3.user`.";
+              description = "POP3 username, substituted for whatever the Email Account carries.";
             };
 
             password = mkOption {
@@ -1098,8 +1098,7 @@ in
               default = "dev";
               description = ''
                 POP3 password. Written to a world-readable file in the Nix
-                store, so treat it as a local development credential only. Was
-                `devguard.mail.pop3.password`.
+                store, so treat it as a local development credential only.
               '';
             };
           };
@@ -1794,7 +1793,7 @@ in
           nonRoot = mkOption {
             type = types.bool;
             default = true;
-            description = "Run every image as frappe (uid/gid 1000) instead of root, with the paths it writes (/bench/sites, /bench/logs, /bench/config, nginx's log, cache and temp directories) owned by it. The default since 2.0.0 (opt-in through 1.x). A sites volume a 1.x root image wrote is owned by root and needs a one-time chown first: see Running as non-root in docs/production/images.md. false runs the images as root.";
+            description = "Run every image as frappe (uid/gid 1000) instead of root, with the paths it writes (/bench/sites, /bench/logs, /bench/config, nginx's log, cache and temp directories) owned by it. A sites volume a root image wrote is owned by root and needs a one-time chown first: see Running as non-root in docs/production/images.md. false runs the images as root.";
           };
         };
       };

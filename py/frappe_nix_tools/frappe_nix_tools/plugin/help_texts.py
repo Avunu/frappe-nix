@@ -78,7 +78,7 @@ generated subjects name SHA pins and run past any length. Every other rule still
 
 ``--major-free`` (frappe-nix itself, §4.10, which has no ``[tool.frappe-nix]``) drops the
 subject rules above and check 4, and takes the integration branch from ``--base-branch``.
-It no longer refuses ``!`` or ``BREAKING CHANGE``: there is one rolling release channel,
+It refuses neither ``!`` nor ``BREAKING CHANGE``: there is one rolling release channel,
 and ``feat!`` is how frappe-nix ships a major (devops-nix DESIGN §16.D).
 
 Exit 0 or 1; 2 for a bad argument.
