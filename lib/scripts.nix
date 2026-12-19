@@ -6,10 +6,10 @@
 {
   lib,
   pkgs,
-  # devops-nix's lib, for the drop-ins that build frappe-nix-tools
+  # nix-devops's lib, for the drop-ins that build frappe-nix-tools
   # (lib/standards/outputs.nix).
   base,
-  # The devops-nix input's rev, which the same drop-ins' frappe-nix-tools
+  # The nix-devops input's rev, which the same drop-ins' frappe-nix-tools
   # records for standards-core (lib/standards/outputs.nix); null when the input
   # has none.
   coreRev ? null,
@@ -17,7 +17,7 @@
   # Absolute path to the real bench CLI (devPythonEnv/bin/bench). The umbrella
   # `bench` wrapper and the re-entrancy guard use it to reach the unwrapped bench.
   benchBin ? "bench",
-  # lib/secrets.nix (devops-nix's lib.secrets.tools). `enabled = false`
+  # lib/secrets.nix (nix-devops's lib.secrets.tools). `enabled = false`
   # when the bench declares no secrets.
   secrets ? {
     enabled = false;
@@ -74,7 +74,7 @@
   # App mode: where the generated-but-committed lock files live, relative to
   # the repo root. Only used in messages.
   lockDir ? "nix",
-  # frappe-nix-sources (devops-nix's lib.sources, lib/shell-tools.nix):
+  # frappe-nix-sources (nix-devops's lib.sources, lib/shell-tools.nix):
   # bench-get-app's clone. Left as a bare name, same convention as the tools
   # above.
   sources ? "frappe-nix-sources",
@@ -90,7 +90,7 @@
   # lib/scripts.d/README.md. A parameter so tests can point it at a fixture;
   # null merges none.
   scriptsDir ? ./scripts.d,
-  # The dev shell's TUI (devops-nix's lib.tui.script), as an absolute
+  # The dev shell's TUI (nix-devops's lib.tui.script), as an absolute
   # path: what `bench ui` runs. null leaves `bench ui` saying there is none.
   tui ? null,
 }@args:
@@ -125,7 +125,7 @@ let
   # Secrets are tracked files in the git worktree, which in app mode is not the
   # bench. A rules file naming a path under the generated bench makes `agenix -e`
   # report "no rule for file" and `agenix -r` skip it as "does not exist,
-  # ignored" — exit 0, nothing rekeyed. See writeRules in devops-nix's
+  # ignored" — exit 0, nothing rekeyed. See writeRules in nix-devops's
   # lib.secrets.tools.
   atRepo = ''cd "$REPO_ROOT"'';
 
@@ -584,7 +584,7 @@ secretScripts
   # ([tool.uv.workspace] members + [tool.uv.sources]) and sites/apps.txt.
   #
   # py/frappe_nix_tools/frappe_nix_tools/apps/get_app.py. Its clone is
-  # devops-nix's lib.sources (`frappe-nix-sources clone`), the shape
+  # nix-devops's lib.sources (`frappe-nix-sources clone`), the shape
   # shell entry gives every app.
   bench-get-app = {
     exec = ''

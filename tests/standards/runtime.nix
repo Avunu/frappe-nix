@@ -9,7 +9,7 @@
 #                            wins; one offset sets web, db and the three
 #                            Mailpit ports, through the real module. Those
 #                            are preferred ports: frappe-ports leases them at
-#                            `devenv up` (devops-nix's lib.portLease),
+#                            `devenv up` (nix-devops's lib.portLease),
 #                            first, with nginx, Mailpit and frappe:config
 #                            after it, strict in bench mode.
 #   standards-ci-mode         FRAPPE_NIX_CI's enterShell snippets, rendered and
@@ -56,13 +56,13 @@
 }:
 
 let
-  # devops-nix's lib.ports and lib.ciMode, as modules/devenv.nix has
+  # nix-devops's lib.ports and lib.ciMode, as modules/devenv.nix has
   # them (lib/shell-tools.nix).
-  ports = inputs.devops-nix.lib.ports;
+  ports = inputs.nix-devops.lib.ports;
   inherit
     (import ../../lib/shell-tools.nix {
       inherit pkgs;
-      base = inputs.devops-nix.lib;
+      base = inputs.nix-devops.lib;
     })
     ciMode
     ;
@@ -238,9 +238,9 @@ let
         && task.showOutput
       )
       "the lease is polled through Python, without a deadline (FRAPPE_NIX_UP_TIMEOUT's), with its failure hidden until the wrapper exits, or with a probe threshold a slow start exhausts";
-    # The holder, and every other run of the tool, is devops-nix's
+    # The holder, and every other run of the tool, is nix-devops's
     # lib.portLease.tool, isolated (python3 -I, lib.python.command), which
-    # devops-nix's lib-port-lease checks hold it to.
+    # nix-devops's lib-port-lease checks hold it to.
     # process-compose reads a dependency's health once, late: one failed probe
     # of a process that was ready skips its dependents for good (nginx, on a
     # loaded CI host). So whatever something waits on is latched once ready,
@@ -522,7 +522,7 @@ let
       pyproject-nix
       pyproject-build-systems
       uv2nix
-      devops-nix
+      nix-devops
       ;
     lockAuditRelock = ''
       tests/standards/fixtures/bench-dev-group no longer matches its uv.lock:
@@ -535,8 +535,8 @@ let
   frappeTest =
     (import ../../lib/scripts.d/frappe-test.nix {
       inherit lib pkgs;
-      base = inputs.devops-nix.lib;
-      coreRev = inputs.devops-nix.rev or null;
+      base = inputs.nix-devops.lib;
+      coreRev = inputs.nix-devops.rev or null;
       appMode = true;
     }).frappe-test.exec;
 in

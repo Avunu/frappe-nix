@@ -119,12 +119,12 @@ jobs:
       # This job can hold the App's key, so nothing it installs is resolved at run time
       # (standards-install's `hardened`): frappe-nix-tools from this checkout; every dependency
       # from its py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from
-      # Avunu/devops-nix alone, at the full revision that lock names and only if devops-nix's
+      # Avunu/nix-devops alone, at the full revision that lock names and only if nix-devops's
       # protected default branch has it; only those two built, offline, against a hashed
       # flit_core; a pinned and checked uv without its cache or configuration, under an empty
       # environment, on the CPython it installs itself. Before the App's token is minted.
       - if: steps.pr.outputs.head != ''
-        uses: Avunu/devops-nix/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -134,7 +134,7 @@ jobs:
           python: "3.14"
           hardened: "true"
           project: py/frappe_nix_tools
-          git-sources: Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           override: "."
 
       - if: steps.pr.outputs.head != ''
@@ -250,11 +250,11 @@ jobs:
       # This job can hold the App's key, so nothing it installs is resolved at run time
       # (standards-install's `hardened`): frappe-nix-tools from this checkout; every dependency
       # from its py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from
-      # Avunu/devops-nix alone, at the full revision that lock names and only if devops-nix's
+      # Avunu/nix-devops alone, at the full revision that lock names and only if nix-devops's
       # protected default branch has it; only those two built, offline, against a hashed
       # flit_core; a pinned and checked uv without its cache or configuration, under an empty
       # environment, on the CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/devops-nix/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -264,7 +264,7 @@ jobs:
           python: "3.14"
           hardened: "true"
           project: py/frappe_nix_tools
-          git-sources: Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           override: "."
 
       # GitHub refuses a ref update from GITHUB_TOKEN onto commits that change .github/workflows/
@@ -298,11 +298,11 @@ jobs:
             exit 1
           fi
 
-      # `frappe-nix ci fast-forward` (devops-nix's standards-release-ff, the tags flow), outside
+      # `frappe-nix ci fast-forward` (nix-devops's standards-release-ff, the tags flow), outside
       # an opted-in checkout: frappe-nix has no [tool.frappe-nix], so the scheme and the prefix
       # are named.
       - name: Fast-forward release to the new tag, and check it
-        uses: Avunu/devops-nix/.github/actions/standards-release-ff@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-release-ff@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           release-branch: release

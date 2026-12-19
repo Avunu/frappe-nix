@@ -1,4 +1,4 @@
-# Which file a locked package is installed from on a Mac (devops-nix's
+# Which file a locked package is installed from on a Mac (nix-devops's
 # lib.python.newerMacosWheels, composed in lib/python.nix): a wheel for a newer macOS than nixpkgs' SDK where the lock
 # has no wheel the SDK takes, rather than the sdist; anything the SDK takes, or
 # anything off a Mac, as uv2nix chose it. Over tests/fixtures/newer-macos-wheels.
@@ -9,7 +9,7 @@
 {
   pkgs,
   checks,
-  devops-nix,
+  nix-devops,
   inputs,
 }:
 
@@ -23,7 +23,7 @@ let
     in
     (import ../lib/python.nix {
       pkgs = sysPkgs;
-      inherit lib devops-nix;
+      inherit lib nix-devops;
       python = sysPkgs.python314;
       workspaceRoot = ./fixtures/newer-macos-wheels;
       name = "newer-macos-wheels";

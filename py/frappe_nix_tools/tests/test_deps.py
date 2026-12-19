@@ -610,7 +610,7 @@ YARN_INSTALL = ["yarn", "install", "--frozen-lockfile"]
 
 class TestInstallCommand(unittest.TestCase):
 	"""node_modules.install_command: the manager an app's lockfiles name. A pnpm-lock.yaml
-	beside a yarn.lock is pnpm's only as devops-nix's lib.node reads it: the yarn.lock
+	beside a yarn.lock is pnpm's only as nix-devops's lib.node reads it: the yarn.lock
 	is pnpm-to-yarn's derivation, its marker names the pnpm lock's sha256 (the first marker
 	line decides), and the package.json declares pnpm in devEngines.packageManager."""
 

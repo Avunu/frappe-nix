@@ -73,11 +73,11 @@ jobs:
           set -euo pipefail
           uv tool install --python 3.14 "frappe-nix-tools @ git+https://github.com/Avunu/frappe-nix@${VERSION}#subdirectory=py/frappe_nix_tools"
 
-      # `frappe-nix repo audit --all` (devops-nix's standards-fleet-audit): the scorecard in the
+      # `frappe-nix repo audit --all` (nix-devops's standards-fleet-audit): the scorecard in the
       # job summary, the issues with GITHUB_TOKEN; without FRAPPE_NIX_AUDIT_TOKEN the rows that
       # need it read as unknown.
       - name: frappe-nix repo audit
-        uses: Avunu/devops-nix/.github/actions/standards-fleet-audit@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-fleet-audit@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           env-prefix: FRAPPE_NIX

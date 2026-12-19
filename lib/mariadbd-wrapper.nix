@@ -16,7 +16,7 @@ let
   # hands the cached port straight back without probing it
   # (PortAllocator::allocate_exact under allow_in_use, which
   # reserve_running_ports sets whenever processes look live); frappe-nix's own
-  # leases (devops-nix's lib.portLease) cover nginx and Mailpit, not MariaDB. So reap
+  # leases (nix-devops's lib.portLease) cover nginx and Mailpit, not MariaDB. So reap
   # the corpse rather than hope to be allocated around it.
   mariadbdReaper = pkgs.writeShellScript "mariadbd-reap" ''
     set -uo pipefail

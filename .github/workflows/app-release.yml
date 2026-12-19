@@ -252,12 +252,12 @@ jobs:
       # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
       # full revision the pushed commit's flake.lock pins and only if frappe-nix-repo's
       # protected default branch has it; every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
-      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/nix-devops
+      # alone, at the full revision that lock names and only if nix-devops's protected default
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/devops-nix/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -267,7 +267,7 @@ jobs:
           python: "3.14"
           hardened: "true"
           project: py/frappe_nix_tools
-          git-sources: Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           source: ${{ inputs.frappe-nix-repo }}
           override: ${{ inputs.frappe-nix-override }}
           fetch-token: ${{ secrets.FETCH_TOKEN }}
@@ -302,11 +302,11 @@ jobs:
           name: derived-yarn-lock
           path: ${{ runner.temp }}/derived
 
-      # `frappe-nix ci fast-forward` (devops-nix's standards-release-ff, the tags flow). A pnpm
+      # `frappe-nix ci fast-forward` (nix-devops's standards-release-ff, the tags flow). A pnpm
       # app's branch moves to a commit on the tag that adds the derived yarn.lock (D8 for that
       # commit); any other app's moves to the tag itself.
       - name: Fast-forward the release branch to the new tag, and check it (D8)
-        uses: Avunu/devops-nix/.github/actions/standards-release-ff@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-release-ff@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           release-branch: ${{ inputs.release-branch }}

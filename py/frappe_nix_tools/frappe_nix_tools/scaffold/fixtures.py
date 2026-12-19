@@ -4,7 +4,7 @@ and frappe-nix's standards-manifest check (tests/standards/sync-contexts.py) syn
 every profile. The app is named ``ctx_app``.
 
 The same contexts are standards-core's fixture checkouts (``FIXTURES``, ``Product.fixtures``;
-devops-nix standards/DESIGN.md §3.4), written by ``write`` (``hooks.write_fixture``) as
+nix-devops standards/DESIGN.md §3.4), written by ``write`` (``hooks.write_fixture``) as
 ``frappe-nix profile validate``'s throwaway app is.
 """
 

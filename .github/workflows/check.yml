@@ -23,11 +23,11 @@ name: check
 # runs them only with `vm-tests: true`: the release flow (release.yml) dispatches
 # this workflow on its release PR without inputs, and gets `lint` and `flake` alone.
 #
-# The `standards-core-pins` job is checks.standards-core-pins with the network: the devops-nix
-# commit frappe-nix pins three ways is on devops-nix's main or a release tag.
+# The `standards-core-pins` job is checks.standards-core-pins with the network: the nix-devops
+# commit frappe-nix pins three ways is on nix-devops's main or a release tag.
 #
 # A failed `flake` or VM test uploads the failed derivations and the end of their logs, and
-# `report` comments them, with every job's result, on the pull request (devops-nix's
+# `report` comments them, with every job's result, on the pull request (nix-devops's
 # nix-failures and check-report actions). A passing run only edits an earlier comment.
 #
 # Every job that uses nix sets up magic-nix-cache on a GitHub-hosted runner, so a run reuses what
@@ -122,9 +122,9 @@ jobs:
       # --no-build` cannot build and fails on with "path ... is not valid". `nix eval` can, so
       # realise those sources first and the evaluation below finds them in the store.
       # So does a pnpm lock: pnpm2nix reads it through a derivation that converts
-      # it to JSON (devops-nix's lib.node), which tests/node-pnpm.nix
+      # it to JSON (nix-devops's lib.node), which tests/node-pnpm.nix
       # evaluates. A yarn.lock a bench reads is one too: lib/bench.nix's fileOf is
-      # builtins.path, and devops-nix's parser reads it, so tests/node-workspace.nix
+      # builtins.path, and nix-devops's parser reads it, so tests/node-workspace.nix
       # fails the evaluation below. Every check is realised here, not only the ones
       # known so far: the first failure stops `nix flake check`, and the next one
       # would only show on a later run.
@@ -174,7 +174,7 @@ jobs:
             | tee -a "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/devops-nix/.github/actions/nix-failures@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-failures@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: flake
@@ -222,7 +222,7 @@ jobs:
         run: nix build ".#checks.x86_64-linux.$TEST" -L --show-trace 2>&1 | tee "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/devops-nix/.github/actions/nix-failures@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-failures@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: vm-tests (${{ matrix.test }})
@@ -235,10 +235,10 @@ jobs:
           path: ${{ runner.temp }}/failures/vm-${{ matrix.test }}.md
           if-no-files-found: ignore
 
-  # The three pins of devops-nix's standards-core (flake.lock, the standards-core URL
+  # The three pins of nix-devops's standards-core (flake.lock, the standards-core URL
   # frappe-nix-tools declares, the actions' SHAs) name one commit, and that commit is on
-  # devops-nix's main or a v* tag, so `uv tool install` of frappe-nix-tools never resolves
-  # a commit that only lived on a pull request's branch (devops-nix standards/DESIGN.md
+  # nix-devops's main or a v* tag, so `uv tool install` of frappe-nix-tools never resolves
+  # a commit that only lived on a pull request's branch (nix-devops standards/DESIGN.md
   # §10.3). checks.standards-core-pins is the offline half; this adds the reachability,
   # which needs the network.
   standards-core-pins:
@@ -274,11 +274,11 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          url=https://github.com/Avunu/devops-nix
+          url=https://github.com/Avunu/nix-devops
           nix run .#standards-core-pins -- --reachable "$url" | tee "$RUNNER_TEMP/pins.txt"
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ] && grep -q 'is on neither' "$RUNNER_TEMP/pins.txt"; then
-            echo "::error::frappe-nix pins a devops-nix commit that is on neither its main nor a v* tag. Move every pin to a release with \`nix run .#bump-base -- <tag>\`."
+            echo "::error::frappe-nix pins a nix-devops commit that is on neither its main nor a v* tag. Move every pin to a release with \`nix run .#bump-base -- <tag>\`."
           fi
           exit "$rc"
 
@@ -295,6 +295,6 @@ jobs:
     permissions:
       pull-requests: write # the comment
     steps:
-      - uses: Avunu/devops-nix/.github/actions/check-report@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/check-report@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           needs: ${{ toJSON(needs) }}

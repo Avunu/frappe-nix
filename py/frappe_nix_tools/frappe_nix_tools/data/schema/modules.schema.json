@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Avunu/frappe-nix/schema/modules.schema.json",
   "title": "frappe-nix modules",
-  "$comment": "standards-core's name for the product's modules (devops-nix standards/DESIGN.md §4.1): each module's definition is profile.schema.json's, by reference, so the profile format has one source.",
+  "$comment": "standards-core's name for the product's modules (nix-devops standards/DESIGN.md §4.1): each module's definition is profile.schema.json's, by reference, so the profile format has one source.",
   "$defs": {
     "modules": {
       "dev-shell": {

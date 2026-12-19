@@ -29,7 +29,7 @@
 
 let
   inherit (pkgs) lib;
-  checks = inputs.devops-nix.lib.checks.mk {
+  checks = inputs.nix-devops.lib.checks.mk {
     inherit pkgs;
     product = "frappe-nix";
   };

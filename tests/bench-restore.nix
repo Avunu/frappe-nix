@@ -8,13 +8,13 @@
 {
   pkgs,
   checks,
-  devops-nix,
+  nix-devops,
 }:
 
 let
   inherit (pkgs) lib;
 
-  schema = devops-nix.lib.secrets.schema {
+  schema = nix-devops.lib.secrets.schema {
     varPrefix = "frappe";
   };
 
@@ -35,14 +35,14 @@ let
   };
 
   secrets = import ../lib/secrets.nix {
-    inherit pkgs devops-nix;
+    inherit pkgs nix-devops;
     cfg = secretsCfg;
   };
 
-  fetch = import ../lib/backup-fetch.nix { inherit pkgs devops-nix; };
+  fetch = import ../lib/backup-fetch.nix { inherit pkgs nix-devops; };
 
-  base = devops-nix.lib;
-  coreRev = devops-nix.rev or null;
+  base = nix-devops.lib;
+  coreRev = nix-devops.rev or null;
   inherit (import ../lib/standards/outputs.nix { inherit pkgs base coreRev; }) frappeNixTools;
 
   render =

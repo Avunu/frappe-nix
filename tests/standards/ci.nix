@@ -30,7 +30,7 @@
 #                           whether a rollout input moved themselves, with one jq program
 #                           run here against relock.moved_inputs; every job that can hold
 #                           the App's key installs frappe-nix-tools hash-locked through
-#                           devops-nix's standards-install (`hardened`), at the one devops-nix
+#                           nix-devops's standards-install (`hardened`), at the one nix-devops
 #                           pin, with no other uv or pip; the
 #                           relock push jobs, and auto-merge on a nix PR with nothing to
 #                           relock, run `frappe-nix ci verify-relock` (what the lock files say,
@@ -47,7 +47,7 @@
 #                           only nix, uv and pre-commit bumps and holds the rest
 #                           (github-actions above all); and no reusable workflow from
 #                           elsewhere gets the key at a pin that runs it on a self-hosted
-#                           runner (only devops-nix 7e15da6, #75, is named hosted),
+#                           runner (only nix-devops 7e15da6, #75, is named hosted),
 #                           and frappe-nix's own call excludes github_actions and lists the
 #                           key jobs' actions under review-dependencies; rollout.yml (§5.8)
 #                           runs every job on ubuntu-latest with minimal permissions, its
@@ -60,7 +60,7 @@
 #                           pushes, enables auto-merge only for the commit it pushed
 #                           (--head-sha), and turns it off again before it labels
 #                           needs-review; report has issues write and no secret; the binary
-#                           cache (S15) has no Attic left, niks3 is devops-nix's nix-cache
+#                           cache (S15) has no Attic left, niks3 is nix-devops's nix-cache
 #                           action at one pin after the step that writes NIX_CONFIG, only
 #                           app-test's test and app-nightly's integration push (on the
 #                           integration branch's pushes and schedules) and only they ask for
@@ -137,7 +137,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         assert "edited" in triggers["pull_request"]["types"], triggers
         run = " ".join(step.get("run", "") for step in job["steps"])
         assert "uv tool install --python 3.14 ./py/frappe_nix_tools" in run, run
-        policy = [s for s in job["steps"] if s.get("uses", "").startswith("Avunu/devops-nix/.github/actions/standards-pr-policy@")]
+        policy = [s for s in job["steps"] if s.get("uses", "").startswith("Avunu/nix-devops/.github/actions/standards-pr-policy@")]
         assert [s["with"] for s in policy] == [{"cli": "frappe-nix", "integration": "main", "major-free": "true", "base-branch": "main"}], policy
 
         doc, triggers = load("check.yml")
@@ -152,10 +152,10 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         doc, _ = load("release.yml")
         steps = " ".join(s.get("run", "") for s in doc["jobs"]["dispatch-ci"]["steps"])
         assert "--context lint=check.yml --context pr-policy=pr-policy.yml" in steps, steps
-        # frappe-nix's own release moves `release` through devops-nix's standards-release-ff,
+        # frappe-nix's own release moves `release` through nix-devops's standards-release-ff,
         # naming the scheme and the prefix (it has no [tool.frappe-nix]), after the vX.Y.Z check.
         steps = doc["jobs"]["fast-forward"]["steps"]
-        ff = [i for i, s in enumerate(steps) if s.get("uses", "").startswith("Avunu/devops-nix/.github/actions/standards-release-ff@")]
+        ff = [i for i, s in enumerate(steps) if s.get("uses", "").startswith("Avunu/nix-devops/.github/actions/standards-release-ff@")]
         assert len(ff) == 1, ff
         w = steps[ff[0]]["with"]
         assert {k: w.get(k) for k in ("cli", "release-branch", "version-scheme", "tag-prefix")} == {
@@ -296,7 +296,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # Every job that mints a GitHub App token or reads the App's key runs on ubuntu-latest,
         # written as such: never a caller's `runs-on`, never a shared self-hosted runner. A job
         # that calls a reusable workflow (`uses:`) only passes the key on, and that workflow's
-        # jobs are checked where they live (devops-nix, for dependabot-auto-merge.yml).
+        # jobs are checked where they live (nix-devops, for dependabot-auto-merge.yml).
         holders = {}
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             doc = yaml.safe_load(open(path))
@@ -314,12 +314,12 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         doc, _ = load("app-deps.yml")
         assert doc["jobs"]["sweep"]["runs-on"] == "ubuntu-latest", doc["jobs"]["sweep"]
 
-        # The binary cache (S15): no Attic left; niks3 is devops-nix's nix-cache action, at one
+        # The binary cache (S15): no Attic left; niks3 is nix-devops's nix-cache action, at one
         # pin, after the step that writes NIX_CONFIG (it adds to it); only the jobs that push to
         # the cache ask for id-token: write, and they push only on the integration branch's
         # pushes and schedules. Every caller of their workflows here grants id-token: write, or
         # GitHub would not start the run.
-        NIX_CACHE = "Avunu/devops-nix/.github/actions/nix-cache@"
+        NIX_CACHE = "Avunu/nix-devops/.github/actions/nix-cache@"
         TRUSTED = "github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')"
         pushers, pins = {}, set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
@@ -351,11 +351,11 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
 
         # A job that calls a reusable workflow from elsewhere passes the App's key only to a pin
         # whose jobs that hold it run on hosted runners, and never through `secrets: inherit`.
-        # devops-nix 0c9a3a0 ran its dependabot-* jobs on ["self-hosted","nixos"];
-        # devops-nix#72 (merged as e76d5d8) runs every job of both on ubuntu-latest, and
+        # nix-devops 0c9a3a0 ran its dependabot-* jobs on ["self-hosted","nixos"];
+        # nix-devops#72 (merged as e76d5d8) runs every job of both on ubuntu-latest, and
         # its key job only after `policy` and `diff`, neither of which holds the key. A pin is
         # named here only once its workflows have been read at that commit: 7e15da6 (#75) is
-        # e76d5d8 plus a single-release-branch change to devops-nix's own release.yml and
+        # e76d5d8 plus a single-release-branch change to nix-devops's own release.yml and
         # docs.yml, and its dependabot-* workflows and every action under .github/actions that
         # they use are byte-identical to e76d5d8's. 19c28d0 (1.8.0) is 7e15da6 plus release changes
         # outside those two workflows: they and every action under .github/actions are
@@ -380,19 +380,19 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                     key_pins.add((os.path.basename(path), name, job["uses"].split("@")[0], pin))
         assert key_pins == {
             ("dependabot-auto-merge.yml", "auto-merge",
-             "Avunu/devops-nix/.github/workflows/dependabot-auto-merge.yml", next(iter(HOSTED_PINS))),
+             "Avunu/nix-devops/.github/workflows/dependabot-auto-merge.yml", next(iter(HOSTED_PINS))),
             ("dependabot-auto-merge.yml", "update-branches",
-             "Avunu/devops-nix/.github/workflows/dependabot-update-branches.yml", next(iter(HOSTED_PINS))),
+             "Avunu/nix-devops/.github/workflows/dependabot-update-branches.yml", next(iter(HOSTED_PINS))),
         }, key_pins
 
         # Every job that can hold the App's key installs frappe-nix-tools with nothing resolved
-        # at run time, through devops-nix's standards-install at the one devops-nix pin, `hardened`:
+        # at run time, through nix-devops's standards-install at the one nix-devops pin, `hardened`:
         # a pinned and checked uv without a cache, every dependency from the committed uv.lock by
-        # hash and as a wheel, standards-core only from Avunu/devops-nix, and only those two built,
+        # hash and as a wheel, standards-core only from Avunu/nix-devops, and only those two built,
         # offline, against the action's hashed flit_core; from an app's lock only from the
         # frappe-nix-repo input (Avunu/frappe-nix by default), and frappe-nix's own from its
         # checkout. No other uv or pip runs in those jobs.
-        INSTALL = "Avunu/devops-nix/.github/actions/standards-install@"
+        INSTALL = "Avunu/nix-devops/.github/actions/standards-install@"
         installers = {
             "app-deps.yml": {"relock-push", "auto-merge", "update-branches", "relock-upgrade-push"},
             "app-nightly.yml": {"shots-push"},
@@ -403,7 +403,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         HARDENED = {"cli": "frappe-nix", "engine-input": "frappe-nix", "env-prefix": "FRAPPE_NIX",
                     "install-spec": "frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools",
                     "python": "3.14", "hardened": "true", "project": "py/frappe_nix_tools",
-                    "git-sources": "Avunu/devops-nix"}
+                    "git-sources": "Avunu/nix-devops"}
         for wf, names in holders.items():
             doc, _ = load(wf)
             for name in names:
@@ -572,10 +572,10 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         assert "needs.relock-plan.outputs.empty == 'true'" in auto[ids.index("locks")]["if"], auto[ids.index("locks")]
         assert verdict["env"]["LOCKS"] == "''${{ steps.locks.outputs.decision }}", verdict["env"]
         assert 'relock="empty" locks="$LOCKS"' in verdict["run"], verdict["run"]
-        # The verdict itself is devops-nix's standards-deps-automerge, after the token, on the
+        # The verdict itself is nix-devops's standards-deps-automerge, after the token, on the
         # event's head, with what the verdict step computed before the token.
         decide = auto[ids.index("decide")]
-        assert decide["uses"].startswith("Avunu/devops-nix/.github/actions/standards-deps-automerge@"), decide
+        assert decide["uses"].startswith("Avunu/nix-devops/.github/actions/standards-deps-automerge@"), decide
         assert ids.index("verdict") < ids.index("app-token") < ids.index("decide"), ids
         assert decide["with"]["head-sha"] == "''${{ github.event.pull_request.head.sha }}", decide["with"]
         for key in ("relock", "locks", "params"):
@@ -609,7 +609,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # file), and every action a key job runs here or in an app is a review-dependency.
         assert own["auto-merge"]["with"]["exclude-ecosystems"].split() == ["github_actions"], own["auto-merge"]
         reviewed = set(own["auto-merge"]["with"]["review-dependencies"].split())
-        key_actions = {"Avunu/devops-nix"}
+        key_actions = {"Avunu/nix-devops"}
         for wf, names in holders.items():
             jobs = yaml.safe_load(open(f".github/workflows/{wf}"))["jobs"]
             for name in names:

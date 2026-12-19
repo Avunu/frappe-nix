@@ -1,10 +1,10 @@
 """frappe-nix's side of the devguard contract.
 
 The rest of this package's core (``__init__``, ``_hook``, ``_settings``,
-``_patch``, ``guards/egress`` and ``guards/mail_stdlib``) is devops-nix's
+``_patch``, ``guards/egress`` and ``guards/mail_stdlib``) is nix-devops's
 (``python/devguard``), merged in by ``lib.devguard.mkPackage`` together with
 the ``_baked.json`` it writes from the ``frappe-nix.devguard`` options.
-devops-nix's docs/conventions.md, "The core and the product's package", has
+nix-devops's docs/conventions.md, "The core and the product's package", has
 the contract this module fills in.
 
 Development only: grafted into the development virtualenv, never into

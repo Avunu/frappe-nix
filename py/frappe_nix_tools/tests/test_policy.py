@@ -231,7 +231,7 @@ class TestMajorFree(PolicyCase):
 		code, out, err = self.major_free("feat: fine", sha)
 		self.assertEqual(code, 0, out + err)
 
-	# One rolling release channel (devops-nix DESIGN §16.D, G14): `feat!` is how frappe-nix
+	# One rolling release channel (nix-devops DESIGN §16.D, G14): `feat!` is how frappe-nix
 	# ships a major, so --major-free no longer refuses `!` or BREAKING CHANGE.
 	def test_bang_title_passes(self) -> None:
 		sha = self.branch("feature", "feat: fine")

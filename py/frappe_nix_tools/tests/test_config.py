@@ -405,7 +405,7 @@ class TestConfigCommand(unittest.TestCase):
 		self.path.write_text(PYPROJECT.replace('profile = "recommended"', 'profile = "./prof"'))
 		code, out, err = self.config("replace-apps", "--json")
 		# The org profile extends a named snapshot, which resolves to its family with a
-		# warning (devops-nix DESIGN §16.D, G14).
+		# warning (nix-devops DESIGN §16.D, G14).
 		self.assertEqual(code, 0, err)
 		self.assertTrue(all(line.startswith("frappe-nix: warning: ") for line in err.splitlines()), err)
 		self.assertEqual(json.loads(out), [{"from": "old_app", "to": "new_app"}])

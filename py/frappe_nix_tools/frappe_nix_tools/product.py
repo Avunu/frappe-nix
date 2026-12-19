@@ -1,6 +1,6 @@
-"""frappe-nix's product: the values standards-core reads (devops-nix standards/DESIGN.md §3).
+"""frappe-nix's product: the values standards-core reads (nix-devops standards/DESIGN.md §3).
 
-Stages F1 and F2 of the move onto the core (devops-nix docs/proposals, "frappe-nix and
+Stages F1 and F2 of the move onto the core (nix-devops docs/proposals, "frappe-nix and
 frappe-standards-profile on standards-core", Phase 3). F1: identity, markers, engine and
 pins carry their final values. F2: ``modules`` is ``common/config.py``'s data; the data
 root holds frappe-nix's schemas under the core's names too (``app.schema.json``,
@@ -12,7 +12,7 @@ frappe-nix's resolution rules; and ``help`` words the core's commands as frappe-
 Every command but the Frappe-only ones is the core's (``cli.py``): ``config``, ``profile``,
 ``data-path``, ``pin-path`` and ``policy`` too, since the core names the unit with
 ``identity.noun`` ("app"). What still differs from frappe-nix-tools' own engine is the
-core's order of the resolved lists and the rolling channel's named snapshots (devops-nix
+core's order of the resolved lists and the rolling channel's named snapshots (nix-devops
 DESIGN §16.D): tests/test_core_config.py pins what agrees and those differences.
 ``hooks.pr_checks`` is the release-please PR's compat check.
 tests/test_product.py holds every value here to the constant the engine uses today, so the
@@ -101,7 +101,7 @@ ENGINE = Engine(
 	version_file="version.txt",
 	# `repo audit`'s pinned tool runs: frappe-nix-tools' own interpreter (lib/standards/package.nix).
 	tool_python="3.14",
-	base_input="devops-nix",
+	base_input="nix-devops",
 	rollout_workflow=".github/workflows/rollout.yml",
 )
 

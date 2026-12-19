@@ -174,7 +174,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -280,7 +280,7 @@ jobs:
       # repository's integration branch, on a push or a schedule.
       - if: success() && steps.cache.outputs.kind == 'niks3' && github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')
         name: Push to the niks3 cache
-        uses: Avunu/devops-nix/.github/actions/nix-cache@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           push: ${{ runner.temp }}/nix-cache-push
           url: ${{ secrets.NIX_CACHE_URL }}
@@ -351,7 +351,7 @@ jobs:
             echo "_${SHA:0:7}, from [this run]($RUN_URL)._"
           } > "$RUNNER_TEMP/test-report/comment.md"
 
-      - uses: Avunu/devops-nix/.github/actions/sticky-comment@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/sticky-comment@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           marker: frappe-test-${{ inputs.app }}
           body-file: ${{ runner.temp }}/test-report/comment.md

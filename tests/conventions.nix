@@ -1,4 +1,4 @@
-# devops-nix's conformance checks (its docs/conventions.md, Tests),
+# nix-devops's conformance checks (its docs/conventions.md, Tests),
 # registered through lib.checks.conventions with frappe-nix's tree, check
 # names, modules, commands and the names it keeps:
 #
@@ -27,8 +27,8 @@
 let
   inherit (pkgs) lib;
   inherit (pkgs.stdenv.hostPlatform) system;
-  base = inputs.devops-nix.lib;
-  coreRev = inputs.devops-nix.rev or null;
+  base = inputs.nix-devops.lib;
+  coreRev = inputs.nix-devops.rev or null;
 
   # The Python command `bench restore` execs (lib/scripts.nix, bench-restore),
   # without the shell's configuration, which `--help` does not read.
@@ -56,7 +56,7 @@ let
       ];
     }).options;
 in
-inputs.devops-nix.lib.checks.conventions (
+inputs.nix-devops.lib.checks.conventions (
   {
     inherit pkgs;
     src = ../.;

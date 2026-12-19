@@ -8,7 +8,7 @@
 {
   pkgs,
   checks,
-  devops-nix,
+  nix-devops,
 }:
 
 let
@@ -18,8 +18,8 @@ let
     offlineMigrate:
     import ../lib/scripts.nix {
       inherit lib pkgs offlineMigrate;
-      base = devops-nix.lib;
-      coreRev = devops-nix.rev or null;
+      base = nix-devops.lib;
+      coreRev = nix-devops.rev or null;
       appsWithNode = [ ];
       benchBin = "bench";
       pythonBin = "python-stub";

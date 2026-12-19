@@ -2,6 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Avunu/frappe-nix/schema/app.schema.json",
   "title": "[tool.frappe-nix]",
-  "$comment": "standards-core's name for the checkout table's schema (devops-nix standards/DESIGN.md §4.1): tool-frappe-nix.schema.json, by reference.",
+  "$comment": "standards-core's name for the checkout table's schema (nix-devops standards/DESIGN.md §4.1): tool-frappe-nix.schema.json, by reference.",
   "$ref": "tool-frappe-nix.schema.json"
 }

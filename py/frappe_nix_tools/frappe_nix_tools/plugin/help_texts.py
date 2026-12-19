@@ -3,7 +3,7 @@ frappe-nix words them (the core's ``help_text`` keys, ``Product.help``).
 
 They are frappe-nix-tools' own texts from before these commands ran on the core, except
 where the core's behaviour differs: ``profile list`` and ``policy --major-free`` follow the
-one rolling release channel (devops-nix DESIGN §16.D).
+one rolling release channel (nix-devops DESIGN §16.D).
 """
 
 CONFIG = """\
@@ -40,7 +40,7 @@ pilot-assets, Vite; ``scaffold/fixtures.py``) without an undefined variable, and
 ``[[retire]]`` ``contains`` is a regular expression.
 
 ``list`` prints ``minimal`` and ``recommended`` with their descriptions. There is one
-rolling channel (devops-nix DESIGN §16.D): a named snapshot (``recommended@<minor>``) still
+rolling channel (nix-devops DESIGN §16.D): a named snapshot (``recommended@<minor>``) still
 resolves, to ``recommended``, with a warning listing the defaults that differ, and is not
 listed.
 
@@ -79,7 +79,7 @@ generated subjects name SHA pins and run past any length. Every other rule still
 ``--major-free`` (frappe-nix itself, §4.10, which has no ``[tool.frappe-nix]``) drops the
 subject rules above and check 4, and takes the integration branch from ``--base-branch``.
 It refuses neither ``!`` nor ``BREAKING CHANGE``: there is one rolling release channel,
-and ``feat!`` is how frappe-nix ships a major (devops-nix DESIGN §16.D).
+and ``feat!`` is how frappe-nix ships a major (nix-devops DESIGN §16.D).
 
 Exit 0 or 1; 2 for a bad argument.
 """

@@ -1,16 +1,16 @@
-# `nix run .#bump-base -- REV [COMMENT]` (devops-nix standards/DESIGN.md §10.3):
-# every pin of devops-nix (standards-core) in frappe-nix's work tree, moved to one
+# `nix run .#bump-base -- REV [COMMENT]` (nix-devops standards/DESIGN.md §10.3):
+# every pin of nix-devops (standards-core) in frappe-nix's work tree, moved to one
 # commit at once, as checks.standards-core-pins requires:
 #
-#   1. flake.lock's devops-nix node, by `nix flake lock --override-input`
+#   1. flake.lock's nix-devops node, by `nix flake lock --override-input`
 #      (flake.nix keeps its url, the `release` branch; the lock records the commit);
 #   2. py/frappe_nix_tools/pyproject.toml's `standards-core @ git+…@<sha>` line and
-#      every `Avunu/devops-nix/…@<sha>` in .github/** (lib/standards/bump_base.py),
+#      every `Avunu/nix-devops/…@<sha>` in .github/** (lib/standards/bump_base.py),
 #      each `uses:` with COMMENT as its version comment (default: REV as given);
 #   3. frappe-nix-tools' lock, py/frappe_nix_tools/uv.lock
 #      (`uv lock --upgrade-package standards-core`).
 #
-# REV is a 40-hex commit, or a tag or branch of github.com/Avunu/devops-nix
+# REV is a 40-hex commit, or a tag or branch of github.com/Avunu/nix-devops
 # (resolved with `git ls-remote`). Needs network; never runs in a check, though
 # checks.standards-bump-base runs bump_base.py over a copy offline. nix is the
 # caller's. The same app as odoo-nix's.
@@ -36,7 +36,7 @@ pkgs.writeShellApplication {
       echo "$root is not frappe-nix's work tree (no py/frappe_nix_tools)" >&2
       exit 1
     }
-    url=https://github.com/Avunu/devops-nix
+    url=https://github.com/Avunu/nix-devops
     rev=$1
     comment=''${2:-$1}
     if ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
@@ -53,10 +53,10 @@ pkgs.writeShellApplication {
       rev=$sha
     fi
     cd "$root"
-    nix flake lock --override-input devops-nix "github:Avunu/devops-nix/$rev"
+    nix flake lock --override-input nix-devops "github:Avunu/nix-devops/$rev"
     python3 -I ${./bump_base.py} "$root" "$rev" "$comment"
     export UV_PYTHON_DOWNLOADS=never
     uv lock --project py/frappe_nix_tools --upgrade-package standards-core
-    echo "devops-nix is at $rev: check with nix build .#checks.$(nix eval --raw --impure --expr builtins.currentSystem).standards-core-pins"
+    echo "nix-devops is at $rev: check with nix build .#checks.$(nix eval --raw --impure --expr builtins.currentSystem).standards-core-pins"
   '';
 }

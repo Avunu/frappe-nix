@@ -1,5 +1,5 @@
 """frappe-nix's fleet hooks: what standards-core's ``repo`` commands (``apply``, ``audit``,
-``doctor``, ``rollout``, ``targets``) ask the product (devops-nix standards/DESIGN.md §7, §16.B).
+``doctor``, ``rollout``, ``targets``) ask the product (nix-devops standards/DESIGN.md §7, §16.B).
 
 - ``fleet_table``: a repository that has not opted in is resolved with ``frappe-major = 16``,
   the major the fleet's apps are on.
