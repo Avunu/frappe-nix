@@ -84,15 +84,15 @@ in
     echo "all node-targets checks passed" | tee "$out"
   '';
 
-  # py/frappe_nix_tools/frappe_nix_tools/devops_node.py is devops-nix's python/node.py,
+  # py/frappe_nix_tools/frappe_nix_tools/devops_node.py is nix-devops's python/node.py,
   # committed so the uv install (.github/workflows/app-deps.yml) has it too. This
-  # fails when the copy and the locked devops-nix part ways; refresh by copying
+  # fails when the copy and the locked nix-devops part ways; refresh by copying
   # base.node.module over it.
   devops-node-copy = checks.script "devops-node-copy" { } ''
     if cmp -s ${../py/frappe_nix_tools/frappe_nix_tools/devops_node.py} ${base.node.module}; then
-      echo "devops_node.py matches devops-nix's python/node.py" | tee "$out"
+      echo "devops_node.py matches nix-devops's python/node.py" | tee "$out"
     else
-      echo "devops_node.py differs from devops-nix's python/node.py" >&2
+      echo "devops_node.py differs from nix-devops's python/node.py" >&2
       exit 1
     fi
   '';

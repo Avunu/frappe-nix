@@ -2,7 +2,7 @@
 (docs/app-standards/spec.md §2.22): .claude/settings.json's hook entry (json-merge),
 .claude/hooks/prek-pre-commit.sh (whole, executable), the .gitignore line frappe-nix's block
 appends, and their retraction, through ``frappe-nix sync``. The merge and the hook script
-itself are the core's, tested there (devops-nix standards/tests/test_claude_code.py)."""
+itself are the core's, tested there (nix-devops standards/tests/test_claude_code.py)."""
 
 import json
 import unittest

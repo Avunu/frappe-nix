@@ -7,7 +7,7 @@ patches.txt
 result
 result-*
 .direnv
-# devops-nix's shared Python, which lib/grafts.nix merges into these
+# nix-devops's shared Python, which lib/grafts.nix merges into these
 # packages at build time; frappe-nix's dev shell copies it in for the editor.
 /lib/devguard/frappe_devguard/__init__.py
 /lib/devguard/frappe_devguard/_hook.py
@@ -18,5 +18,5 @@ result-*
 /lib/devguard/frappe_devguard/guards/mail_stdlib.py
 /lib/*/frappe_*/_hook.py
 /lib/journald/frappe_journald/_journald.py
-# standards-core (the devops-nix input's standards/), linked by the dev shell.
+# standards-core (the nix-devops input's standards/), linked by the dev shell.
 /dev/standards-core

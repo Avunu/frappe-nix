@@ -5,7 +5,7 @@ python = "./env"
 python-version = "3.11"
 # The working tree's packages. They reach the dev env through PYTHONPATH and an
 # editable .pth that runs code at startup, which a static checker does not do.
-# Keep in step with sourceRoots in dev/env.nix. The files devops-nix
+# Keep in step with sourceRoots in dev/env.nix. The files nix-devops
 # supplies to them (lib/grafts.nix's `vendored`) are copied in by the dev
 # shell and by the ty check.
 extra-paths = [
@@ -15,7 +15,7 @@ extra-paths = [
     "lib/journald",
     "lib/nodebuild",
     "py/frappe_nix_tools",
-    # standards-core, which frappe-nix-tools depends on: the devops-nix input's
+    # standards-core, which frappe-nix-tools depends on: the nix-devops input's
     # standards/, linked here by the dev shell and by the ty check (gitignored).
     "dev/standards-core",
 ]
@@ -23,19 +23,19 @@ extra-paths = [
 [rules]
 # ty 0.0.100 renamed unresolved-import to import-not-found and unresolved-attribute to
 # missing-attribute. This repository's own comments and settings use the new names, but the
-# files devops-nix supplies (lib/grafts.nix's `vendored`, devguard's mail_stdlib.py)
+# files nix-devops supplies (lib/grafts.nix's `vendored`, devguard's mail_stdlib.py)
 # still say `# ty: ignore[unresolved-attribute]`, and the ty check treats a warning as a
-# failure. Drop this once devops-nix's comments name the new rules.
+# failure. Drop this once nix-devops's comments name the new rules.
 renamed-rule-in-ignore-comment = "ignore"
 
 [src]
 # lib/tui and its test run on the menu's own interpreter (textual, and
-# devops-nix's devtui), which the dev env does not have; tests/tui.nix
+# nix-devops's devtui), which the dev env does not have; tests/tui.nix
 # runs them there.
-# devops_node.py is devops-nix's python/node.py, vendored byte for byte (the
-# devops-node-copy check compares them), so it is type-checked where devops-nix
+# devops_node.py is nix-devops's python/node.py, vendored byte for byte (the
+# devops-node-copy check compares them), so it is type-checked where nix-devops
 # checks it, not here: its mypy-style ignore comments are not ty's.
-# dev/standards-core is devops-nix's standards-core, checked there.
+# dev/standards-core is nix-devops's standards-core, checked there.
 exclude = ["tests/fixtures", "lib/tui", "tests/test_tui.py", "py/frappe_nix_tools/frappe_nix_tools/devops_node.py", "dev/standards-core"]
 
 # The suites stand Frappe, bench, botocore and socketio up as hand-built stub

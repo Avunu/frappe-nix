@@ -107,7 +107,7 @@ jobs:
         run: nix build -L --show-trace --no-link .#checks.x86_64-linux.dev-tools 2>&1 | tee "$RUNNER_TEMP/nix.log"
 
       - if: failure() && steps.build.outcome == 'failure'
-        uses: Avunu/devops-nix/.github/actions/nix-failures@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-failures@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: canary-dev-tools

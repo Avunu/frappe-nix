@@ -303,7 +303,7 @@ class Generator:
 		self.failed: list[str] = []
 
 	def discover(self) -> Iterator[str]:
-		"""lib/node-targets.nix's rule, over the tree as it is on disk: devops-nix's
+		"""lib/node-targets.nix's rule, over the tree as it is on disk: nix-devops's
 		lib.node.candidates, the same function Nix calls, in Python (python/node.py)."""
 		roots = [(app, f"apps/{app}") for app in _listdir("apps")]
 		for key, _path in devops_node.candidates(
@@ -324,7 +324,7 @@ class Generator:
 		yarn.lock (lib/bench.nix's yarnWorkspaceMembersOf): a member with no lock of its
 		own installs with the root, from the root's lock, so no fallback is resolved for
 		it (one from its package.json alone could not name a workspace sibling or hold a
-		link: dependency). The members are devops-nix's expand_workspaces, the rule
+		link: dependency). The members are nix-devops's expand_workspaces, the rule
 		lib.node.expandWorkspaces states for Nix."""
 		root = f"apps/{app}"
 		if (

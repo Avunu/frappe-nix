@@ -106,9 +106,9 @@ jobs:
             echo "FRAPPE_NIX_EXPECT_REV=$rev" >> "$GITHUB_ENV"
           fi
 
-      # `frappe-nix policy --pr`, from the event (devops-nix's standards-pr-policy).
+      # `frappe-nix policy --pr`, from the event (nix-devops's standards-pr-policy).
       - name: frappe-nix policy --pr
-        uses: Avunu/devops-nix/.github/actions/standards-pr-policy@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-pr-policy@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           integration: ${{ inputs.integration-branch }}

@@ -13,7 +13,7 @@
 #     pyproject-nix = inputs.pyproject-nix;
 #     pyproject-build-systems = inputs.pyproject-build-systems;
 #     uv2nix = inputs.uv2nix;
-#     devops-nix = inputs.devops-nix;
+#     nix-devops = inputs.nix-devops;
 #     extraOverrides = final: prev: { ... };
 #   }
 
@@ -28,7 +28,7 @@
   uv2nix,
   # lib.python: withGrafts (the `.pth` graft), overrides (the package fixes)
   # and lockAudit (the stale-lock sentence).
-  devops-nix,
+  nix-devops,
   extraOverrides ? (_final: _prev: { }),
   # The packages to graft, each from lib/grafts.nix, or null. devguard (the
   # frappe_devguard package) and benchcli go into the *development* virtualenv
@@ -183,7 +183,7 @@ let
           # nixpkgs' SDK, from one of those wheels rather than its sdist
           # (docs/development/locks.md). Before the package fixes below, which
           # then apply to the wheel.
-          (devops-nix.lib.python.newerMacosWheels {
+          (nix-devops.lib.python.newerMacosWheels {
             inherit pkgs python;
             inherit (pyproject-nix.lib) pypa;
             lockFile = workspaceRoot + "/uv.lock";
@@ -194,7 +194,7 @@ let
           # (mysqlclient) and the bench's pythonOverrides layer on top. A build
           # fix touches an sdist build only; a dlopen fix patches the installed
           # files, so it reaches a wheel too.
-          (devops-nix.lib.python.overrides { inherit pkgs; })
+          (nix-devops.lib.python.overrides { inherit pkgs; })
           extraOverrides
           srcOverlay
         ]
@@ -205,7 +205,7 @@ let
   # because that is precisely the set resolvers.nix indexes.
   lockAuditFor =
     root:
-    devops-nix.lib.python.lockAudit {
+    nix-devops.lib.python.lockAudit {
       inherit workspaceRoot;
       rootPyproject = root;
       label = "frappe-nix";
@@ -231,7 +231,7 @@ let
     )).assertCurrent;
 
   # Packages grafted into a virtualenv's site-packages with a `.pth` bootstrap
-  # (devops-nix's lib.python.withGrafts, which writes
+  # (nix-devops's lib.python.withGrafts, which writes
   # zzz-<module, _ as ->.pth), so the interpreter runs them at startup: *below*
   # the Frappe app layer, and without an app install or a site_config.json edit.
   # Grafted rather than put on PYTHONPATH because `apps/*` reach sys.path
@@ -270,7 +270,7 @@ let
 
   withGrafts =
     kind: env:
-    devops-nix.lib.python.withGrafts {
+    nix-devops.lib.python.withGrafts {
       inherit python env;
       grafts = graftFor kind;
     };
@@ -293,7 +293,7 @@ let
   # distribution would carry it.
   flowWebUi = import ./flow-web-ui.nix {
     inherit pkgs lib nodejs;
-    node = devops-nix.lib.node;
+    node = nix-devops.lib.node;
   };
 
   # What the flow harness is given: its UI, as a source distribution carries it.
@@ -335,7 +335,7 @@ let
           # harness's UI. Wheels and sdists from an index are untouched, so this
           # changes the apps' derivations and nothing else's.
           nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ nodejs ];
-          env = devops-nix.lib.node.sandboxEnv // (old.env or { });
+          env = nix-devops.lib.node.sandboxEnv // (old.env or { });
         }
         // lib.optionalAttrs (n == "frappe-flow") (flowHarnessAttrs old)
       )

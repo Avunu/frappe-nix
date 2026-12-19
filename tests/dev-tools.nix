@@ -82,7 +82,7 @@ let
         pyproject-nix
         pyproject-build-systems
         uv2nix
-        devops-nix
+        nix-devops
         ;
       extraOverrides = (import ../lib/overrides.nix).builtin {
         inherit pkgs;

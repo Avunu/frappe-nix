@@ -20,7 +20,7 @@ let
   dev = import ./env.nix { inherit pkgs inputs; };
   grafts = import ../lib/grafts.nix {
     inherit pkgs;
-    inherit (inputs) devops-nix;
+    inherit (inputs) nix-devops;
   };
   root = config.devenv.root;
   system = pkgs.stdenv.hostPlatform.system;
@@ -96,14 +96,14 @@ in
     ln -sfn ${dev.devPythonEnv} "${root}/env"
 
     # The files a build merges into lib/devguard and the other grafts from
-    # devops-nix (the devguard core, _hook.py), so the interpreter and
+    # nix-devops (the devguard core, _hook.py), so the interpreter and
     # the editor see the packages a bench ships. .gitignore lists them.
     ${grafts.copyVendored ''"${root}"''}
 
-    # standards-core at the devops-nix commit flake.lock pins, which
+    # standards-core at the nix-devops commit flake.lock pins, which
     # frappe-nix-tools depends on (a sourceRoot and a ty extra-path). .gitignore
     # lists it.
-    ln -sfn ${inputs.devops-nix}/standards "${root}/dev/standards-core"
+    ln -sfn ${inputs.nix-devops}/standards "${root}/dev/standards-core"
 
     # The commit hook for .pre-commit-config.yaml. Idempotent; a failure (say a
     # core.hooksPath of your own) is shown and does not stop the shell.

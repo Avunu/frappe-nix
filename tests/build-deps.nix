@@ -1,4 +1,4 @@
-# frappe-nix's use of devops-nix's lib.python.buildDeps (lib/build-deps.nix):
+# frappe-nix's use of nix-devops's lib.python.buildDeps (lib/build-deps.nix):
 # the derivation itself is the base's, and tested there. What is frappe-nix's is
 # its `always`, the template that seeds a bench with it, the after-lock `sync`
 # that leaves a bench without the block alone, a bench's own entries, and
@@ -6,18 +6,18 @@
 {
   pkgs,
   checks,
-  devops-nix,
+  nix-devops,
 }:
 
 let
   inherit (pkgs) lib;
 
-  tools = import ../lib/build-deps.nix { inherit pkgs devops-nix; };
+  tools = import ../lib/build-deps.nix { inherit pkgs nix-devops; };
 
   # A bench's own entry (frappe-nix.pythonBuildDependencies), for a package the
   # lock has no wheel for: it replaces the derived setuptools.
   withExtra = import ../lib/build-deps.nix {
-    inherit pkgs devops-nix;
+    inherit pkgs nix-devops;
     extra.jsonata = [
       "setuptools"
       "pybind11"

@@ -3,7 +3,7 @@
 #
 #   standards-cli       the package builds against the locked nixpkgs with its
 #                       unittest suites and pythonRuntimeDepsCheck, and its
-#                       rich is devops-nix's lib.python.rich, not
+#                       rich is nix-devops's lib.python.rich, not
 #                       nixpkgs' (evaluated); `--version`,
 #                       the unknown-command exit, `data-path` and `config`
 #                       behave, and `config` reads the opt-in fixtures as
@@ -60,9 +60,9 @@
 
 let
   inherit (pkgs.stdenv.hostPlatform) system;
-  inherit (inputs) devops-nix;
-  base = devops-nix.lib;
-  coreRev = devops-nix.rev or null;
+  inherit (inputs) nix-devops;
+  base = nix-devops.lib;
+  coreRev = nix-devops.rev or null;
 
   version = lib.removeSuffix "\n" (builtins.readFile ../../version.txt);
 
@@ -215,7 +215,7 @@ let
   fixtureApps = fixtureOutputs.apps.${system};
 
   shellFragment = import ../../lib/standards/shell.nix {
-    inherit pkgs devops-nix;
+    inherit pkgs nix-devops;
     pyproject = fixtureDir + "/pyproject.toml";
   };
   shellPrograms = map lib.getExe shellFragment.packages;
@@ -271,7 +271,7 @@ let
         config = perSystem.devenv.shells.default;
         inherit lib pkgs;
       };
-      key = (import ../../lib/standards/shell.nix { inherit pkgs devops-nix; }).devenvModule.key;
+      key = (import ../../lib/standards/shell.nix { inherit pkgs nix-devops; }).devenvModule.key;
       modules = builtins.filter (m: (m.key or null) == key) (shell.imports or [ ]);
       module = lib.head modules;
       names = map (p: p.name) module.packages;
@@ -390,7 +390,7 @@ in
   standards-cli =
     assert lib.assertMsg (
       packageRich == [ baseRich ]
-    ) "tools: frappe-nix-tools is not built on devops-nix's lib.python.rich";
+    ) "tools: frappe-nix-tools is not built on nix-devops's lib.python.rich";
     checks.script "standards-cli"
       {
         tools = [
@@ -564,7 +564,7 @@ in
       shellFor =
         name:
         import ../../lib/standards/shell.nix {
-          inherit pkgs devops-nix;
+          inherit pkgs nix-devops;
           pyproject = ./fixtures/optin + "/${name}/pyproject.toml";
         };
       expected = {
@@ -599,7 +599,7 @@ in
       on = shellFor "with-table";
       offPrograms = map lib.getExe off.packages;
       onPrograms = map lib.getExe on.packages;
-      none = import ../../lib/standards/shell.nix { inherit pkgs devops-nix; };
+      none = import ../../lib/standards/shell.nix { inherit pkgs nix-devops; };
       facts =
         assert lib.assertMsg (wrong == { }) "opt-in: wrong verdict for ${builtins.toJSON wrong}";
         assert lib.assertMsg (

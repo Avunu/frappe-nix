@@ -805,7 +805,7 @@ class TestFirstOptIn(OptOutCase):
 		self._the_app_templates_flake_is_replaced_silently("app-template/flake.nix.in")
 
 	def test_the_earlier_app_templates_flake_is_replaced_silently(self):
-		# templates/app before the renames in devops-nix
+		# templates/app before the renames in nix-devops
 		# docs/conventions.md (siteName, x86_64-darwin).
 		self._the_app_templates_flake_is_replaced_silently("app-template/flake.nix.v0.in")
 
@@ -1183,7 +1183,7 @@ class TestOrgProfile(ProfileCase):
 		lines = out.splitlines()
 		self.assertTrue(lines[0].startswith("minimal "), out)
 		self.assertIn("The frappe-nix dev shell only", lines[0])
-		# Only the plain names: a named snapshot is not listed (devops-nix DESIGN §16.D, G14).
+		# Only the plain names: a named snapshot is not listed (nix-devops DESIGN §16.D, G14).
 		self.assertTrue(lines[1].startswith("recommended "), out)
 		self.assertNotIn("@", out)
 		self.assertIn("Vendor-neutral app standards", out)
@@ -1194,7 +1194,7 @@ class TestOrgProfile(ProfileCase):
 		self.assertIn('org.publisher = "Example Org"  # org:./.standards-profile', out)
 		self.assertIn("ssort.enable = true  # org:./.standards-profile", out)
 		# The org profile's `extends = "recommended@1.0"` resolves to the newest snapshot of
-		# the family (devops-nix DESIGN §16.D, G14).
+		# the family (nix-devops DESIGN §16.D, G14).
 		self.assertRegex(out, r'js\.tool = "oxc"  # builtin:recommended@\d+\.\d+\n')
 		# Valid TOML, tables and all (an [[untested]] entry is an inline table).
 		doc = tomllib.loads(out)

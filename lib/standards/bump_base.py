@@ -1,13 +1,13 @@
-"""Move every pin of devops-nix (standards-core) to one commit (devops-nix standards/DESIGN.md §10.3).
+"""Move every pin of nix-devops (standards-core) to one commit (nix-devops standards/DESIGN.md §10.3).
 
 frappe-nix reaches the core three ways, and ``checks.standards-core-pins`` requires them
 to name the same commit:
 
-- ``flake.lock``'s ``devops-nix`` node (flake.nix keeps
-  ``github:Avunu/devops-nix/release``; the lock carries the commit);
-- the ``standards-core @ git+https://github.com/Avunu/devops-nix@<sha>`` line
+- ``flake.lock``'s ``nix-devops`` node (flake.nix keeps
+  ``github:Avunu/nix-devops/release``; the lock carries the commit);
+- the ``standards-core @ git+https://github.com/Avunu/nix-devops@<sha>`` line
   of ``py/frappe_nix_tools/pyproject.toml``, which ``uv tool install`` resolves;
-- every ``Avunu/devops-nix/…@<sha>`` in ``.github/**`` (composite actions and
+- every ``Avunu/nix-devops/…@<sha>`` in ``.github/**`` (composite actions and
   reusable workflows), with the trailing version comment ``ci-pins`` requires.
 
     bump_base.py ROOT SHA COMMENT
@@ -23,7 +23,7 @@ import re
 import sys
 from pathlib import Path
 
-OWNER_REPO = "Avunu/devops-nix"
+OWNER_REPO = "Avunu/nix-devops"
 PYPROJECT = "py/frappe_nix_tools/pyproject.toml"
 _REV = re.compile(r"[0-9a-f]{40}")
 _URL = re.compile(
@@ -31,7 +31,7 @@ _URL = re.compile(
 	+ re.escape(OWNER_REPO)
 	+ r"@)[0-9a-f]{40}(#subdirectory=standards)"
 )
-# `uses: Avunu/devops-nix/<path>@<sha> # <comment>`; a commented-out line is left.
+# `uses: Avunu/nix-devops/<path>@<sha> # <comment>`; a commented-out line is left.
 _USES = re.compile(
 	r"^(?P<head>(?!\s*#).*?(?<![A-Za-z0-9_.-])"
 	+ re.escape(OWNER_REPO)

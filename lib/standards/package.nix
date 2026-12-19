@@ -2,15 +2,15 @@
 # (py/frappe_nix_tools, docs/app-standards/spec.md S10), built against the locked
 # nixpkgs' python314 — the interpreter frappe-nix's version-16 benches use.
 # Called from ./outputs.nix with <python>Packages.callPackage, `base`
-# (devops-nix's lib) and `coreRev` (the devops-nix input's rev).
+# (nix-devops's lib) and `coreRev` (the nix-devops input's rev).
 #
-# standards-core, the engine frappe-nix-tools is moving onto (devops-nix
+# standards-core, the engine frappe-nix-tools is moving onto (nix-devops
 # standards/DESIGN.md), is base.standards.package built for the same
-# interpreter from the devops-nix input this flake locks. With `coreRev` it
+# interpreter from the nix-devops input this flake locks. With `coreRev` it
 # records that commit (standards_core/_source.json) for the version-skew row;
 # null, as for a `path:` override of the input, records none.
 #
-# rich is the base's (lib.python.rich, devops-nix docs/conventions.md, Tool
+# rich is the base's (lib.python.rich, nix-devops docs/conventions.md, Tool
 # interpreter with rich): nixpkgs' rich with markdown-it-py's checks off and its
 # racy test_brokenpipeerror skipped, the one every interpreter that holds this
 # package then gets. That rich is never a cache hit, so its suite runs on every

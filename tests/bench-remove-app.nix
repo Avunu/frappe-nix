@@ -10,13 +10,13 @@
 {
   pkgs,
   checks,
-  devops-nix,
+  nix-devops,
 }:
 
 let
   inherit (pkgs) lib;
-  base = devops-nix.lib;
-  coreRev = devops-nix.rev or null;
+  base = nix-devops.lib;
+  coreRev = nix-devops.rev or null;
   inherit (import ../lib/standards/outputs.nix { inherit pkgs base coreRev; }) frappeNixTools;
 
   scripts = import ../lib/scripts.nix {

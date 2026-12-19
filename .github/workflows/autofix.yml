@@ -1,7 +1,7 @@
 name: autofix
 
 # Pushes what `nix fmt` and the prek hooks would rewrite to the pull request's branch, for
-# a clone that does not run them, through devops-nix's pre-commit-autofix action
+# a clone that does not run them, through nix-devops's pre-commit-autofix action
 # (its docs/conventions.md, CI). check.yml's `lint` and the nix-lint check in `flake` stay
 # the gate; this makes them pass. The push is GITHUB_TOKEN's and starts no workflow, so
 # the action dispatches the workflows whose checks `main` requires on the branch, as
@@ -45,7 +45,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: true # zizmor: ignore[artipacked] the action pushes
 
-      - uses: Avunu/devops-nix/.github/actions/pre-commit-autofix@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/pre-commit-autofix@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           fixers: nix fmt
           dispatch: |

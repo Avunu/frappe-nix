@@ -2,7 +2,7 @@
 # the dev shell, one declaration serving both, and the deployment host too.
 #
 # The option tree, the schema and the agenix-shell wiring are the shared
-# secrets toolkit's (devops-nix, lib.secrets.mkModule).
+# secrets toolkit's (nix-devops, lib.secrets.mkModule).
 # What is frappe-nix's own is below: the option path, the `frappe_` variable
 # prefix, and `sites`, a group whose units are Frappe sites, each with the three
 # secrets services.frappe-nix consumes in production.
@@ -15,7 +15,7 @@
 { inputs, ... }:
 {
   imports = [
-    (inputs.devops-nix.lib.secrets.mkModule {
+    (inputs.nix-devops.lib.secrets.mkModule {
       optionPath = "frappe-nix.secrets";
       label = "frappe-nix";
       varPrefix = "frappe";
@@ -26,7 +26,7 @@
       # `self.inputs // consumerInputs` merge makes a consumer's copy resolve to
       # the same path.
       inherit (inputs) agenix-shell;
-      # flake.lib.secrets, the name both products share (devops-nix
+      # flake.lib.secrets, the name both products share (nix-devops
       # docs/conventions.md, Secrets). flake.lib.frappeSecrets, its 1.x alias,
       # went in 2.0.0.
 

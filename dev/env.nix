@@ -19,7 +19,7 @@ let
       pyproject-nix
       pyproject-build-systems
       uv2nix
-      devops-nix
+      nix-devops
       ;
     extraOverrides = (import ../lib/overrides.nix).mysqlclient {
       inherit pkgs;
@@ -34,7 +34,7 @@ let
     '';
     # No grafts: devguard, unixsock, journald and nodebuild are put on the path
     # from the working tree (PYTHONPATH, ty.toml extra-paths), so an edit is live
-    # instead of shadowed by a copy in the store. The files devops-nix
+    # instead of shadowed by a copy in the store. The files nix-devops
     # supplies to them are copied in on shell entry (dev/devenv.nix).
   };
 in
@@ -55,7 +55,7 @@ in
   buildDeps =
     (import ../lib/build-deps.nix {
       inherit pkgs;
-      inherit (inputs) devops-nix;
+      inherit (inputs) nix-devops;
     }).dev;
 
   # dev/frappe-upstream.py: pin / sync / check.
@@ -72,7 +72,7 @@ in
     "lib/journald"
     "lib/nodebuild"
     "py/frappe_nix_tools"
-    # The devops-nix input's standards/ (standards-core, which
+    # The nix-devops input's standards/ (standards-core, which
     # frappe-nix-tools depends on), linked by the shell and the ty check.
     "dev/standards-core"
   ];

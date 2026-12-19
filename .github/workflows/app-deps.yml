@@ -256,7 +256,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -617,12 +617,12 @@ jobs:
       # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
       # full revision the integration branch's flake.lock pins and only if frappe-nix-repo's
       # protected default branch has it; every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
-      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/nix-devops
+      # alone, at the full revision that lock names and only if nix-devops's protected default
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/devops-nix/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -632,7 +632,7 @@ jobs:
           python: "3.14"
           hardened: "true"
           project: py/frappe_nix_tools
-          git-sources: Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           source: ${{ inputs.frappe-nix-repo }}
           override: ${{ inputs.frappe-nix-override }}
           working-directory: ${{ runner.temp }}/integration
@@ -789,12 +789,12 @@ jobs:
       # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
       # full revision the integration branch's flake.lock pins and only if frappe-nix-repo's
       # protected default branch has it; every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
-      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/nix-devops
+      # alone, at the full revision that lock names and only if nix-devops's protected default
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/devops-nix/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -804,7 +804,7 @@ jobs:
           python: "3.14"
           hardened: "true"
           project: py/frappe_nix_tools
-          git-sources: Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           source: ${{ inputs.frappe-nix-repo }}
           override: ${{ inputs.frappe-nix-override }}
           working-directory: ${{ runner.temp }}/integration
@@ -880,11 +880,11 @@ jobs:
 
       # The verdict is made on the event's head, and GitHub arms auto-merge only while the PR's
       # head is still that commit (head-sha: --head-sha, gh pr merge --match-head-commit).
-      # `frappe-nix ci automerge` (devops-nix's standards-deps-automerge), from the integration
+      # `frappe-nix ci automerge` (nix-devops's standards-deps-automerge), from the integration
       # branch's checkout, with the inputs the step before computed.
       - id: decide
         name: The decision table
-        uses: Avunu/devops-nix/.github/actions/standards-deps-automerge@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-deps-automerge@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           integration: ${{ inputs.integration-branch }}
@@ -1018,12 +1018,12 @@ jobs:
       # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
       # full revision the integration branch's flake.lock pins and only if frappe-nix-repo's
       # protected default branch has it; every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
-      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/nix-devops
+      # alone, at the full revision that lock names and only if nix-devops's protected default
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/devops-nix/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -1033,7 +1033,7 @@ jobs:
           python: "3.14"
           hardened: "true"
           project: py/frappe_nix_tools
-          git-sources: Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           source: ${{ inputs.frappe-nix-repo }}
           override: ${{ inputs.frappe-nix-override }}
           working-directory: ${{ runner.temp }}/integration
@@ -1068,10 +1068,10 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      # `frappe-nix ci update-branches` (devops-nix's standards-update-branches). A GITHUB_TOKEN
+      # `frappe-nix ci update-branches` (nix-devops's standards-update-branches). A GITHUB_TOKEN
       # update raises no event: then CI is dispatched on each new head.
       - name: Bring bot PRs that are behind up to date
-        uses: Avunu/devops-nix/.github/actions/standards-update-branches@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-update-branches@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           integration: ${{ inputs.integration-branch }}
@@ -1186,7 +1186,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/devops-nix/.github/actions/nix-cache@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -1328,12 +1328,12 @@ jobs:
       # (standards-install's `hardened`): frappe-nix-tools from frappe-nix-repo alone, at the
       # full revision the integration branch's flake.lock pins and only if frappe-nix-repo's
       # protected default branch has it; every dependency from that revision's
-      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/devops-nix
-      # alone, at the full revision that lock names and only if devops-nix's protected default
+      # py/frappe_nix_tools/uv.lock by hash and as a wheel; standards-core from Avunu/nix-devops
+      # alone, at the full revision that lock names and only if nix-devops's protected default
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/devops-nix/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -1343,7 +1343,7 @@ jobs:
           python: "3.14"
           hardened: "true"
           project: py/frappe_nix_tools
-          git-sources: Avunu/devops-nix
+          git-sources: Avunu/nix-devops
           source: ${{ inputs.frappe-nix-repo }}
           override: ${{ inputs.frappe-nix-override }}
           working-directory: ${{ runner.temp }}/integration

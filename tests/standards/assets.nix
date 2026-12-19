@@ -65,8 +65,8 @@ let
   frappeNix =
     (import ../../lib/standards/outputs.nix {
       inherit pkgs;
-      base = inputs.devops-nix.lib;
-      coreRev = inputs.devops-nix.rev or null;
+      base = inputs.nix-devops.lib;
+      coreRev = inputs.nix-devops.rev or null;
     }).tools.frappe-nix;
   spaApp = ../fixtures/spa-app;
   template = ../../py/frappe_nix_tools/frappe_nix_tools/data/templates/scripts/vite-register.mjs;
@@ -79,7 +79,7 @@ let
     dirs:
     map (t: t.key) (
       nodeTargets.discover {
-        base = inputs.devops-nix.lib;
+        base = inputs.nix-devops.lib;
         names = [ "docs_app" ];
         appSrcOf = app: docsApps + "/${app}";
         excludes = nodeTargets.appExcludes {

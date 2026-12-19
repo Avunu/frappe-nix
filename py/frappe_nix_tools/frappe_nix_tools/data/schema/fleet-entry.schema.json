@@ -2,6 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Avunu/frappe-nix/schema/fleet-entry.schema.json",
   "title": "A fleet.json app",
-  "$comment": "standards-core's name for one fleet entry (devops-nix standards/DESIGN.md §4.1): fleet.schema.json's app, by reference.",
+  "$comment": "standards-core's name for one fleet entry (nix-devops standards/DESIGN.md §4.1): fleet.schema.json's app, by reference.",
   "$ref": "fleet.schema.json#/$defs/app"
 }

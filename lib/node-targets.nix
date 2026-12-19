@@ -16,7 +16,7 @@
 # builds); anything the consumer excludes by "app/subdir" key — including,
 # in app mode, each of `frappe-nix.app.excludeNodeTargets` (appExcludes).
 #
-# The layout is devops-nix's lib.node.candidates, which states it as data
+# The layout is nix-devops's lib.node.candidates, which states it as data
 # (levels, lockFrom, lockFiles, skip, submodules, exclude); this file only
 # says what frappe-nix's layout is. The dev-shell tool finds the same
 # candidates with python/node.py's candidates, the same function in Python
@@ -32,7 +32,7 @@
   # discoveries leave them out.
   appExcludes = { app, dirs }: map (dir: "${app}/${dir}") dirs;
 
-  # base:     devops-nix's lib (lib.node.candidates)
+  # base:     nix-devops's lib (lib.node.candidates)
   # names:    ordered app directory names
   # appSrcOf: app -> path to that app's bytes
   # excludes: "app/subdir" keys to leave out

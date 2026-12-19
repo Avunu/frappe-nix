@@ -53,7 +53,7 @@ prek run --all-files      # the hooks CI's lint job runs
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/), as `committed.toml` defines them. See [Repository layout](docs/reference/layout.md) for where things live and what CI runs.
 
-**Renamed and removed options.** A renamed option is `lib.mkRenamedOptionModule`, which warns and keeps working. About three months later it becomes `lib.mkRemovedOptionModule`, which refuses the old name with a message naming its replacement. Both work as they do in nixpkgs, in the NixOS module, in its `sites.<name>` submodule and in the development shell's `perSystem`, which each declare `assertions` and `warnings` for them. `tests/removed.nix` covers each one. Profile and `[tool.frappe-nix]` keys are not Nix options: devops-nix's standards-core renames and removes those through its `Modules.renamed` and `Modules.removed` tables.
+**Renamed and removed options.** A renamed option is `lib.mkRenamedOptionModule`, which warns and keeps working. About three months later it becomes `lib.mkRemovedOptionModule`, which refuses the old name with a message naming its replacement. Both work as they do in nixpkgs, in the NixOS module, in its `sites.<name>` submodule and in the development shell's `perSystem`, which each declare `assertions` and `warnings` for them. `tests/removed.nix` covers each one. Profile and `[tool.frappe-nix]` keys are not Nix options: nix-devops's standards-core renames and removes those through its `Modules.renamed` and `Modules.removed` tables.
 
 ## License
 

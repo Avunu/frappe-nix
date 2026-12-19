@@ -5,7 +5,7 @@ version: 2
 # release; `chore(deps)` for frappe-nix's own dev environment, which releases nothing.
 #
 # Every ecosystem waits seven days after a release before proposing it
-# (devops-nix docs/conventions.md, Dependabot), so a version that is
+# (nix-devops docs/conventions.md, Dependabot), so a version that is
 # pulled or patched within the week never reaches a pull request. Security
 # updates are not held back.
 #
@@ -20,7 +20,7 @@ version: 2
 # substitutes the @PLACEHOLDER@ tokens (`override-dependencies = @OVERRIDES@`), so a
 # uv/pip updater would only error. The generated bench gets its own uv.lock, which the
 # project owner updates with `uv lock`. Nor is py/frappe_nix_tools/uv.lock: should an entry
-# ever cover it, it must ignore standards-core, which moves with every other devops-nix pin
+# ever cover it, it must ignore standards-core, which moves with every other nix-devops pin
 # (`nix run .#bump-base`), never on its own.
 updates:
   # Nix flake inputs — nixpkgs, flake-parts, devenv, nix2container, pyproject-nix,
@@ -41,11 +41,11 @@ updates:
       default-days: 7
     commit-message:
       prefix: "fix(deps)"
-    # devops-nix is standards-core too: its lock node moves with frappe-nix-tools'
+    # nix-devops is standards-core too: its lock node moves with frappe-nix-tools'
     # standards-core URL and the actions' SHAs, all at once (`nix run .#bump-base`;
     # checks.standards-core-pins fails a lone bump).
     ignore:
-      - dependency-name: devops-nix
+      - dependency-name: nix-devops
     groups:
       nix:
         patterns: ["*"]
@@ -110,7 +110,7 @@ updates:
         patterns: ["*"]
 
   # GitHub Actions used by the workflows in .github/workflows. Never auto-merged (above).
-  # devops-nix's actions and reusable workflows move with its other pins
+  # nix-devops's actions and reusable workflows move with its other pins
   # (`nix run .#bump-base`).
   - package-ecosystem: github-actions
     directory: /
@@ -121,7 +121,7 @@ updates:
     commit-message:
       prefix: "fix(deps)"
     ignore:
-      - dependency-name: "Avunu/devops-nix*"
+      - dependency-name: "Avunu/nix-devops*"
     groups:
       github-actions:
         patterns: ["*"]

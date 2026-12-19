@@ -2,7 +2,7 @@
 #
 # Every other tests/standards/<area>.nix is a function of
 # { pkgs, lib, self, inputs, frappeNixTools, checks } (take `...`) returning an
-# attrset of checks, each registered with `checks` (devops-nix's
+# attrset of checks, each registered with `checks` (nix-devops's
 # lib.checks.mk, so its derivation is frappe-nix-standards-<x>-check), and
 # its owner adds it without editing this file or flake.nix. They are merged
 # into the flake's `checks`, plus `standards-all`, a linkFarm of all of them,
@@ -30,17 +30,17 @@ let
       self
       inputs
       ;
-    # devops-nix's helper, which names each check
-    # frappe-nix-<x>-check (devops-nix docs/conventions.md, Tests).
-    checks = inputs.devops-nix.lib.checks.mk {
+    # nix-devops's helper, which names each check
+    # frappe-nix-<x>-check (nix-devops docs/conventions.md, Tests).
+    checks = inputs.nix-devops.lib.checks.mk {
       inherit pkgs;
       product = "frappe-nix";
     };
     inherit
       (import ../../lib/standards/outputs.nix {
         inherit pkgs;
-        base = inputs.devops-nix.lib;
-        coreRev = inputs.devops-nix.rev or null;
+        base = inputs.nix-devops.lib;
+        coreRev = inputs.nix-devops.rev or null;
       })
       frappeNixTools
       ;

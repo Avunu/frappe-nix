@@ -12,9 +12,9 @@
 #
 # Every image carries the OCI labels, the ones that serve HTTP have a
 # HEALTHCHECK, and they run as frappe (uid/gid 1000) unless
-# containers.nonRoot is false (devops-nix docs/conventions.md, Images).
+# containers.nonRoot is false (nix-devops docs/conventions.md, Images).
 # Those parts, with the image names, /etc/passwd and the writable
-# directories, are devops-nix's lib.containers; the entrypoints, the
+# directories, are nix-devops's lib.containers; the entrypoints, the
 # probes and what each image holds are frappe-nix's. The outputs are
 # container-<role>; the role-named outputs they replaced went in 2.0.0.
 { inputs, ... }:
@@ -36,8 +36,8 @@
         nodejs = builtBench.passthru.nodejs;
         appsPath = builtBench.passthru.appsPath "${builtBench}/bench";
 
-        # wkhtmltopdf: devops-nix's pdfkiln, a drop-in that renders with Chromium.
-        pdfkiln = inputs.devops-nix.packages.${pkgs.stdenv.hostPlatform.system}.pdfkiln;
+        # wkhtmltopdf: nix-devops's pdfkiln, a drop-in that renders with Chromium.
+        pdfkiln = inputs.nix-devops.packages.${pkgs.stdenv.hostPlatform.system}.pdfkiln;
 
         containerRuntimeDeps =
           with pkgs;
@@ -105,8 +105,8 @@
           "LD_LIBRARY_PATH=${libraryPath}"
         ]
         # BLAS and OpenMP pools at one thread, as the NixOS units have them
-        # (devops-nix's lib.python.threadCaps).
-        ++ lib.mapAttrsToList (name: value: "${name}=${value}") inputs.devops-nix.lib.python.threadCaps;
+        # (nix-devops's lib.python.threadCaps).
+        ++ lib.mapAttrsToList (name: value: "${name}=${value}") inputs.nix-devops.lib.python.threadCaps;
 
         # Config-synthesis entrypoint, mirroring frappe-init-<site> from nixos.nix.
         # Reads site params from env vars, merges secrets from /secrets/, writes
@@ -268,7 +268,7 @@
 
         prefix = cfg.name;
 
-        # The image parts frappe-nix shares with odoo-nix (devops-nix's
+        # The image parts frappe-nix shares with odoo-nix (nix-devops's
         # lib.containers).
         #
         # Images are <name>/<role>, and containers.registry prefixes that:
@@ -285,7 +285,7 @@
         # containers.labels overrides any of them, for a bench that labels its
         # images with its own repository and version.
         home = "/home/frappe";
-        containers = inputs.devops-nix.lib.containers.mk {
+        containers = inputs.nix-devops.lib.containers.mk {
           inherit pkgs home;
           label = "frappe-nix";
           inherit (cfg) name;

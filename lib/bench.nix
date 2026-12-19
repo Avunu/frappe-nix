@@ -17,7 +17,7 @@
   prodPythonEnv,
   workspaceRoot,
   nodejs,
-  # devops-nix's lib: lib.node, the JavaScript targets both products
+  # nix-devops's lib: lib.node, the JavaScript targets both products
   # share (its docs/conventions.md, JavaScript) — the yarn.lock reader, and
   # the whole install for an app whose lockfile is pnpm's.
   base,
@@ -25,7 +25,7 @@
   # reads a pnpm-lock.yaml with. Only a pnpm app needs it.
   pnpm2nix ? null,
   # The interpreter prodPythonEnv is built on, as passthru.python: the NixOS
-  # module runs its migrate flow (devops-nix's, stdlib only) on it, so
+  # module runs its migrate flow (nix-devops's, stdlib only) on it, so
   # the flow adds no second interpreter to the closure.
   python ? null,
   # "app/subdir" keys of nested frontends to leave out entirely: no lock, no
@@ -252,7 +252,7 @@ let
     if t.subdir != null || isPnpm t || !(hasUpstreamLock t) || isForced t then
       [ ]
     else
-      # devops-nix's expandWorkspaces, the rule yarn applies: the directories the
+      # nix-devops's expandWorkspaces, the rule yarn applies: the directories the
       # patterns match that have a package.json. A submodule that is not checked
       # out has none, and yarn passes over it, so the install does too.
       lib.filter (m: !(lib.elem "${t.app}/${m}" nodeNestedFrontendExcludes)) (
@@ -623,7 +623,7 @@ let
               # by unlinking the member from the read-only mirror (EACCES). So
               # the archive would depend on the store's state, not the commit:
               # pack every file as itself, as prefetch-yarn-deps' fresh clone
-              # does. Upstream: devops-nix lib/node/yarn-lock.nix.
+              # does. Upstream: nix-devops lib/node/yarn-lock.nix.
               pkgs = pkgs // {
                 runCommand = name: env: pkgs.runCommand name (env // { TAR_OPTIONS = "--hard-dereference"; });
               };
