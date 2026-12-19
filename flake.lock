@@ -57,11 +57,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796989188,
-        "narHash": "sha256-GXLmgvL+q1HcOgZ0b92wYxSNJJbY7z+E5nJaZRQ1ksY=",
+        "lastModified": 1797016224,
+        "narHash": "sha256-iSfmddTL+yexVzC8dr8nr2PpEj3HsCHmKoNv5apdp9w=",
         "owner": "cachix",
         "repo": "devenv",
-        "rev": "228d42243057648c20f75ce14b8b73ec2368f96c",
+        "rev": "563b0114e4a99c7f317d6611024d9ae6b4544732",
         "type": "github"
       },
       "original": {
@@ -476,11 +476,11 @@
     "pilot": {
       "flake": false,
       "locked": {
-        "lastModified": 1797000748,
-        "narHash": "sha256-dB43nReMIU8Fc6zrnWx3mTZkA+9wb9iWoVAZlTimn6c=",
+        "lastModified": 1797071283,
+        "narHash": "sha256-M49C9NpzNsQ4p9mn8aCQg19xFfQmsBDGeHZBlTS9Mew=",
         "owner": "frappe",
         "repo": "pilot",
-        "rev": "2c6e01b0988299a6f7b7baf526a6051d2433a923",
+        "rev": "b3b1a0a8dbd74be34d2b40221745cf71624d63c8",
         "type": "github"
       },
       "original": {
