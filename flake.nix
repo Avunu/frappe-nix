@@ -260,7 +260,7 @@
                   root="$(git rev-parse --show-toplevel)"
                   exec ${
                     pkgs.python3.withPackages (_: [ (inputs.nix-devops.lib.standards.package { inherit pkgs; }) ])
-                  }/bin/python -m standards_core.testing.pins --root "$root" --owner Avunu --input nix-devops "$@"
+                  }/bin/python -m standards_core.testing.pins --root "$root" --owner Avunu "$@"
                 '';
               }
             );

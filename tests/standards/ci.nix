@@ -366,8 +366,10 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # and `diff`, read at 7af5d1b. ce60b98 (1.16.0) leaves both workflows byte-identical to
         # 7af5d1b's, and neither uses an action under .github/actions, read at ce60b98. c833456
         # (1.17.0) leaves both byte-identical to ce60b98's: its only changed actions are
-        # standards-release-ff's, which neither workflow uses, read at c833456.
-        HOSTED_PINS = {"c833456d7c2e7eaee50bd76a41b3143d865a8149"}
+        # standards-release-ff's, which neither workflow uses, read at c833456. dd62474
+        # (1.18.0) changes both only in a comment (the repository's new name), and they still
+        # use no action under .github/actions, read at dd62474.
+        HOSTED_PINS = {"dd62474cbbc6c38f528fbd97975226d65bf7ea52"}
         key_pins = set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             for name, job in yaml.safe_load(open(path))["jobs"].items():

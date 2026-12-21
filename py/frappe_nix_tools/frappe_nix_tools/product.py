@@ -101,7 +101,6 @@ ENGINE = Engine(
 	version_file="version.txt",
 	# `repo audit`'s pinned tool runs: frappe-nix-tools' own interpreter (lib/standards/package.nix).
 	tool_python="3.14",
-	base_input="nix-devops",
 	rollout_workflow=".github/workflows/rollout.yml",
 )
 

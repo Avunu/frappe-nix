@@ -108,7 +108,7 @@ jobs:
 
       # `frappe-nix policy --pr`, from the event (nix-devops's standards-pr-policy).
       - name: frappe-nix policy --pr
-        uses: Avunu/nix-devops/.github/actions/standards-pr-policy@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-pr-policy@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
         with:
           cli: frappe-nix
           integration: ${{ inputs.integration-branch }}
