@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.1.1](https://github.com/Avunu/frappe-nix/compare/v3.1.0...v3.1.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** bump https://github.com/astral-sh/uv-pre-commit ([#399](https://github.com/Avunu/frappe-nix/issues/399)) ([1c94678](https://github.com/Avunu/frappe-nix/commit/1c9467883d62f7fe40a25112a1cc786828ff5298))
+* **deps:** bump the nix group with 2 updates ([#400](https://github.com/Avunu/frappe-nix/issues/400)) ([7761f0b](https://github.com/Avunu/frappe-nix/commit/7761f0b70681e80f0521d1b007392eef24b643f0))
+* **node:** link node_modules to the bench's real apps path when an app is a symlink ([#403](https://github.com/Avunu/frappe-nix/issues/403)) ([072b916](https://github.com/Avunu/frappe-nix/commit/072b91664b5fb3495eea8cfc9475539b4ec8bea4))
+
 ## [3.1.0](https://github.com/Avunu/frappe-nix/compare/v3.0.0...v3.1.0) (2026-12-18)
 
 
