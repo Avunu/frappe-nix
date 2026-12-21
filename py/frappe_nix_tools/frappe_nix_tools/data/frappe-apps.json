@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14",
+ "generated": "2026-12-21",
  "sources": [
   "github.com/frappe/marketplace",
   "github.com/frappe"
@@ -14,7 +14,7 @@
    "categories": [
     "Extension"
    ],
-   "stars": 0,
+   "stars": 3,
    "website": "https://github.com/norelinorth/norelinorth_ai_advanced_compliance",
    "documentation": "https://github.com/norelinorth/norelinorth_ai_advanced_compliance#readme",
    "logo": "https://cloud.frappe.io/files/generated_image_2bf7da8f-1eda-48f4-97fb-e796e36cd586.webp",
@@ -82,7 +82,7 @@
    "description": "Frappe - Frappe Mobile App, you can develop a high-performance Mobile application tailored to your requirements using Frappe.",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 20,
    "website": "https://appetech.io/appe-mobile-app",
    "documentation": "https://appetech.io/docs/appe",
    "logo": "https://cloud.frappe.io/files/A (4).webp",
@@ -134,6 +134,194 @@
    "branches": []
   },
   {
+   "name": "atlas",
+   "repo": "frappe/atlas",
+   "title": "Atlas",
+   "description": "Virtual machine management for Frappe Cloud",
+   "category": "Developer Tools",
+   "categories": [
+    "Infrastructure",
+    "Official"
+   ],
+   "stars": 41,
+   "website": "https://github.com/frappe/atlas",
+   "documentation": "https://frappe.github.io/atlas/",
+   "logo": "https://raw.githubusercontent.com/frappe/atlas/develop/.github/assets/logo.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.4.14",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.13",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.12",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.11",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.10",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.9",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.8",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.7",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.6",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.4",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.3",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.2",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.1",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.0",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.3.11",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.3.10",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.3.9",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.3.8",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.3.7",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.3.6",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.3.5",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.3.4",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.3.3",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.0.1",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "develop",
+   "branches": []
+  },
+  {
    "name": "banking",
    "repo": "alyf-de/banking",
    "title": "Banking",
@@ -142,7 +330,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 117,
    "website": "https://www.alyf.de/bank-integration",
    "documentation": "https://github.com/alyf-de/banking",
    "logo": "https://cloud.frappe.io/files/logo_1024.png",
@@ -183,7 +371,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 23,
    "website": null,
    "documentation": null,
    "logo": "https://cloud.frappe.io/files/Biometric.webp",
@@ -209,7 +397,7 @@
    "categories": [
     "Security"
    ],
-   "stars": 1,
+   "stars": 2,
    "website": "https://iamimmanuelraj.github.io/block_administrator/",
    "documentation": "https://github.com/iamimmanuelraj/block_administrator/blob/develop/README.md",
    "logo": "https://raw.githubusercontent.com/iamimmanuelraj/block_administrator/develop/assets/logo.svg",
@@ -254,7 +442,7 @@
     "Website",
     "Official"
    ],
-   "stars": 0,
+   "stars": 23,
    "website": "https://www.github.com/frappe/blog",
    "documentation": "https://www.github.com/frappe/blog",
    "logo": "https://cloud.frappe.io/files/blog.png",
@@ -292,7 +480,7 @@
     "Website",
     "Official"
    ],
-   "stars": 2045,
+   "stars": 2529,
    "website": "https://frappe.io/builder",
    "documentation": "https://docs.frappe.io/builder",
    "logo": "https://cloud.frappe.io/files/builder_logo_hd.png",
@@ -402,7 +590,7 @@
    "categories": [
     "Utility"
    ],
-   "stars": 0,
+   "stars": 3,
    "website": "https://github.com/invento-software-limited/bulk_import_export_template/blob/develop/README.md",
    "documentation": "https://github.com/invento-software-limited/bulk_import_export_template/blob/develop/README.md",
    "logo": "https://cloud.frappe.io/files/6DE3A53C-A0D4-4E8A-BEB5-CEECB75CF5C2.webp",
@@ -447,7 +635,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 3,
    "website": "https://navari.co.ke/",
    "documentation": "https://docs.navari.co.ke/burundi-compliance/getting-started/introduction",
    "logo": "https://cloud.frappe.io/files/Burundi_compliance-650x650-final2cb511.webp",
@@ -491,7 +679,7 @@
     "Events",
     "Business"
    ],
-   "stars": 0,
+   "stars": 93,
    "website": "https://buzz.events",
    "documentation": "https://docs.bwh.tech/buzz",
    "logo": "https://buzz.events/files/buzz-logo.png",
@@ -522,7 +710,7 @@
     "Integrations",
     "Payments"
    ],
-   "stars": 0,
+   "stars": 6,
    "website": "https://github.com/bwhtech/bwh_payments",
    "documentation": "https://docs.bwh.tech/bwh-payments/get-started/overview",
    "logo": "https://raw.githubusercontent.com/bwhtech/bwh_payments/develop/bwh_payments/public/images/bwh_payments.svg",
@@ -549,7 +737,7 @@
     "Integrations",
     "E-Commerce"
    ],
-   "stars": 0,
+   "stars": 4,
    "website": "https://github.com/bwhtech/bwh_shipping",
    "documentation": "https://docs.bwh.tech/bwh-shipping/get-started/overview",
    "logo": "https://raw.githubusercontent.com/bwhtech/bwh_shipping/develop/bwh_shipping/public/images/bwh_shipping.svg",
@@ -577,7 +765,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 133,
    "website": "https://deliverydevs.com/",
    "documentation": "https://github.com/DeliveryDevs-ERP/Cargo-Management/blob/main/README.md",
    "logo": "https://cloud.frappe.io/files/CargoManagementLogo.webp",
@@ -619,7 +807,7 @@
    "categories": [
     "Accounting"
    ],
-   "stars": 0,
+   "stars": 39,
    "website": "https://agritheory.com/",
    "documentation": "https://agritheory.com/documentation/check_run/",
    "logo": "https://cloud.frappe.io/files/check_run.svg",
@@ -664,12 +852,19 @@
     "Church",
     "Non-Profit"
    ],
-   "stars": 0,
+   "stars": 36,
    "website": "https://churchit.app",
    "documentation": "https://churchit.app",
    "logo": "https://raw.githubusercontent.com/meichthys/churchit/version-16/churchit/public/icons/pwa/icon-512.png",
    "listed": true,
    "releases": [
+    {
+     "version": "0.9.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.35.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "0.8.0",
      "branch": "version-16",
@@ -761,12 +956,42 @@
     "E-Commerce",
     "Business"
    ],
-   "stars": 0,
+   "stars": 79,
    "website": "https://github.com/bwhtech/commera",
    "documentation": "https://docs.bwh.tech/commera",
    "logo": "https://raw.githubusercontent.com/bwhtech/commera/develop/commera/public/images/commera.svg",
    "listed": true,
    "releases": [
+    {
+     "version": "16.0.0-rc.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.62.0,<18.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<18.0.0",
+      "builder": ">=1.0.0.dev0,<2.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "16.0.0-beta.11",
+     "branch": "version-16",
+     "frappe_core": ">=16.62.0,<18.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<18.0.0",
+      "builder": ">=1.40.0,<2.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "16.0.0-beta.10",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<18.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<18.0.0",
+      "builder": ">=1.40.0,<2.0.0"
+     },
+     "channel": "stable"
+    },
     {
      "version": "16.0.0-beta.9",
      "branch": "version-16",
@@ -792,7 +1017,7 @@
    "categories": [
     "Utilities"
    ],
-   "stars": 0,
+   "stars": 10,
    "website": "https://invento-software-limited.github.io/Company-Global-Filter/",
    "documentation": "https://invento-software-limited.github.io/Company-Global-Filter/",
    "logo": "https://cloud.frappe.io/files/logo-cgf-removebg-preview.webp",
@@ -824,12 +1049,26 @@
     "Featured",
     "Official"
    ],
-   "stars": 2819,
+   "stars": 4129,
    "website": "https://frappe.io/crm",
    "documentation": "https://docs.frappe.io/crm",
    "logo": "https://cloud.frappe.io/files/FrappeCRM.png",
    "listed": true,
    "releases": [
+    {
+     "version": "16.10.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "16.9.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "16.8.0",
      "branch": "version-16",
@@ -960,7 +1199,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 63,
    "website": "https://navari.co.ke/",
    "documentation": "https://github.com/navariltd/navari_csf_ke",
    "logo": "https://cloud.frappe.io/files/NewNLLogo3.webp",
@@ -1013,7 +1252,7 @@
    "categories": [
     "Localization"
    ],
-   "stars": 0,
+   "stars": 7,
    "website": "https://aakvatech.com",
    "documentation": "https://docs.aakvaerp.com/csf_tz",
    "logo": "https://cloud.frappe.io/files/proudly_tanzanian.webp",
@@ -1050,7 +1289,7 @@
    "description": "Allows you to easily duplicate roles with all their permissions, user permissions, and settings.",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 24,
    "website": "https://teambackoffice.com/",
    "documentation": "https://github.com/tbocloud/duplicate?tab=readme-ov-file#easy-duplicate-role",
    "logo": "https://cloud.frappe.io/files/dc.webp",
@@ -1074,7 +1313,7 @@
    "description": "DSC digital signing for Frappe & ERPNext — sign PDFs with a hardware DSC USB token, PAdES-compliant, with a rules engine and audit trail",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 4,
    "website": "https://www.finstein.ai/",
    "documentation": "https://github.com/Ranganathanfinstien/Frappe-DSC/blob/develop/README.md",
    "logo": "https://cloud.frappe.io/files/esign logo.webp",
@@ -1101,7 +1340,7 @@
     "Extension",
     "Productivity"
    ],
-   "stars": 0,
+   "stars": 4,
    "website": "https://github.com/ahmedyousef96/erpnext_easy_cash?tab=readme-ov-file",
    "documentation": "https://github.com/ahmedyousef96/erpnext_easy_cash?tab=readme-ov-file",
    "logo": "https://cloud.frappe.io/files/logo (2).webp",
@@ -1121,6 +1360,36 @@
    "branches": []
   },
   {
+   "name": "easypost_shipping",
+   "repo": "UnifyXperts/EasyPost_Shipping",
+   "title": "EasyPost Shipping",
+   "description": "Compare carrier rates, buy labels and track parcels from ERPNext, with EasyPost",
+   "category": "Integrations",
+   "categories": [
+    "Integrations"
+   ],
+   "stars": 0,
+   "website": "https://github.com/UnifyXperts/EasyPost_Shipping",
+   "documentation": "https://github.com/UnifyXperts/EasyPost_Shipping/wiki",
+   "logo": "https://raw.githubusercontent.com/UnifyXperts/EasyPost_Shipping/version-16/easypost_shipping/public/images/logo.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.2.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "ecommerce_integrations",
    "repo": "frappe/ecommerce_integrations",
    "title": "Ecommerce Integrations",
@@ -1130,7 +1399,7 @@
     "E-Commerce",
     "Official"
    ],
-   "stars": 185,
+   "stars": 219,
    "website": "https://github.com/frappe/ecommerce_integrations",
    "documentation": "https://docs.erpnext.com/docs/v13/user/manual/en/erpnext_integration#e-commerce-integration",
    "logo": "https://cloud.frappe.io/files/ERPNext - Ecommerce Integrations.png",
@@ -1189,7 +1458,7 @@
     "Extension",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 9,
    "website": "https://prilk.com",
    "documentation": "https://github.com/prilk-consulting/edocument/blob/develop/README.md",
    "logo": "https://cloud.frappe.io/files/default.webp",
@@ -1238,7 +1507,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 536,
+   "stars": 729,
    "website": "https://frappe.io/education",
    "documentation": "https://docs.frappe.io/erpnext/user/manual/en/education",
    "logo": "https://cloud.frappe.io/files/education.svg",
@@ -1274,7 +1543,7 @@
     "Integrations",
     "Official"
    ],
-   "stars": 0,
+   "stars": 11,
    "website": "https://github.com/frappe/ekyc_india",
    "documentation": "https://github.com/frappe/ekyc_india/blob/develop/README.md",
    "logo": "https://raw.githubusercontent.com/frappe/ekyc_india/develop/ekyc_india/public/images/ekyc_india.svg",
@@ -1304,7 +1573,7 @@
     "Communication",
     "Official"
    ],
-   "stars": 0,
+   "stars": 34,
    "website": "https://github.com/frappe/email_delivery_service",
    "documentation": "https://github.com/frappe/email_delivery_service",
    "logo": "https://cloud.frappe.io/files/email-delivery-service (1).png",
@@ -1330,7 +1599,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 2,
    "website": "https://github.com/NEW-MTC-ERP/email-reminder",
    "documentation": "https://github.com/NEW-MTC-ERP/email-reminder",
    "logo": "https://cloud.frappe.io/files/3S logo300.300.png",
@@ -1356,7 +1625,7 @@
    "categories": [
     "Business"
    ],
-   "stars": 0,
+   "stars": 9,
    "website": "https://invento.com.bd/epcforge-erpnext-boq-project-control/",
    "documentation": "https://invento-software-limited.github.io/epcforge/",
    "logo": "https://cloud.frappe.io/files/epcforge-icon-contrast.webp",
@@ -1387,7 +1656,7 @@
     "Extension",
     "Official"
    ],
-   "stars": 0,
+   "stars": 23,
    "website": "https://www.github.com/frappe/eps",
    "documentation": "https://www.github.com/frappe/eps",
    "logo": "https://cloud.frappe.io/files/eps_logo.webp",
@@ -1418,7 +1687,7 @@
     "Featured",
     "Official"
    ],
-   "stars": 35439,
+   "stars": 42155,
    "website": "https://frappe.io/erpnext",
    "documentation": "https://docs.frappe.io/erpnext",
    "logo": "https://cloud.frappe.io/files/erpnext-blue.png",
@@ -1430,6 +1699,13 @@
      "frappe_core": ">=17.0.0-dev,<18.0.0",
      "dependencies": {},
      "channel": "nightly"
+    },
+    {
+     "version": "16.64.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.60.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
     },
     {
      "version": "16.63.0",
@@ -1507,7 +1783,7 @@
    "categories": [
     "Localization"
    ],
-   "stars": 0,
+   "stars": 23,
    "website": "https://arus.au/arus-services-erpnext#customapps",
    "documentation": "https://github.com/Arus-Info/ERPNext-Australian-Localisation/blob/main/README.md",
    "logo": "https://cloud.frappe.io/files/AU Localisation Logo 5.webp",
@@ -1547,7 +1823,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 53,
    "website": "https://alyf.de",
    "documentation": "https://github.com/alyf-de/erpnext_datev/blob/version-14/README.md",
    "logo": "https://cloud.frappe.io/files/ALYF A (Mitte 2020).webp",
@@ -1590,7 +1866,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 8,
    "website": "https://app.beebtech.net",
    "documentation": "https://github.com/beebtech-net/erpnext_ec",
    "logo": "https://cloud.frappe.io/files/btlogo.png",
@@ -1617,7 +1893,7 @@
    "description": "ETA: Egyptian Tax Authority Full Integration, Egypt E-Invoice & Egypt E-Receipt",
    "category": "Compliance",
    "categories": [],
-   "stars": 0,
+   "stars": 28,
    "website": "https://axentor.co",
    "documentation": "https://docs.axentor.app/EG%20Compliance/Introduction",
    "logo": "https://cloud.frappe.io/files/EG Compliance Logo.webp",
@@ -1654,7 +1930,7 @@
    "categories": [
     "Localization"
    ],
-   "stars": 0,
+   "stars": 100,
    "website": "https://github.com/alyf-de/erpnext_germany",
    "documentation": "https://github.com/alyf-de/erpnext_germany",
    "logo": "https://cloud.frappe.io/files/ALYF A (Mitte 2020).webp",
@@ -1696,7 +1972,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 54,
    "website": "https://www.agiletechnica.com/",
    "documentation": "https://www.agiletechnica.com/erp-system/erpnext-indonesia-localization-module/",
    "logo": "https://cloud.frappe.io/files/625d11a.webp",
@@ -1731,7 +2007,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 21,
    "website": "https://tisinproblemas.com/mexico-compliance/introduccion",
    "documentation": "https://tisinproblemas.com/mexico-compliance/introduccion",
    "logo": "https://cloud.frappe.io/files/mexico_compliance.webp",
@@ -1791,7 +2067,7 @@
     "Compliance",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 4,
    "website": "https://envlab.tech/",
    "documentation": "https://github.com/envlab-tech/erpnext_portugal",
    "logo": "https://cloud.frappe.io/files/logo_dark_sqw.webp",
@@ -1881,7 +2157,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 12,
    "website": "https://www.solufyerp.com",
    "documentation": "https://github.com/Solufy-ERPNext-Apps/erpnext_s3_integration/blob/version-16/README.md",
    "logo": "https://cloud.frappe.io/files/Frappe-S3 Integration.webp",
@@ -1917,7 +2193,7 @@
     "Integrations",
     "Official"
    ],
-   "stars": 0,
+   "stars": 153,
    "website": "https://github.com/frappe/erpnext-shipping",
    "documentation": "https://docs.erpnext.com/docs/user/manual/en/erpnext_integration/erpnext_shipping",
    "logo": "https://cloud.frappe.io/files/shipping-logo-cropped.png",
@@ -1967,7 +2243,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 5,
    "website": "https://github.com/Rocket-Quack/erpnext_sumup",
    "documentation": "https://github.com/Rocket-Quack/erpnext_sumup",
    "logo": "https://cloud.frappe.io/files/SUMUP_INTEGRATION_APP_LOGO.webp",
@@ -2001,7 +2277,7 @@
    "description": "Empower your business with seamless, secure, and legally binding digital signatures.",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 12,
    "website": "https://dexciss.io",
    "documentation": "https://github.com/asoral/E-sign-App/blob/master/README.md",
    "logo": "https://cloud.frappe.io/files/e-sing.webp",
@@ -2032,7 +2308,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 110,
    "website": "https://github.com/alyf-de/eu_einvoice/",
    "documentation": "https://github.com/alyf-de/eu_einvoice/",
    "logo": "https://cloud.frappe.io/files/ALYF A (Mitte 2020).webp",
@@ -2083,7 +2359,7 @@
     "Accounting",
     "Business"
    ],
-   "stars": 0,
+   "stars": 1,
    "website": "https://invento.com.bd/import-export-lc-management-erpnext/",
    "documentation": "https://github.com/invento-software-limited/export-lc/blob/version-16/README.md",
    "logo": "https://cloud.frappe.io/files/export_lc_logo.webp",
@@ -2114,7 +2390,7 @@
     "Compliance",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 5,
    "website": "https://deliverydevs.com/",
    "documentation": "https://github.com/DeliveryDevs-ERP/Pakistan-Compliance/blob/version-16/README.md",
    "logo": "https://cloud.frappe.io/files/PakComplianceLogo.webp",
@@ -2150,7 +2426,7 @@
    "categories": [
     "Utility"
    ],
-   "stars": 0,
+   "stars": 3,
    "website": "https://wahni.io/",
    "documentation": "https://wahni-it.frappe.cloud/wiki/about",
    "logo": "https://cloud.frappe.io/files/FCSM-Cropped.webp",
@@ -2179,7 +2455,7 @@
    "categories": [
     "Themes"
    ],
-   "stars": 0,
+   "stars": 3,
    "website": "https://github.com/Darwin-DJR-Finstein/Fintheme-and-sounds.git",
    "documentation": "https://github.com/Darwin-DJR-Finstein/Fintheme-and-sounds/blob/main/README.md",
    "logo": "https://cloud.frappe.io/files/ChatGPT Image May 15, 2026, 01_57_16 PM.webp",
@@ -2215,7 +2491,7 @@
     "Extension",
     "Utilities"
    ],
-   "stars": 0,
+   "stars": 44,
    "website": "https://studios.buildwithhussain.com/forms_pro",
    "documentation": "https://studios.buildwithhussain.com/forms-pro/getting-started",
    "logo": "https://cloud.frappe.io/files/logo_300.webp",
@@ -2250,7 +2526,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 93,
    "website": "https://rtcamp.com/erpnext/",
    "documentation": "https://github.com/rtCamp/frappe-appointment/wiki",
    "logo": "https://cloud.frappe.io/files/8CAB6793-D424-4B86-9B44-34DE75823718.webp",
@@ -2292,7 +2568,7 @@
    "categories": [
     "AI"
    ],
-   "stars": 0,
+   "stars": 343,
    "website": "https://promantia.in/",
    "documentation": "https://docs.assistantcore.cloud",
    "logo": "https://cloud.frappe.io/files/FAC-Resized.webp",
@@ -2333,7 +2609,7 @@
     "Accounting",
     "Official"
    ],
-   "stars": 0,
+   "stars": 105,
    "website": "https://frappe.io/books",
    "documentation": "https://docs.frappe.io/books",
    "logo": "https://raw.githubusercontent.com/frappe/frappe-books/develop/frappe_books/public/pwa/icon-512.png",
@@ -2345,6 +2621,20 @@
      "frappe_core": ">=17.0.0-dev,<18.0.0",
      "dependencies": {},
      "channel": "nightly"
+    },
+    {
+     "version": "16.3.2",
+     "branch": "version-16",
+     "frappe_core": ">=16.56.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "16.3.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.56.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
     },
     {
      "version": "16.3.0",
@@ -2375,7 +2665,7 @@
    "categories": [
     "Developer"
    ],
-   "stars": 0,
+   "stars": 13,
    "website": "https://github.com/abdo-host/frappe_config_pack",
    "documentation": "https://github.com/abdo-host/frappe_config_pack#readme",
    "logo": "https://raw.githubusercontent.com/abdo-host/frappe_config_pack/58552edbebbbb4fb0cf97b7b50a269c2a3f26c8f/frappe_config_pack/public/images/marketplace-logo.png",
@@ -2401,7 +2691,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 2656,
+   "stars": 2664,
    "website": "https://frappe.github.io/frappe_docker/",
    "documentation": "",
    "logo": "",
@@ -2421,7 +2711,7 @@
    "categories": [
     "Utility"
    ],
-   "stars": 0,
+   "stars": 5,
    "website": "https://github.com/manavmandli/frappe_file_merge.git",
    "documentation": "https://github.com/manavmandli/frappe_file_merge.git",
    "logo": "https://cloud.frappe.io/files/ChatGPT Image Apr 19, 2026, 04_35_06 PM.webp",
@@ -2464,7 +2754,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 4,
+   "stars": 12,
    "website": "https://github.com/Bizmap-Technologies-Pvt-Ltd/frappe_microsoft365",
    "documentation": "https://github.com/Bizmap-Technologies-Pvt-Ltd/frappe_microsoft365/blob/main/README.md",
    "logo": "https://raw.githubusercontent.com/Bizmap-Technologies-Pvt-Ltd/frappe_microsoft365/main/.github/logo-transparent.png",
@@ -2494,7 +2784,7 @@
     "Integrations",
     "Payments"
    ],
-   "stars": 0,
+   "stars": 28,
    "website": "https://navari.co.ke/",
    "documentation": "https://github.com/navariltd/frappe-mpsa-payments.git",
    "logo": "https://cloud.frappe.io/files/mobile_money_transfer_green_sq_bg.webp",
@@ -2523,7 +2813,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 4,
    "website": "https://github.com/dhwani-ris/frappe_msg91_integration",
    "documentation": "https://github.com/dhwani-ris/frappe_msg91_integration",
    "logo": "https://cloud.frappe.io/files/images_imresizer.webp",
@@ -2550,7 +2840,7 @@
     "AI",
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 14,
    "website": null,
    "documentation": "https://github.com/manavmandli/frappe_openai_integration.git",
    "logo": "https://cloud.frappe.io/files/ChatGPT Image May 26, 2025, 10_37_05 PM.webp",
@@ -2586,7 +2876,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 25,
    "website": "https://github.com/mymi14s/frappe_paystack",
    "documentation": "https://ghorz.com/blog/detail/paystack-payment-gateway-plugin-for-erpnext-and-frappe/",
    "logo": "https://cloud.frappe.io/files/1000525240.webp",
@@ -2625,6 +2915,42 @@
    "logo": "https://raw.githubusercontent.com/thinkspedia/frappe_psak_id/version-16/frappe_psak_id/public/images/psak-id-marketplace.svg",
    "listed": true,
    "releases": [
+    {
+     "version": "1.28.2",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.24.4",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.24.3",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.20.2",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
     {
      "version": "1.15.3",
      "branch": "version-16",
@@ -2677,7 +3003,7 @@
    "categories": [
     "Website"
    ],
-   "stars": 0,
+   "stars": 2,
    "website": "https://invento-software-limited.github.io/frappe_seo/",
    "documentation": "https://invento-software-limited.github.io/frappe_seo/",
    "logo": "https://cloud.frappe.io/files/seo_logo.webp",
@@ -2707,7 +3033,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 12,
    "website": "https://rtcamp.com/",
    "documentation": "https://github.com/rtCamp/frappe-slack-connector/wiki",
    "logo": "https://cloud.frappe.io/files/icon6be5cb.webp",
@@ -2750,7 +3076,7 @@
     "Integrations",
     "Payments"
    ],
-   "stars": 0,
+   "stars": 1,
    "website": "https://navari.co.ke/",
    "documentation": "https://github.com/navariltd/Frappe-Tingg-Payments?tab=readme-ov-file#Frappe-Tingg-Payments",
    "logo": "https://cloud.frappe.io/files/image(1).webp",
@@ -2795,7 +3121,7 @@
     "Communication",
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 500,
    "website": "https://whatomate.io",
    "documentation": "https://shridarpatil.github.io/frappe_whatsapp/",
    "logo": "https://cloud.frappe.io/files/frappewhatsapplogo.png",
@@ -2824,7 +3150,7 @@
     "AI",
     "Communication"
    ],
-   "stars": 0,
+   "stars": 72,
    "website": "https://whatomate.io",
    "documentation": "https://shridarpatil.github.io/frappe_whatsapp_chatbot/#/",
    "logo": "https://cloud.frappe.io/files/logo-squarecca260.webp",
@@ -2866,12 +3192,68 @@
     "Productivity",
     "Official"
    ],
-   "stars": 492,
+   "stars": 537,
    "website": "https://frappe.io/gameplan",
    "documentation": "https://github.com/frappe/gameplan",
    "logo": "https://cloud.frappe.io/files/tg_image_1025626910.jpeg",
    "listed": true,
    "releases": [
+    {
+     "version": "0.1.62",
+     "branch": "develop",
+     "frappe_core": ">=16.66.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.61",
+     "branch": "develop",
+     "frappe_core": ">=16.66.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.60",
+     "branch": "develop",
+     "frappe_core": ">=16.66.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.59",
+     "branch": "develop",
+     "frappe_core": ">=16.66.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.58",
+     "branch": "develop",
+     "frappe_core": ">=16.62.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.57",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.56",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "0.1.55",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "0.1.54",
      "branch": "develop",
@@ -3236,7 +3618,7 @@
     "Business",
     "Support"
    ],
-   "stars": 0,
+   "stars": 29,
    "website": "https://wahni.io",
    "documentation": "https://github.com/wahni-green/genie",
    "logo": "https://cloud.frappe.io/files/Wahni IT Logo.jpg",
@@ -3289,7 +3671,7 @@
    "description": "Its a Advanced Content Management System built on top of Frappe.",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 63,
    "website": "https://www.tridotstech.com",
    "documentation": null,
    "logo": "https://cloud.frappe.io/files/favicon (1).svg",
@@ -3317,7 +3699,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 501,
+   "stars": 567,
    "website": null,
    "documentation": null,
    "logo": "/logos/health.svg",
@@ -3369,7 +3751,7 @@
     "Support",
     "Official"
    ],
-   "stars": 3184,
+   "stars": 3546,
    "website": "https://frappe.io/helpdesk",
    "documentation": "https://docs.frappe.io/helpdesk",
    "logo": "https://cloud.frappe.io/files/helpdesk (1).png",
@@ -3473,7 +3855,7 @@
    "categories": [
     "Human Resources"
    ],
-   "stars": 0,
+   "stars": 61,
    "website": "https://phamos.eu",
    "documentation": "https://doku.phamos.eu/books/hr-addon",
    "logo": "https://cloud.frappe.io/files/phamos-sun.png",
@@ -3508,7 +3890,7 @@
     "Human Resources",
     "Official"
    ],
-   "stars": 8079,
+   "stars": 9260,
    "website": "https://frappe.io/hr",
    "documentation": "https://docs.frappe.io/hr",
    "logo": "https://cloud.frappe.io/files/Layer_1 (1).png",
@@ -3586,7 +3968,7 @@
     "Accounting",
     "Business"
    ],
-   "stars": 0,
+   "stars": 1,
    "website": "https://invento.com.bd/import-export-lc-management-erpnext/",
    "documentation": "https://github.com/invento-software-limited/import-lc/blob/version-16/README.md",
    "logo": "https://cloud.frappe.io/files/import_lc_logo.webp",
@@ -3618,7 +4000,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 294,
    "website": "https://indiacompliance.app/",
    "documentation": "https://docs.indiacompliance.app/",
    "logo": "https://cloud.frappe.io/files/icon_with_margin_bg.png",
@@ -3695,7 +4077,7 @@
     "Featured",
     "Official"
    ],
-   "stars": 946,
+   "stars": 1059,
    "website": "https://frappe.io/insights",
    "documentation": "https://docs.frappe.io/insights",
    "logo": "https://cloud.frappe.io/files/Layer_1InsightsLogoNew.svg",
@@ -3737,7 +4119,7 @@
    "categories": [
     "Utilities"
    ],
-   "stars": 0,
+   "stars": 100,
    "website": "https://phamos.eu/contact",
    "documentation": "https://doku.phamos.eu",
    "logo": "https://cloud.frappe.io/files/noun_management_3153821.svg",
@@ -3759,6 +4141,35 @@
    ]
   },
   {
+   "name": "jwt_bearer_auth",
+   "repo": "Avunu/jwt_bearer_auth",
+   "title": "JWT Bearer Authentication",
+   "description": "JWT single sign-on for Frappe via Cloudflare Access or another JWKS provider",
+   "category": "Integrations",
+   "categories": [
+    "Authentication",
+    "Security"
+   ],
+   "stars": 0,
+   "website": "https://avunu.net/open-source/jwt_bearer_auth/",
+   "documentation": "https://docs.avunu.net/jwt-bearer-auth/",
+   "logo": "https://raw.githubusercontent.com/Avunu/jwt_bearer_auth/version-16/jwt_bearer_auth/public/images/jwt_bearer_auth-logo.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "16.1.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "develop",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "kamra",
    "repo": "Kamra-PMS/kamra-pms",
    "title": "Kamra PMS",
@@ -3767,7 +4178,7 @@
    "categories": [
     "Hospitality"
    ],
-   "stars": 0,
+   "stars": 136,
    "website": "https://kamrapms.com",
    "documentation": "https://kamrapms.com/docs/",
    "logo": "https://raw.githubusercontent.com/Kamra-PMS/kamra-pms/main/branding/png/kamra-mark-512.png",
@@ -3806,7 +4217,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 26,
    "website": "https://navari.co.ke/",
    "documentation": "https://github.com/navariltd/kenya-compliance-via-slade/wiki",
    "logo": "https://cloud.frappe.io/files/taxca579e.webp",
@@ -3859,7 +4270,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 99,
    "website": "https://www.lavaloon.com/",
    "documentation": "https://lavaloon.com/wiki/E-INVOICE%20KSA%20(Zatca%20)",
    "logo": "https://cloud.frappe.io/files/LavaLoon.png",
@@ -3893,7 +4304,7 @@
     "Human Resources",
     "Utilities"
    ],
-   "stars": 0,
+   "stars": 4,
    "website": "https://erp-beratung.team/",
    "documentation": "https://github.com/kksoftwareag/leave-calendar",
    "logo": "https://cloud.frappe.io/files/OSR_bild_3C@10x.webp",
@@ -3936,7 +4347,7 @@
     "Extension",
     "Official"
    ],
-   "stars": 299,
+   "stars": 377,
    "website": "https://frappe.io/lending",
    "documentation": "https://docs.frappe.io/lending",
    "logo": "https://frappe.io/files/image4f3ff7.png",
@@ -3987,12 +4398,21 @@
     "Featured",
     "Official"
    ],
-   "stars": 2981,
+   "stars": 3487,
    "website": "https://frappe.io/learning",
    "documentation": "https://docs.frappe.io/learning",
    "logo": "https://cloud.frappe.io/files/learning.png",
    "listed": true,
    "releases": [
+    {
+     "version": "16.8.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "payments": ">=0.0.1,<17.0.0"
+     },
+     "channel": "stable"
+    },
     {
      "version": "16.7.0",
      "branch": "version-16",
@@ -4076,7 +4496,7 @@
     "Themes",
     "Website"
    ],
-   "stars": 0,
+   "stars": 3,
    "website": "https://thinkspedia.id",
    "documentation": "https://github.com/thinkspedia/login_studio#readme",
    "logo": "https://raw.githubusercontent.com/thinkspedia/login_studio/version-16/login_studio/public/images/login-studio-logo.svg",
@@ -4113,7 +4533,7 @@
     "Business",
     "Healthcare"
    ],
-   "stars": 0,
+   "stars": 567,
    "website": "https://marleyhealth.io",
    "documentation": "https://marleyhealth.io/docs",
    "logo": "https://raw.githubusercontent.com/frappe/healthcare/develop/healthcare/public/images/healthcare.svg",
@@ -4164,7 +4584,7 @@
     "Productivity",
     "Utilities"
    ],
-   "stars": 0,
+   "stars": 8,
    "website": "https://finbyz.tech/",
    "documentation": "https://finbyz.tech/meeting-management-erpnext",
    "logo": "https://cloud.frappe.io/files/Meeting Management App-NewLogo.png",
@@ -4198,7 +4618,7 @@
     "Integrations",
     "Utility"
    ],
-   "stars": 0,
+   "stars": 172,
    "website": "https://github.com/The-Commit-Company/mint",
    "documentation": "https://github.com/The-Commit-Company/mint",
    "logo": "https://cloud.frappe.io/files/mint-logo-modified.webp",
@@ -4229,7 +4649,7 @@
    "description": "Multi-cloud file storage app for the Frappe framework. Uploads File attachments to Amazon S3 or Google Cloud Storage (GCS)",
    "category": "Integrations",
    "categories": [],
-   "stars": 0,
+   "stars": 10,
    "website": "https://github.com/dhwani-ris/frappe-cloud-storage",
    "documentation": "https://github.com/dhwani-ris/frappe-cloud-storage",
    "logo": "https://cloud.frappe.io/files/5813080.webp",
@@ -4263,7 +4683,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 32,
    "website": "https://cloud.erpgulf.com/",
    "documentation": "https://cloud.erpgulf.com/blog/news/malaysia-e-invoicing-for-erpnext-%E2%80%94-update",
    "logo": "https://cloud.frappe.io/files/ERPGulf logo-big.webp",
@@ -4289,7 +4709,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 8,
    "website": "https://navari.co.ke",
    "documentation": "https://docs.navari.co.ke/cams-biometric/10-introduction",
    "logo": "https://cloud.frappe.io/files/imresizer-1734438159061.webp",
@@ -4318,7 +4738,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 13,
    "website": "https://navari.co.ke",
    "documentation": "https://github.com/navariltd/navari-frappehr-biostar?tab=readme-ov-file#suprema-biostar-biometric-integration",
    "logo": "https://cloud.frappe.io/files/biometric.png",
@@ -4409,7 +4829,7 @@
     "Compliance",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 4,
    "website": "https://docs.navari.co.ke/nigeria-compliance/",
    "documentation": "https://docs.navari.co.ke/nigeria-compliance/",
    "logo": "https://cloud.frappe.io/files/Untitled Diagram.drawio.webp",
@@ -4452,7 +4872,7 @@
    "categories": [
     "Utilities"
    ],
-   "stars": 0,
+   "stars": 20,
    "website": "https://navari.co.ke/",
    "documentation": "https://github.com/navariltd/nl-attendance-timesheet",
    "logo": "https://cloud.frappe.io/files/Attendance.png",
@@ -4483,7 +4903,7 @@
     "Integrations",
     "Official"
    ],
-   "stars": 0,
+   "stars": 30,
    "website": null,
    "documentation": null,
    "logo": null,
@@ -4553,7 +4973,7 @@
    "categories": [
     "Security"
    ],
-   "stars": 0,
+   "stars": 9,
    "website": "https://andrometiq.com/software/passkey/",
    "documentation": "https://andrometiq.github.io/frappe-passkeys/",
    "logo": "https://raw.githubusercontent.com/Andrometiq/frappe-passkeys/358a91b8addce1c64aa885d5539231dea51b7e5b/.github/logo-512.png",
@@ -4636,7 +5056,7 @@
    "description": "A base app for building secure bank integrations in ERPNext.",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 17,
    "website": "https://github.com/resilient-tech/payment_integration_utils",
    "documentation": "https://github.com/resilient-tech/payment_integration_utils",
    "logo": "https://cloud.frappe.io/files/icon_with_margin_bg.webp",
@@ -4676,7 +5096,7 @@
     "Integrations",
     "Official"
    ],
-   "stars": 165,
+   "stars": 186,
    "website": "https://github.com/frappe/payments",
    "documentation": "https://github.com/frappe/payments/blob/develop/README.md",
    "logo": "https://avatars.githubusercontent.com/u/836974?v=4",
@@ -4739,7 +5159,7 @@
    "description": "Automate, Optimize and Customize Payment Workflows for ERPNext",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 18,
    "website": "https://github.com/resilient-tech/payments-processor",
    "documentation": "https://github.com/resilient-tech/payments-processor",
    "logo": "https://cloud.frappe.io/files/icon_with_margin_bg.webp",
@@ -4779,7 +5199,7 @@
     "Utilities",
     "Official"
    ],
-   "stars": 0,
+   "stars": 17,
    "website": "https://github.com/frappe/pdf_forms",
    "documentation": "https://github.com/frappe/pdf_forms/blob/develop/README.md",
    "logo": "https://raw.githubusercontent.com/frappe/pdf_forms/develop/pdf_forms/public/images/pdf-forms-logo-large.svg",
@@ -4805,7 +5225,7 @@
    "categories": [
     "Productivity"
    ],
-   "stars": 0,
+   "stars": 115,
    "website": "https://github.com/alyf-de/erpnext_pdf-on-submit",
    "documentation": "https://github.com/alyf-de/erpnext_pdf-on-submit",
    "logo": "https://cloud.frappe.io/files/alyf_128p.png",
@@ -4877,7 +5297,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 1,
    "website": "https://finstein.ai/index.html",
    "documentation": "https://github.com/Bharathiraja-V/pinelabs_fin/blob/main/README.md",
    "logo": "https://cloud.frappe.io/files/Pasted image.webp",
@@ -4918,7 +5338,7 @@
     "Extension",
     "Productivity"
    ],
-   "stars": 0,
+   "stars": 24,
    "website": "https://promantia.in",
    "documentation": "https://github.com/promantia-ltd/POSpire/blob/main/README.md",
    "logo": "https://cloud.frappe.io/files/pwa-512x512-rounded.webp",
@@ -4986,7 +5406,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 4,
    "website": "https://finbyz.tech/",
    "documentation": "https://finbyz.tech/productify",
    "logo": "https://cloud.frappe.io/files/top_Logo5e6c0b.webp",
@@ -5016,7 +5436,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 36,
    "website": "https://arus.au/arus-services-erpnext#customapps",
    "documentation": "https://github.com/Arus-Info/ProjectIT?tab=readme-ov-file#projectit-",
    "logo": "https://cloud.frappe.io/files/ProjectIT Logo Resized.webp",
@@ -5068,7 +5488,7 @@
    "categories": [
     "Business"
    ],
-   "stars": 0,
+   "stars": 34,
    "website": "https://aakvatech.com",
    "documentation": null,
    "logo": "https://cloud.frappe.io/files/aakvatech_logo.png",
@@ -5101,7 +5521,7 @@
    "categories": [
     "Utility"
    ],
-   "stars": 0,
+   "stars": 30,
    "website": "https://github.com/omfsakib/pwa_frappe",
    "documentation": "https://github.com/omfsakib/pwa_frappe",
    "logo": "https://cloud.frappe.io/files/logo_pwa.webp",
@@ -5136,7 +5556,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 1,
    "website": "https://github.com/invento-software-limited/quickbooks_master_sync",
    "documentation": "https://github.com/invento-software-limited/quickbooks_master_sync/blob/develop/README.md",
    "logo": "https://cloud.frappe.io/files/logo7faaa5.webp",
@@ -5182,7 +5602,7 @@
     "Communication",
     "Official"
    ],
-   "stars": 0,
+   "stars": 881,
    "website": "https://ravenchat.ai",
    "documentation": "https://docs.frappe.io/raven",
    "logo": "https://cloud.frappe.io/files/icon-512x5121f918f.webp",
@@ -5245,7 +5665,7 @@
     "Communication",
     "Official"
    ],
-   "stars": 0,
+   "stars": 8,
    "website": "https://github.com/frappe/raven_integration",
    "documentation": "https://github.com/frappe/raven_integration/blob/main/README.md",
    "logo": "https://raw.githubusercontent.com/frappe/raven_integration/main/assets/logo.svg",
@@ -5271,7 +5691,7 @@
    "description": "Seamless RazorpayX Integration for ERPNext | Automate Bulk Vendor Payouts",
    "category": "Integrations",
    "categories": [],
-   "stars": 0,
+   "stars": 26,
    "website": "https://github.com/resilient-tech/razorpayx-integration",
    "documentation": "https://github.com/resilient-tech/razorpayx-integration/tree/version-15/docs",
    "logo": "https://cloud.frappe.io/files/icon_with_margin_bg.webp",
@@ -5308,7 +5728,7 @@
    "description": "Report Builder: a Frappe/ERPNext app to build table reports via drag-and-drop UI — columns, filters, joins, exports no code, no SQL.",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 6,
    "website": "https://github.com/PravinKumarJ-Finstein/reportStudio",
    "documentation": "https://github.com/PravinKumarJ-Finstein/reportStudio/blob/develop/README.md",
    "logo": "https://cloud.frappe.io/files/Report Studio Icon.webp",
@@ -5339,7 +5759,7 @@
    "description": "This Frappe app enhances ERPNext's standard Request for Quotation (RFQ) feature to streamline the procurement process",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 15,
    "website": "https://navari.co.ke/",
    "documentation": "https://github.com/navariltd/navari_rfq_opening?tab=readme-ov-file#navari_rfq_opening",
    "logo": "https://cloud.frappe.io/files/image (2)3e7db7.webp",
@@ -5374,6 +5794,64 @@
    ]
   },
   {
+   "name": "routewise",
+   "repo": "karantarale-tech/routewise",
+   "title": "RouteWise",
+   "description": "Technician routing and scheduling for ERPNext",
+   "category": "Applications",
+   "categories": [
+    "Business",
+    "Productivity"
+   ],
+   "stars": 0,
+   "website": "https://github.com/karantarale-tech/routewise",
+   "documentation": "https://github.com/karantarale-tech/routewise/blob/version-16/docs/wiki/routewise-overview.md",
+   "logo": "https://raw.githubusercontent.com/karantarale-tech/routewise/version-16/routewise/public/images/logo.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.0.5",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.0.4",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.0.3",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.0.2",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "saas_theme",
    "repo": "vineyrawat/saas_theme",
    "title": "Saas Theme by CommitStreet",
@@ -5382,7 +5860,7 @@
    "categories": [
     "Themes"
    ],
-   "stars": 0,
+   "stars": 36,
    "website": "https://vinay-rawat.dev/",
    "documentation": "https://github.com/vineyrawat/saas_theme",
    "logo": "https://cloud.frappe.io/files/Screenshot 2026-04-05 at 1.43.00 AM 1 (3).webp",
@@ -5410,7 +5888,7 @@
    "categories": [
     "Utility"
    ],
-   "stars": 0,
+   "stars": 5,
    "website": "https://fusionsofttech.co.in/",
    "documentation": "https://github.com/murtaza-ghadiali/sales_warehouse_selector/blob/main/README.md",
    "logo": "https://cloud.frappe.io/files/logob90ee0.webp",
@@ -5438,7 +5916,7 @@
    "categories": [
     "Utility"
    ],
-   "stars": 0,
+   "stars": 17,
    "website": "https://github.com/Tusharp21/scan_me/wiki",
    "documentation": "https://github.com/Tusharp21/scan_me/wiki/Scan-Me",
    "logo": "https://cloud.frappe.io/files/qr-code.webp",
@@ -5458,13 +5936,44 @@
    ]
   },
   {
+   "name": "shopify_integration",
+   "repo": "UnifyXperts/Shopify_Integration",
+   "title": "Shopify Integration",
+   "description": "Sync Shopify orders to ERPNext with their exact sales tax for TaxJar, and send shipment tracking back to Shopify",
+   "category": "Integrations",
+   "categories": [
+    "E-Commerce",
+    "Integrations"
+   ],
+   "stars": 0,
+   "website": "https://github.com/UnifyXperts/Shopify_Integration",
+   "documentation": "https://github.com/UnifyXperts/Shopify_Integration/wiki",
+   "logo": "https://raw.githubusercontent.com/UnifyXperts/Shopify_Integration/version-16/shopify_integration/public/images/logo.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.1.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "simple_subscription",
    "repo": "alyf-de/simple_subscription",
    "title": "Simple Subscription",
    "description": "A simple subscription that works the way you expect",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 10,
    "website": "https://github.com/alyf-de/simple_subscription",
    "documentation": "https://github.com/alyf-de/simple_subscription#simple-subscription",
    "logo": "https://cloud.frappe.io/files/ALYF A (Mitte 2020).webp",
@@ -5505,7 +6014,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 9,
    "website": "https://www.alyf.de",
    "documentation": "https://github.com/alyf-de/frappe_sipgate",
    "logo": "https://cloud.frappe.io/files/ALYF A (Mitte 2020).webp",
@@ -5538,7 +6047,7 @@
    "categories": [
     "Productivity"
    ],
-   "stars": 0,
+   "stars": 4,
    "website": "https://github.com/jeshani/sketchboard",
    "documentation": "https://github.com/jeshani/sketchboard/blob/main/README.md",
    "logo": "https://raw.githubusercontent.com/jeshani/sketchboard/main/sketchboard/public/images/logo.png",
@@ -5684,7 +6193,7 @@
     "Integrations",
     "Official"
    ],
-   "stars": 0,
+   "stars": 27,
    "website": "https://github.com/frappe/telephony",
    "documentation": "https://github.com/frappe/telephony/blob/develop/README.md",
    "logo": "https://cloud.frappe.io/files/telephony (3).webp",
@@ -5708,7 +6217,7 @@
    "description": "Integrate ERPNext with TIMS INCOTEX to automate electronic tax invoice submissions to KRA. Ensure seamless compliance and reporting.",
    "category": "Extensions",
    "categories": [],
-   "stars": 0,
+   "stars": 1,
    "website": "https://navari.co.ke/",
    "documentation": "https://github.com/navariltd/tims_incotex?tab=readme-ov-file#tims_incotex",
    "logo": "https://cloud.frappe.io/files/tims_logo6d91d8.webp",
@@ -5749,7 +6258,7 @@
     "Compliance",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 17,
    "website": "https://erpgulf.com",
    "documentation": "https://github.com/ERPGulf/uae_erpgulf/blob/main/README.md",
    "logo": "https://cloud.frappe.io/files/ERPGulf logo-big.webp",
@@ -5777,7 +6286,7 @@
    "categories": [
     "Localization"
    ],
-   "stars": 0,
+   "stars": 5,
    "website": "https://github.com/erpchampions/uganda_compliance",
    "documentation": "https://github.com/erpchampions/uganda_compliance/wiki",
    "logo": "https://cloud.frappe.io/files/Ug-Comp-300x300.webp",
@@ -5799,6 +6308,37 @@
    ]
   },
   {
+   "name": "us_check_printing",
+   "repo": "UnifyXperts/US-Check-Printing",
+   "title": "US Check Printing",
+   "description": "Print US checks and their stubs from ERPNext payments, placed to fit your own check paper",
+   "category": "Extensions",
+   "categories": [
+    "Accounting",
+    "Payments"
+   ],
+   "stars": 0,
+   "website": "https://github.com/UnifyXperts/US-Check-Printing",
+   "documentation": "https://github.com/UnifyXperts/US-Check-Printing/wiki",
+   "logo": "https://raw.githubusercontent.com/UnifyXperts/US-Check-Printing/version-16/us_check_printing/public/images/logo.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.0.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "develop",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "utility_billing",
    "repo": "navariltd/utility-billing",
    "title": "Utility & Rental Billing",
@@ -5807,7 +6347,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 75,
    "website": "https://navari.co.ke/",
    "documentation": "https://github.com/navariltd/utility-billing/wiki",
    "logo": "https://cloud.frappe.io/files/utility-billing.webp",
@@ -5844,7 +6384,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 2,
    "website": "https://github.com/invento-software-limited/ERPNext-Bangladesh-VAT-Compliance",
    "documentation": "https://github.com/invento-software-limited/ERPNext-Bangladesh-VAT-Compliance/blob/develop/docs/product_overview.md",
    "logo": "https://cloud.frappe.io/files/a4c07438-6359-44eb-bafb-9a11a038016c.webp",
@@ -5881,7 +6421,7 @@
    "categories": [
     "Extension"
    ],
-   "stars": 0,
+   "stars": 3,
    "website": "https://github.com/Yuvaraj4-S/Visitor_Management_System",
    "documentation": "https://github.com/Yuvaraj4-S/Visitor_Management_System/blob/main/README.md",
    "logo": "https://cloud.frappe.io/files/Gemini_Generated_Image_v1r0fgv1r0fgv1r0.webp",
@@ -5922,7 +6462,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 220,
+   "stars": 222,
    "website": "",
    "documentation": "",
    "logo": "",
@@ -5945,12 +6485,26 @@
     "Integrations",
     "Official"
    ],
-   "stars": 25,
+   "stars": 44,
    "website": "https://github.com/frappe/whatsapp",
    "documentation": "https://github.com/frappe/whatsapp/blob/main/README.md",
    "logo": "https://raw.githubusercontent.com/frappe/whatsapp/develop/whatsapp/public/images/logo.svg",
    "listed": true,
    "releases": [
+    {
+     "version": "2.0.0-dev",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "nightly"
+    },
+    {
+     "version": "1.9.0",
+     "branch": "main",
+     "frappe_core": ">=16.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "1.3.0",
      "branch": "main",
@@ -5985,7 +6539,7 @@
    "categories": [
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 6,
    "website": "https://github.com/nexgenerptechnologies/whatsapp_automation_pro",
    "documentation": "https://github.com/nexgenerptechnologies/whatsapp_automation_pro",
    "logo": "https://cloud.frappe.io/files/logo8253cc.webp",
@@ -6009,7 +6563,7 @@
    "description": "Chat app to Send and receive WhatsApp messages.",
    "category": "Integrations",
    "categories": [],
-   "stars": 0,
+   "stars": 26,
    "website": "https://whatomate.io",
    "documentation": "https://github.com/shridarpatil/whatsapp_chat",
    "logo": "https://cloud.frappe.io/files/m013t0007_b_social_media_whats_app_icon_30may23.jpg",
@@ -6048,7 +6602,7 @@
     "Website",
     "Official"
    ],
-   "stars": 408,
+   "stars": 470,
    "website": "https://frappe.io/wiki",
    "documentation": "https://docs.frappe.io/wiki-v2",
    "logo": "https://raw.githubusercontent.com/frappe/wiki/develop/wiki/public/images/frappe-wiki-logo.svg",
@@ -6086,7 +6640,7 @@
     "Productivity",
     "Utilities"
    ],
-   "stars": 0,
+   "stars": 22,
    "website": "https://nesscale.com",
    "documentation": "https://github.com/bhavesh95863/workboard",
    "logo": "https://cloud.frappe.io/files/workboard.webp",
@@ -6121,7 +6675,7 @@
    "categories": [
     "Productivity"
    ],
-   "stars": 0,
+   "stars": 13,
    "website": "https://github.com/alyf-de/working_time",
    "documentation": "https://github.com/alyf-de/working_time",
    "logo": "https://cloud.frappe.io/files/ALYF A (Mitte 2020).webp",
@@ -6138,7 +6692,7 @@
      "channel": "stable"
     }
    ],
-   "default_branch": "version-16",
+   "default_branch": "version-16-hotfix",
    "branches": [
     "version-16",
     "version-15",
@@ -6156,7 +6710,7 @@
     "Compliance",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 12,
    "website": "https://www.cohenix.com/",
    "documentation": "https://github.com/EPIUSECX/cohenix_local_za/blob/version-16/README.md",
    "logo": "https://cloud.frappe.io/files/sa_map_icon.webp",
@@ -6200,7 +6754,7 @@
     "Integrations",
     "Localization"
    ],
-   "stars": 0,
+   "stars": 66,
    "website": "https://ERPGulf.com",
    "documentation": "https://cloud.erpgulf.com/blog",
    "logo": "https://cloud.frappe.io/files/ERPGulf logo-big.png",
@@ -6227,7 +6781,7 @@
     "AI",
     "Integrations"
    ],
-   "stars": 0,
+   "stars": 2,
    "website": "https://zikpro.com",
    "documentation": "https://github.com/Zikpro/invoice-ocr-ai#readme",
    "logo": "https://cloud.frappe.io/files/WhatsApp Image 2026-03-01 at 10.53.19 PM.webp",
