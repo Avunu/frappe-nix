@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.2](https://github.com/Avunu/frappe-nix/compare/v3.1.1...v3.1.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **provision:** pass sudo steps through; nothing runs sudo ([#404](https://github.com/Avunu/frappe-nix/issues/404)) ([6dd429f](https://github.com/Avunu/frappe-nix/commit/6dd429f046ef18edb8535893848a3c8ecdd50bfb))
+
 ## [3.1.1](https://github.com/Avunu/frappe-nix/compare/v3.1.0...v3.1.1) (2026-12-21)
 
 
