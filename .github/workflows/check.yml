@@ -174,7 +174,7 @@ jobs:
             | tee -a "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/nix-devops/.github/actions/nix-failures@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-failures@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: flake
@@ -222,7 +222,7 @@ jobs:
         run: nix build ".#checks.x86_64-linux.$TEST" -L --show-trace 2>&1 | tee "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/nix-devops/.github/actions/nix-failures@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/nix-failures@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: vm-tests (${{ matrix.test }})
@@ -295,6 +295,6 @@ jobs:
     permissions:
       pull-requests: write # the comment
     steps:
-      - uses: Avunu/nix-devops/.github/actions/check-report@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/check-report@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
         with:
           needs: ${{ toJSON(needs) }}

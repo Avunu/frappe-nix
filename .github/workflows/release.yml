@@ -124,7 +124,7 @@ jobs:
       # flit_core; a pinned and checked uv without its cache or configuration, under an empty
       # environment, on the CPython it installs itself. Before the App's token is minted.
       - if: steps.pr.outputs.head != ''
-        uses: Avunu/nix-devops/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-install@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -254,7 +254,7 @@ jobs:
       # protected default branch has it; only those two built, offline, against a hashed
       # flit_core; a pinned and checked uv without its cache or configuration, under an empty
       # environment, on the CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/nix-devops/.github/actions/standards-install@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -302,7 +302,7 @@ jobs:
       # an opted-in checkout: frappe-nix has no [tool.frappe-nix], so the scheme and the prefix
       # are named.
       - name: Fast-forward release to the new tag, and check it
-        uses: Avunu/nix-devops/.github/actions/standards-release-ff@c833456d7c2e7eaee50bd76a41b3143d865a8149 # v1.17.0
+        uses: Avunu/nix-devops/.github/actions/standards-release-ff@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
         with:
           cli: frappe-nix
           release-branch: release

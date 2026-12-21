@@ -66,7 +66,6 @@ in
     inherit pkgs src;
     product = "frappe-nix";
     owner = "Avunu";
-    input = "nix-devops";
   };
 
   standards-conformance =
@@ -97,7 +96,7 @@ in
     new=0123456789abcdef0123456789abcdef01234567
     pins() {
       ${core}/bin/python -m standards_core.testing.pins --root tree \
-        --owner Avunu --input nix-devops
+        --owner Avunu
     }
     live() {
       grep -rhE '^[^#]*Avunu/nix-devops/[^@[:space:]]+@[0-9a-f]{40}' tree/.github
