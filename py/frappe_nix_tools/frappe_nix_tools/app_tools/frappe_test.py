@@ -52,7 +52,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from frappe_nix_tools.app_tools import devshell
+from frappe_nix_tools.app_tools import devshell, no_sudo
 from frappe_nix_tools.app_tools.devshell import Compose, Stop, call, capture, ok, say, warn
 
 USAGE = """\
@@ -437,7 +437,7 @@ class Run:
 		self.stop_bench = False
 		# The environment of the processes that run the app's tests: the dev
 		# shell's, less the guards [tool.frappe-nix.tests] devguard-disable names.
-		self.test_env: dict[str, str] = dict(os.environ)
+		self.test_env: dict[str, str] = no_sudo.env_with_sudo(dict(os.environ))
 
 	# ── output ──────────────────────────────────────────────────────────────
 	@staticmethod

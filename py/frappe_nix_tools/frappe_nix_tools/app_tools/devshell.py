@@ -20,6 +20,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from frappe_nix_tools.app_tools import no_sudo
+
 #: The bench's app processes. Provisioning runs with them stopped: each start of
 #: the runtime (or of `web`, without it) re-runs the frappe:apps-reconcile task,
 #: and once new-site has made the site's directory that task installs the same
@@ -417,7 +419,7 @@ def provision(site: str, compose: Compose) -> bool:
 	stopped = compose.stop_app_processes()
 	rc = call(
 		["bench", "provision", admin_password()],
-		env={**os.environ, "FRAPPE_SITE": site},
+		env=no_sudo.env_with_sudo({**os.environ, "FRAPPE_SITE": site}),
 		stdin_text="\n",
 	)
 	# A start runs each process's tasks first (the apps reconcile waits on the site lock,
