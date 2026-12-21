@@ -739,14 +739,20 @@ let
 
   # Shell that lays node_modules from the store into a bench, for TARGETS (each
   # with a lock). ROOT is a shell word for the bench root: $out/bench in
-  # benchRoot, "$PWD" in nodeModulesLinker. With KEEP a target whose node_modules
+  # benchRoot, "$BENCH" in nodeModulesLinker. With KEEP a target whose node_modules
   # already exists is left as it is: in a dev bench that one is the developer's
   # own install, and replacing it with links into the store would undo it.
+  # With PHYSICAL, a link whose directory is not where the tree says it is (an app
+  # under test is a symlink to its checkout, in CI mode) is worked out from the
+  # real directories; every other link keeps treeTarget's text. ROOT must then be
+  # a shell word a cd does not move, such as "$BENCH". Otherwise every link gets
+  # treeTarget's text, as every bench's links always have.
   linkNodeModulesFor =
     {
       root,
       targets,
       keep ? false,
+      physical ? false,
     }:
     let
       keepGuard =
@@ -761,6 +767,37 @@ let
           ''
         else
           step;
+      # One link, as shell. Without PHYSICAL it is treeTarget's text, as it has always
+      # been. With PHYSICAL it is treeTarget's text too, wherever the link's directory
+      # is where the tree says it is. Where it is not, the link is made relative to the
+      # real directory it sits in, through the dependency's own entry in the bench's
+      # apps/, so it follows that entry if the entry is repointed. An app under test
+      # is a symlink to its checkout (CI mode): its node_modules live in the checkout,
+      # and treeTarget would climb out of the wrong directory.
+      linkCommand =
+        t: l:
+        let
+          realpath = "${pkgs.coreutils}/bin/realpath";
+          dirname = "${pkgs.coreutils}/bin/dirname";
+          treeLink = "ln -s ${lib.escapeShellArg l.treeTarget} ${lib.escapeShellArg l.name}";
+        in
+        if !physical then
+          treeLink
+        else
+          # The scope directory is made before this runs (see above). "." is the
+          # node_modules directory, which holds it and every unscoped link, so the test
+          # below compares node_modules' real path with where the tree puts it.
+          ''
+            if [ "$(${realpath} -m .)" = "$(${realpath} -m ${root})/apps/${t.key}/node_modules" ]; then
+              ${treeLink}
+            else
+              linkdir=$(${dirname} ${lib.escapeShellArg l.name})
+              linkdir=$(${realpath} -m "$linkdir")
+              appsdir=$(${realpath} -m ${root})/apps
+              target=$(${realpath} -ms --relative-to="$linkdir" "$appsdir")/${lib.escapeShellArg l.dest}
+              ln -s "$target" ${lib.escapeShellArg l.name}
+            fi
+          '';
     in
     ''
       # node_modules, for every target with a lock: a real directory of links
@@ -796,7 +833,8 @@ let
               # lib.node's linking: the app's and each workspace member's
               # node_modules, scoped packages entry by entry, and a link to a
               # member pointed at the member in this tree (the store holds only
-              # its node_modules).
+              # its node_modules). PHYSICAL does not reach this branch: its links
+              # are nix-devops's, and have not been checked against a symlinked app.
               ''
                 (
                   cd ${root}/apps/${t.key}
@@ -826,7 +864,7 @@ let
                         mkdir -p ${lib.escapeShellArg l.scope}
                       fi
                     ''}
-                    ln -s ${lib.escapeShellArg l.treeTarget} ${lib.escapeShellArg l.name}
+                    ${linkCommand t l}
                     if [ ! -e ${lib.escapeShellArg "${l.name}/package.json"} ]; then
                       echo "frappe-nix: apps/${t.key}: the link: dependency ${l.name} does not reach apps/${l.dest} in the bench tree" >&2
                       exit 1
@@ -856,10 +894,12 @@ let
     pkgs.writeShellScript "frappe-nix-link-node-modules" ''
       set -euo pipefail
       cd "$1"
+      BENCH="$PWD"
       ${linkNodeModulesFor {
-        root = ''"$PWD"'';
+        root = ''"$BENCH"'';
         targets = lib.filter (t: lib.elem t.app apps) lockedTargets;
         keep = true;
+        physical = true;
       }}
     '';
 

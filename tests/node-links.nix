@@ -12,6 +12,10 @@
 # `yarn install --frozen-lockfile`, with no network.
 # builtBench is not built (the fixture has no Frappe to `bench build`): its
 # build script and the real-directory entries in effect are asserted as data.
+# The nodeModulesLinker section runs the linker on a bench whose beta app is a
+# symlink to a checkout, as in CI mode, and checks that the link reaches alpha's
+# package; a second bench there has a space in its path, is reached through a
+# symlink, and has alpha itself as a symlink.
 {
   pkgs,
   checks,
@@ -103,6 +107,11 @@ let
       )
     )
   );
+
+  # CI mode's app under test: apps/beta is a symlink to its checkout, as the dev shell
+  # makes it (modules/devenv.nix) and frappe-test finds it (find_app in frappe_test.py),
+  # so the linker writes into the checkout.
+  symlinked = bench [ "alpha" "beta" ] { };
 
   restore = ../lib/restore-yarn-integrity.js;
   sh = lib.escapeShellArg;
@@ -200,6 +209,85 @@ in
           "$(e=$apps/alpha/deep/app/node_modules/is-number; [ -d "$e" ] && [ ! -L "$e" ] && [ -L "$e/package.json" ] && echo yes)"
         eq "the other entries are links" "yes" \
           "$([ -L "$apps/alpha/panel/node_modules/is-number" ] && echo yes)"
+
+        echo "── nodeModulesLinker, with an app symlinked to a checkout ────"
+        sym=$TMPDIR/symlinked
+        mkdir -p "$sym/checkout" "$sym/bench/apps"
+        cp -r ${./fixtures/node-links/apps/beta} "$sym/checkout/beta"
+        cp -r ${./fixtures/node-links/apps/alpha} "$sym/bench/apps/alpha"
+        chmod -R u+w "$sym"
+        ln -s "$sym/checkout/beta" "$sym/bench/apps/beta"
+        if ${
+          symlinked.nodeModulesLinker [ "beta" ]
+        } "$sym/bench" > "$TMPDIR/linker.log" 2>&1; then linker=0; else linker=$?; fi
+        [ "$linker" = 0 ] || cat "$TMPDIR/linker.log"
+        eq "the linker exits 0 when the app is a symlink" "0" "$linker"
+        eq "a link into another app reaches that app's package, through the symlink" "yes" \
+          "$([ -e "$sym/bench/apps/beta/islands/node_modules/@fixture/ui/package.json" ] && echo yes)"
+        eq "…and it is the bench's own apps/alpha/ui" "$(readlink -f "$sym/bench/apps/alpha")/ui" \
+          "$(readlink -f "$sym/bench/apps/beta/islands/node_modules/@fixture/ui")"
+
+        echo "── …through a symlinked parent, a space in the path, a symlinked dependency ──"
+        real="$TMPDIR/real parent"
+        mkdir -p "$real/checkout" "$real/elsewhere" "$real/bench with space/apps"
+        cp -r ${./fixtures/node-links/apps/beta} "$real/checkout/beta"
+        cp -r ${./fixtures/node-links/apps/alpha} "$real/elsewhere/alpha"
+        chmod -R u+w "$real"
+        ln -s "$real/checkout/beta" "$real/bench with space/apps/beta"
+        ln -s "$real/elsewhere/alpha" "$real/bench with space/apps/alpha"
+        ln -s "$real" "$TMPDIR/via"
+        if ${
+          symlinked.nodeModulesLinker [ "beta" ]
+        } "$TMPDIR/via/bench with space" > "$TMPDIR/linker2.log" 2>&1; then linker2=0; else linker2=$?; fi
+        [ "$linker2" = 0 ] || cat "$TMPDIR/linker2.log"
+        eq "the linker exits 0 through the symlinked parent and the space" "0" "$linker2"
+        t=$(readlink "$real/checkout/beta/islands/node_modules/@fixture/ui")
+        eq "the link text is relative" "yes" "$(case "$t" in /*) echo no ;; *) echo yes ;; esac)"
+        eq "the link goes through the bench's apps entry, not the symlink's target" "yes" \
+          "$(case "$t" in */apps/alpha/ui) echo yes ;; *) echo no ;; esac)"
+        eq "…and the package is there" "yes" \
+          "$([ -e "$real/checkout/beta/islands/node_modules/@fixture/ui/package.json" ] && echo yes)"
+
+        echo "── nodeModulesLinker, with real directories: benchRoot's text ─"
+        plain=$TMPDIR/plain
+        mkdir -p "$plain/bench/apps"
+        cp -r ${./fixtures/node-links/apps/alpha} "$plain/bench/apps/alpha"
+        cp -r ${./fixtures/node-links/apps/beta} "$plain/bench/apps/beta"
+        chmod -R u+w "$plain"
+        if ${
+          symlinked.nodeModulesLinker [
+            "alpha"
+            "beta"
+          ]
+        } "$plain/bench" > "$TMPDIR/linker3.log" 2>&1; then linker3=0; else linker3=$?; fi
+        [ "$linker3" = 0 ] || cat "$TMPDIR/linker3.log"
+        eq "the linker exits 0 on real directories" "0" "$linker3"
+        eq "a link within an app has benchRoot's text" "../../../ui" \
+          "$(readlink "$plain/bench/apps/alpha/panel/node_modules/@fixture/ui")"
+        eq "a plain link within an app has benchRoot's text" "../../ui" \
+          "$(readlink "$plain/bench/apps/alpha/panel/node_modules/plain-ui")"
+        eq "a link into another app has benchRoot's text" "../../../../alpha/ui" \
+          "$(readlink "$plain/bench/apps/beta/islands/node_modules/@fixture/ui")"
+
+        echo "── …and through a symlinked bench, with real apps ────────────"
+        plain2=$TMPDIR/plain2
+        mkdir -p "$plain2/bench/apps"
+        cp -r ${./fixtures/node-links/apps/alpha} "$plain2/bench/apps/alpha"
+        cp -r ${./fixtures/node-links/apps/beta} "$plain2/bench/apps/beta"
+        chmod -R u+w "$plain2"
+        ln -s "$plain2" "$TMPDIR/plain2via"
+        if ${
+          symlinked.nodeModulesLinker [
+            "alpha"
+            "beta"
+          ]
+        } "$TMPDIR/plain2via/bench" > "$TMPDIR/linker4.log" 2>&1; then linker4=0; else linker4=$?; fi
+        [ "$linker4" = 0 ] || cat "$TMPDIR/linker4.log"
+        eq "the linker exits 0 through a symlinked bench" "0" "$linker4"
+        eq "a link within an app keeps benchRoot's text" "../../../ui" \
+          "$(readlink "$plain2/bench/apps/alpha/panel/node_modules/@fixture/ui")"
+        eq "a link into another app keeps benchRoot's text" "../../../../alpha/ui" \
+          "$(readlink "$plain2/bench/apps/beta/islands/node_modules/@fixture/ui")"
 
         echo "── what Frappe's build asks yarn ─────────────────────────────"
         export HOME=$TMPDIR/home
