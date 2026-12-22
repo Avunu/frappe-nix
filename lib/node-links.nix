@@ -119,13 +119,16 @@ rec {
   # (`patch-package --patch-dir node_modules/<link>/<dir>`), as
   # { link; dir; }, or null. Lifecycle scripts do not run in the offline
   # install, and this one could not: its patches live in the linked package,
-  # which is not in the store. So the install applies them itself.
+  # which is not in the store. So the install applies them itself. The path
+  # stops at shell punctuation, parentheses included: Insights' postinstall is
+  # `(test ! -e … || patch-package --patch-dir node_modules/@framework/ui/patches) && patch-package`,
+  # and a `)` taken into the path names a directory that does not exist.
   patchDirOf =
     t: links:
     let
       manifest = lib.importJSON (t.src + "/package.json");
       postinstall = manifest.scripts.postinstall or "";
-      m = builtins.match ".*patch-package[[:space:]]+--patch-dir[[:space:]]+node_modules/([^[:space:];&|]+).*" postinstall;
+      m = builtins.match ".*patch-package[[:space:]]+--patch-dir[[:space:]]+node_modules/([^[:space:];&|()]+).*" postinstall;
       path = if m == null then null else builtins.head m;
       link = if path == null then null else lib.findFirst (l: lib.hasPrefix "${l.name}/" path) null links;
     in

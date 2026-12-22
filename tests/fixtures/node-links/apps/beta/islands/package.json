@@ -2,7 +2,7 @@
   "name": "islands",
   "private": true,
   "scripts": {
-    "postinstall": "patch-package --patch-dir node_modules/@fixture/ui/patches"
+    "postinstall": "(test ! -e node_modules/@fixture/ui/vite/island || patch-package --patch-dir node_modules/@fixture/ui/patches) && echo patched"
   },
   "dependencies": {
     "@fixture/ui": "link:../../alpha/ui"
