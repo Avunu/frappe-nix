@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.1.3](https://github.com/Avunu/frappe-nix/compare/v3.1.2...v3.1.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** bump googleapis/release-please-action ([#407](https://github.com/Avunu/frappe-nix/issues/407)) ([29e887f](https://github.com/Avunu/frappe-nix/commit/29e887f89c22a9126f42e33ebeb33b46c4c085b4))
+* **node:** stop a --patch-dir path at a closing parenthesis ([#409](https://github.com/Avunu/frappe-nix/issues/409)) ([bf93421](https://github.com/Avunu/frappe-nix/commit/bf93421a559a9aadc655e8dcc4419dcfd9848e3c))
+
 ## [3.1.2](https://github.com/Avunu/frappe-nix/compare/v3.1.1...v3.1.2) (2026-12-21)
 
 
