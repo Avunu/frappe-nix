@@ -6,7 +6,8 @@
 # alpha/deep/app links it from two levels down, has its own lock (a target)
 # and wants another version of the linked package's dependency;
 # alpha/deep/nolock has no lock (not a target); beta/islands links it across
-# apps, from a lock older than the linked package's newest dependency. Each node_modules is built for real, offline, from the one
+# apps, from a lock older than the linked package's newest dependency, and its
+# postinstall wraps patch-package in a subshell, as Insights' does. Each node_modules is built for real, offline, from the one
 # registry tarball the locks name, and linked into benchRoot — where the test
 # then runs what Frappe's build runs: `yarn check --integrity` and
 # `yarn install --frozen-lockfile`, with no network.
