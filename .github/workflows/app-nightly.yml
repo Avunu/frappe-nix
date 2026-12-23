@@ -189,7 +189,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -232,7 +232,7 @@ jobs:
       # repository's integration branch, on a push or a schedule.
       - if: success() && steps.cache.outputs.kind == 'niks3' && github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')
         name: Push to the niks3 cache
-        uses: Avunu/nix-devops/.github/actions/nix-cache@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           push: ${{ runner.temp }}/nix-cache-push
           url: ${{ secrets.NIX_CACHE_URL }}
@@ -335,7 +335,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.spec.outputs.tracked == 'true' && (steps.cache.outputs.kind == 'niks3')
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -504,7 +504,7 @@ jobs:
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
       - if: inputs.auto-merge
-        uses: Avunu/nix-devops/.github/actions/standards-install@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+        uses: Avunu/nix-devops/.github/actions/standards-install@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -691,7 +691,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cfg.outputs.icons == 'true' && (steps.cache.outputs.kind == 'niks3')
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}

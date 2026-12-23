@@ -64,7 +64,9 @@
 #                           action at one pin after the step that writes NIX_CONFIG, only
 #                           app-test's test and app-nightly's integration push (on the
 #                           integration branch's pushes and schedules) and only they ask for
-#                           id-token: write, which every caller of theirs here grants
+#                           id-token: write, which every caller of theirs here grants; besides
+#                           them, cache-populate.yml's job fills frappe-nix's own cache, from
+#                           main alone
 #   standards-ci-gate       `frappe-nix gate lint|typecheck|marketplace` on the fixture with
 #                           no GITHUB_* variables (test_gate.py, which the package build
 #                           skips: its source is py/frappe_nix_tools alone)
@@ -321,6 +323,16 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # GitHub would not start the run.
         NIX_CACHE = "Avunu/nix-devops/.github/actions/nix-cache@"
         TRUSTED = "github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')"
+        # frappe-nix's own cache is apart from an app's: check.yml only reads it, and
+        # cache-populate.yml's one job fills it, on main alone and never for a pull request.
+        OWN_READERS, OWN_PUSHER = {("check.yml", "flake")}, ("cache-populate.yml", "populate")
+        own, _ = load("cache-populate.yml")
+        own_on = own.get("on", own.get(True))
+        assert set(own_on) == {"push", "schedule", "workflow_dispatch"}, own_on
+        assert own_on["push"] == {"branches": ["main"]}, own_on["push"]
+        assert set(own["jobs"]) == {"populate"}, own["jobs"]
+        assert own["jobs"]["populate"]["if"] == "vars.NIX_CACHE_AUDIENCE != ''' && github.ref == 'refs/heads/main'", own["jobs"]["populate"]["if"]
+        assert own["jobs"]["populate"]["permissions"] == {"contents": "read", "id-token": "write"}, own["jobs"]["populate"]["permissions"]
         pushers, pins = {}, set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             text = open(path).read()
@@ -333,11 +345,16 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                     if not s.get("uses", "").startswith(NIX_CACHE):
                         continue
                     pins.add(s["uses"])
+                    if (wf, name) == OWN_PUSHER:
+                        continue
+                    if (wf, name) in OWN_READERS:
+                        assert "push" not in s.get("with", {}), (wf, name)
+                        continue
                     assert "cache" in ids and ids.index("cache") < i, (wf, name)
                     if "push" in s.get("with", {}):
                         assert s["if"] == "success() && steps.cache.outputs.kind == 'niks3' && " + TRUSTED, (wf, name, s["if"])
                         pushers.setdefault(wf, set()).add(name)
-                if "uses" not in job and (job.get("permissions") or {}).get("id-token"):
+                if "uses" not in job and (job.get("permissions") or {}).get("id-token") and (wf, name) != OWN_PUSHER:
                     assert name in pushers.get(wf, set()), (wf, name, job["permissions"])
         assert pushers == {"app-test.yml": {"test"}, "app-nightly.yml": {"integration"}}, pushers
         assert len(pins) == 1, pins
@@ -368,8 +385,9 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # (1.17.0) leaves both byte-identical to ce60b98's: its only changed actions are
         # standards-release-ff's, which neither workflow uses, read at c833456. dd62474
         # (1.18.0) changes both only in a comment (the repository's new name), and they still
-        # use no action under .github/actions, read at dd62474.
-        HOSTED_PINS = {"dd62474cbbc6c38f528fbd97975226d65bf7ea52"}
+        # use no action under .github/actions, read at dd62474. 6be5b9f (1.21.0) leaves both
+        # byte-identical to dd62474's, read at 6be5b9f.
+        HOSTED_PINS = {"6be5b9f8acf77ab847f428da560379084d118f1c"}
         key_pins = set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             for name, job in yaml.safe_load(open(path))["jobs"].items():

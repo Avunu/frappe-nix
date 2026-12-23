@@ -11,7 +11,7 @@ name: cache-populate
 #
 # Pushes authenticate with the job's GitHub OIDC token (nix-devops's nix-cache action): no secret
 # writes, and the cache's push rule takes only this repository's main, on push, schedule and
-# workflow_dispatch. The repository holds NIX_CACHE_URL (secret: the URL is the read credential)
+# workflow_dispatch. The repository holds NIX_CACHE_URL (a secret, the URL flake.nix names)
 # and the variables NIX_CACHE_AUDIENCE and NIX_CACHE_KEY; until NIX_CACHE_AUDIENCE is set the job
 # is skipped. check.yml reads the same cache.
 #
@@ -73,7 +73,7 @@ jobs:
           determinate: false
 
       # After the installer: the action appends to NIX_CONFIG for the steps after it.
-      - uses: Avunu/nix-devops/.github/actions/nix-cache@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+      - uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ vars.NIX_CACHE_KEY }}
@@ -92,7 +92,7 @@ jobs:
           sort -u -o "$out" "$out"
           echo "$(wc -l < "$out") paths"
 
-      - uses: Avunu/nix-devops/.github/actions/nix-cache@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+      - uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           push: ${{ runner.temp }}/out-paths
           url: ${{ secrets.NIX_CACHE_URL }}
