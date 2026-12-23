@@ -117,6 +117,15 @@ jobs:
           diagnostic-endpoint: ""
           use-flakehub: false
 
+      # frappe-nix's layer cache, which cache-populate.yml pushes: read once the repository's
+      # NIX_CACHE_AUDIENCE variable is set. A fork's or Dependabot's pull
+      # request has no NIX_CACHE_URL, and reads the same cache through flake.nix's nixConfig.
+      - if: vars.NIX_CACHE_AUDIENCE != ''
+        uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+        with:
+          substituters: ${{ secrets.NIX_CACHE_URL }}
+          public-keys: ${{ vars.NIX_CACHE_KEY }}
+
       # Evaluating the dev shell makes devenv fetch its own pinned nixpkgs and rust-overlay
       # (fetchFromGitHub, then `import`): import-from-derivation, which `nix flake check
       # --no-build` cannot build and fails on with "path ... is not valid". `nix eval` can, so
@@ -174,7 +183,7 @@ jobs:
             | tee -a "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/nix-devops/.github/actions/nix-failures@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+        uses: Avunu/nix-devops/.github/actions/nix-failures@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: flake
@@ -222,7 +231,7 @@ jobs:
         run: nix build ".#checks.x86_64-linux.$TEST" -L --show-trace 2>&1 | tee "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/nix-devops/.github/actions/nix-failures@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+        uses: Avunu/nix-devops/.github/actions/nix-failures@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: vm-tests (${{ matrix.test }})
@@ -295,6 +304,6 @@ jobs:
     permissions:
       pull-requests: write # the comment
     steps:
-      - uses: Avunu/nix-devops/.github/actions/check-report@dd62474cbbc6c38f528fbd97975226d65bf7ea52 # v1.18.0
+      - uses: Avunu/nix-devops/.github/actions/check-report@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           needs: ${{ toJSON(needs) }}
