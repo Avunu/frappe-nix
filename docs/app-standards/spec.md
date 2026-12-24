@@ -1942,6 +1942,7 @@ The `gates` context list (§2.3) is the first five rows' gates that are present.
 ### 4.1 Conventions shared by every `app-*.yml`
 
 - **Third-party actions** are SHA-pinned with a version comment, matching the zizmor policy `"*": hash-pin`. A reusable workflow call may instead name its exact release tag when `workflow-lint.release-tag-workflows` lists that workflow (§2.18; empty by default; the `reusable-pins` gate refuses a branch). The pins below are the current ones from carbon_frappe and frappe-nix; N4 resolves `actions/*` to SHAs.
+  - `Avunu/nix-devops/.github/actions/clear-runner`, each job's first step: what an earlier job left on a self-hosted runner
   - `DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23` (`determinate: false`)
   - `DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15` (`use-flakehub: false`, `diagnostic-endpoint: ""`; frappe-nix self-tests only, S15)
   - `astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0`

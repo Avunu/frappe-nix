@@ -323,9 +323,9 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # GitHub would not start the run.
         NIX_CACHE = "Avunu/nix-devops/.github/actions/nix-cache@"
         TRUSTED = "github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')"
-        # frappe-nix's own cache is apart from an app's: check.yml only reads it, and
+        # frappe-nix's own cache is apart from an app's: its jobs read it through setup-nix, and
         # cache-populate.yml's one job fills it, on main alone and never for a pull request.
-        OWN_READERS, OWN_PUSHER = {("check.yml", "flake")}, ("cache-populate.yml", "populate")
+        OWN_PUSHER = ("cache-populate.yml", "populate")
         own, _ = load("cache-populate.yml")
         own_on = own.get("on", own.get(True))
         assert set(own_on) == {"push", "schedule", "workflow_dispatch"}, own_on
@@ -346,9 +346,6 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                         continue
                     pins.add(s["uses"])
                     if (wf, name) == OWN_PUSHER:
-                        continue
-                    if (wf, name) in OWN_READERS:
-                        assert "push" not in s.get("with", {}), (wf, name)
                         continue
                     assert "cache" in ids and ids.index("cache") < i, (wf, name)
                     if "push" in s.get("with", {}):

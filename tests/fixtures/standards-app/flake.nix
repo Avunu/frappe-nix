@@ -15,9 +15,15 @@
   };
 
   nixConfig = {
-    extra-substituters = [ "https://devenv.cachix.org" ];
+    extra-substituters = [
+      "https://devenv.cachix.org"
+      "https://cache.avunu.io/frappe-nix"
+      "https://cache.avunu.io/nix-devops"
+    ];
     extra-trusted-public-keys = [
       "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
+      "frappe-nix-1:WikM9ST0YCWnD13Ex8hnYe0Y8xJbhVmiZ/qfqezZad4="
+      "nix-devops-1:yB/UIHsKLQXLTkDUo+pIbsDj1R9gpKsjqVpR7ZHu1gE="
     ];
   };
 
