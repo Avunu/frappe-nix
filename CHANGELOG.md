@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.1.4](https://github.com/Avunu/frappe-nix/compare/v3.1.3...v3.1.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps:** bump https://github.com/astral-sh/uv-pre-commit ([#412](https://github.com/Avunu/frappe-nix/issues/412)) ([9381306](https://github.com/Avunu/frappe-nix/commit/93813061314e114345d84d5b56f90a90e007bc87))
+* **deps:** bump the nix group with 3 updates ([#413](https://github.com/Avunu/frappe-nix/issues/413)) ([3aba331](https://github.com/Avunu/frappe-nix/commit/3aba331d673c73cfbde2708140a8236a209b6171))
+* **devenv:** stop restarting healthy processes, and write assets.json whole ([#416](https://github.com/Avunu/frappe-nix/issues/416)) ([f760c9f](https://github.com/Avunu/frappe-nix/commit/f760c9f87a061173a6bc7e71549ede6ef7054036))
+
 ## [3.1.3](https://github.com/Avunu/frappe-nix/compare/v3.1.2...v3.1.3) (2026-12-22)
 
 
