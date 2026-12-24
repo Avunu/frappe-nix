@@ -154,7 +154,7 @@ jobs:
       moved: ${{ steps.inputs.outputs.moved }}
       empty: ${{ steps.patch.outputs.empty }}
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@270cabc90e55b9d8005f62f1530aec6f486b5c59 # feat/runner-setup-actions
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -244,7 +244,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -610,7 +610,7 @@ jobs:
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/nix-devops/.github/actions/standards-install@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -782,7 +782,7 @@ jobs:
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/nix-devops/.github/actions/standards-install@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -872,7 +872,7 @@ jobs:
       # branch's checkout, with the inputs the step before computed.
       - id: decide
         name: The decision table
-        uses: Avunu/nix-devops/.github/actions/standards-deps-automerge@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+        uses: Avunu/nix-devops/.github/actions/standards-deps-automerge@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
         with:
           cli: frappe-nix
           integration: ${{ inputs.integration-branch }}
@@ -1011,7 +1011,7 @@ jobs:
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/nix-devops/.github/actions/standards-install@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -1059,7 +1059,7 @@ jobs:
       # `frappe-nix ci update-branches` (nix-devops's standards-update-branches). A GITHUB_TOKEN
       # update raises no event: then CI is dispatched on each new head.
       - name: Bring bot PRs that are behind up to date
-        uses: Avunu/nix-devops/.github/actions/standards-update-branches@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+        uses: Avunu/nix-devops/.github/actions/standards-update-branches@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
         with:
           cli: frappe-nix
           integration: ${{ inputs.integration-branch }}
@@ -1078,7 +1078,7 @@ jobs:
       empty: ${{ steps.patch.outputs.empty }}
       sha: ${{ steps.patch.outputs.sha }}
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@270cabc90e55b9d8005f62f1530aec6f486b5c59 # feat/runner-setup-actions
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1162,7 +1162,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -1309,7 +1309,7 @@ jobs:
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/nix-devops/.github/actions/standards-install@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
