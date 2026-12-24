@@ -80,15 +80,15 @@
     };
   };
 
-  # The second cache is frappe-nix's own, filled by .github/workflows/cache-populate.yml: whoever
-  # can read this repository can read it. Nix takes a nixConfig only from the flake it is run
+  # The second cache is frappe-nix's own, public, filled by
+  # .github/workflows/cache-populate.yml. Nix takes a nixConfig only from the flake it is run
   # on, never from an input, so the third is nix-devops's, the layer below, and a project
   # that builds on frappe-nix names both beside its own.
   nixConfig = {
     extra-substituters = [
       "https://devenv.cachix.org"
-      "https://cache.avunu.io/1b35cbb76d9160c42e349c1be2445966"
-      "https://cache.avunu.io/12605e8fa7a2affca44285875300d69f"
+      "https://cache.avunu.io/frappe-nix"
+      "https://cache.avunu.io/nix-devops"
     ];
     extra-trusted-public-keys = [
       "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="

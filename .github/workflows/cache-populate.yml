@@ -11,9 +11,8 @@ name: cache-populate
 #
 # Pushes authenticate with the job's GitHub OIDC token (nix-devops's nix-cache action): no secret
 # writes, and the cache's push rule takes only this repository's main, on push, schedule and
-# workflow_dispatch. The repository holds NIX_CACHE_URL (a secret, the URL flake.nix names)
-# and the variables NIX_CACHE_AUDIENCE and NIX_CACHE_KEY; until NIX_CACHE_AUDIENCE is set the job
-# is skipped. check.yml reads the same cache.
+# workflow_dispatch. The cache is public, at the fixed URL here and in flake.nix. check.yml reads
+# the same cache.
 #
 # The runners are check.yml's. A self-hosted runner's Nix reads a cache NIX_CONFIG names only for
 # a trusted user, or when the daemon lists that very URL in trusted-substituters.
@@ -33,7 +32,7 @@ concurrency:
 
 jobs:
   populate:
-    if: vars.NIX_CACHE_AUDIENCE != '' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Avunu/frappe-nix' && github.ref == 'refs/heads/main'
     runs-on: ${{ fromJSON('["self-hosted","nixos"]') }}
     timeout-minutes: 120
     permissions:
@@ -54,15 +53,6 @@ jobs:
             find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 ! -type l -exec chmod -R u+w {} +
           fi
 
-      - name: The cache's URL
-        env:
-          URL: ${{ secrets.NIX_CACHE_URL }}
-        run: |
-          if [ -z "$URL" ]; then
-            echo "::error::NIX_CACHE_AUDIENCE is set and the NIX_CACHE_URL secret is not: set both (\`avc cache show frappe-nix\` prints them)"
-            exit 1
-          fi
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -72,11 +62,9 @@ jobs:
         with:
           determinate: false
 
-      # After the installer: the action appends to NIX_CONFIG for the steps after it.
+      # After the installer: the action appends to NIX_CONFIG for the steps after it. With no
+      # inputs it only accepts flake.nix's nixConfig, which names the caches.
       - uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
-        with:
-          substituters: ${{ secrets.NIX_CACHE_URL }}
-          public-keys: ${{ vars.NIX_CACHE_KEY }}
 
       - name: Build what the cache holds
         shell: bash
@@ -95,5 +83,5 @@ jobs:
       - uses: Avunu/nix-devops/.github/actions/nix-cache@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
         with:
           push: ${{ runner.temp }}/out-paths
-          url: ${{ secrets.NIX_CACHE_URL }}
-          audience: ${{ vars.NIX_CACHE_AUDIENCE }}
+          url: https://cache.avunu.io/frappe-nix
+          audience: https://cache.avunu.io/frappe-nix

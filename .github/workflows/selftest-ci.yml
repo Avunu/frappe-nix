@@ -216,13 +216,13 @@ jobs:
       # The self-hosted NixOS runner (a fork's PR still runs on ubuntu-latest).
       runs-on: '["self-hosted","nixos"]'
       # frappe-nix's own binary cache (spec S15), the layers every app's bench builds on: the
-      # weekly run on main pushes the fixture's bench and dev shell to it. Read from the
-      # repository variables NIX_CACHE_AUDIENCE and NIX_CACHE_KEY and the secret NIX_CACHE_URL;
-      # with NIX_CACHE_AUDIENCE unset there is no cache.
-      nix-cache: ${{ vars.NIX_CACHE_AUDIENCE && format('niks3:{0}', vars.NIX_CACHE_AUDIENCE) || '' }}
-      nix-cache-key: ${{ vars.NIX_CACHE_KEY || '' }}
+      # weekly run on main pushes the fixture's bench and dev shell to it. It is
+      # public, so its URL is written out, in the secret app-test.yml takes a private one by. A
+      # fork has no cache.
+      nix-cache: ${{ github.repository == 'Avunu/frappe-nix' && 'niks3:https://cache.avunu.io/frappe-nix' || '' }}
+      nix-cache-key: frappe-nix-1:WikM9ST0YCWnD13Ex8hnYe0Y8xJbhVmiZ/qfqezZad4=
     secrets:
-      NIX_CACHE_URL: ${{ secrets.NIX_CACHE_URL }}
+      NIX_CACHE_URL: https://cache.avunu.io/frappe-nix
 
   pr-policy:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

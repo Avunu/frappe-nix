@@ -331,7 +331,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         assert set(own_on) == {"push", "schedule", "workflow_dispatch"}, own_on
         assert own_on["push"] == {"branches": ["main"]}, own_on["push"]
         assert set(own["jobs"]) == {"populate"}, own["jobs"]
-        assert own["jobs"]["populate"]["if"] == "vars.NIX_CACHE_AUDIENCE != ''' && github.ref == 'refs/heads/main'", own["jobs"]["populate"]["if"]
+        assert own["jobs"]["populate"]["if"] == "github.repository == 'Avunu/frappe-nix' && github.ref == 'refs/heads/main'", own["jobs"]["populate"]["if"]
         assert own["jobs"]["populate"]["permissions"] == {"contents": "read", "id-token": "write"}, own["jobs"]["populate"]["permissions"]
         pushers, pins = {}, set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
