@@ -3,7 +3,7 @@ title: Asset builds
 description: How frappe-nix makes Frappe's esbuild pipeline resolve packages the way apps assume, which target it compiles for, and how it heals a stale assets.json.
 order: 8
 tags: [esbuild, assets, bench-build, watch]
-updated: 2026-12-02
+updated: 2026-12-23
 ---
 
 Frappe's esbuild pipeline compiles each app's JavaScript and CSS bundles. frappe-nix runs it in the dev shell (`bench build` and `watch`) and in `builtBench`, and corrects three things that break apps that work on a stock bench.
@@ -34,6 +34,8 @@ The preload also changes what happens when an app's own build fails. Frappe ends
 ```bash
 env -u FRAPPE_NIX_KEEP_GOING bench build
 ```
+
+It also replaces `sites/assets/assets.json` and `assets-rtl.json` whole. Frappe writes them in place, so a `bench build` beside the running `watch` process could read one while it was empty and fail with `SyntaxError: Unexpected end of JSON input`. The preload writes a temporary file and renames it.
 
 ## Vite bundles, registered
 

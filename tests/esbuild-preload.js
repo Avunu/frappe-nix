@@ -3,7 +3,7 @@
 // stylesheet build is skipped when asked, a failed per-app build command is carried past
 // when asked, each app's Vite bundles are registered after its `yarn build`
 // (lib/js/vite-register.cjs, always; run with execSync as up to version-16, or
-// with spawn as on develop), and nothing else about the module —
+// with spawn as on develop), assets.json is replaced whole, and nothing else about the module —
 // or about any other caller's build — changes. A stand-in esbuild exports its API as getters, the
 // way the real one does — which is why the preload cannot patch it in place.
 //
@@ -754,6 +754,43 @@ check(
   otherSass.includePaths
 );
 check("options with no includePaths are returned as they are", ["quietDeps"], pnpmSass.plainKeys);
+
+// assets.json and assets-rtl.json are replaced, never truncated in place: a
+// `bench build` beside the watch process read one empty and died. A second hard
+// link to the old file tells the two apart: it keeps the old text only when the
+// write went to a new file.
+const writeDriver = `const fs = require("fs");
+const path = require("path");
+const file = (name) => path.join(__dirname, "..", "sites", name);
+(async () => {
+  await fs.promises.writeFile(file("assets.json"), "new");
+  fs.writeFileSync(file("assets-rtl.json"), "new");
+  await fs.promises.writeFile(file("meta-1.json"), "new");
+  fs.writeFileSync(file("other.json"), "new");
+})();
+`;
+const WRITTEN = ["assets.json", "assets-rtl.json", "meta-1.json", "other.json"];
+const writeRun = (script) => {
+  const dir = path.join(root, "whole");
+  fs.rmSync(dir, { recursive: true, force: true });
+  write(`whole/${script}`, writeDriver);
+  for (const name of WRITTEN) {
+    write(`whole/sites/${name}`, "old");
+    fs.linkSync(path.join(dir, "sites", name), path.join(dir, `${name}.before`));
+  }
+  execFileSync(process.execPath, ["--require", preload, path.join(dir, script)], { env: process.env });
+  return {
+    replaced: WRITTEN.filter((name) => fs.readFileSync(path.join(dir, `${name}.before`), "utf8") === "old"),
+    now: WRITTEN.map((name) => fs.readFileSync(path.join(dir, "sites", name), "utf8")),
+    files: fs.readdirSync(path.join(dir, "sites")).sort(),
+  };
+};
+for (const script of ["esbuild/esbuild.js", "esbuild/assets_json.js"]) {
+  const whole = writeRun(script);
+  check(`${script} replaces the two assets registries whole, and no other file`, ["assets.json", "assets-rtl.json"], whole.replaced);
+  check("every write lands, and no temporary file is left", [["new", "new", "new", "new"], [...WRITTEN].sort()], [whole.now, whole.files]);
+}
+check("another script's writes are left alone", [], writeRun("scripts/other.js").replaced);
 
 fs.rmSync(root, { recursive: true, force: true });
 console.log("");

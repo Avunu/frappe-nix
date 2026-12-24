@@ -273,6 +273,24 @@ let
       && contains "startStamp \"runtime\"" devenvSource
       && contains "exec = startStamp \"web\" + ''" devenvSource
     ) "a process something waits on @ready has a readiness probe that can flap after it passed";
+    # process-compose stops, and restarts, a process whose readiness fails
+    # failure_threshold times in a row, also long after it was ready. On a
+    # stalled CI host that was redis, in the middle of an install-app. So every
+    # probe gives a process five minutes, with sockets off too.
+    assert lib.assertMsg
+      (lib.all
+        (
+          shell:
+          lib.all (p: p.ready == null || p.ready.failure_threshold * p.ready.period >= 300) (
+            lib.attrValues shell.processes
+          )
+        )
+        [
+          benchShell
+          tcpShell
+        ]
+      )
+      "a readiness probe gives up within five minutes, which restarts a healthy process on a stalled host";
     assert lib.assertMsg (
       lib.all (p: lib.elem "devenv:processes:frappe-ports" benchShell.processes.${p}.after) [
         "nginx"

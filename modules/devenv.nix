@@ -4270,12 +4270,24 @@ in
 
                 # devenv's own `redis-cli -s … ping`, latched on its socket as
                 # mysql's is. Over TCP (sockets off) devenv's probe stands.
-                redis.ready.exec = lib.mkIf sockets (
-                  lib.mkForce (
-                    latchedOn redisSocket "redis"
-                      "${config.services.redis.package}/bin/redis-cli -s ${lib.escapeShellArg redisSocket} ping"
-                  )
-                );
+                #
+                # The threshold is not devenv's: process-compose stops a process
+                # whose readiness fails that many times in a row and starts it
+                # again, however long it has been up, and on a stalled host even a
+                # latched probe times out. devenv's five allow redis under a
+                # minute, and a redis restarted under a running `install-app`
+                # fails it: Frappe's cache then answers None for System Settings.
+                redis.ready = {
+                  exec = lib.mkIf sockets (
+                    lib.mkForce (
+                      latchedOn redisSocket "redis"
+                        "${config.services.redis.package}/bin/redis-cli -s ${lib.escapeShellArg redisSocket} ping"
+                    )
+                  );
+                  period = 5;
+                  probe_timeout = lib.mkForce 5;
+                  failure_threshold = lib.mkForce 60;
+                };
 
                 watch = {
                   # sites/ of *this* bench, where bench itself would run
@@ -4418,7 +4430,15 @@ in
                   # of its own. The UI port is a real check: Mailpit only serves
                   # it once its listeners are up.
                   # Latched (`latched`): the runtime reads it after the tasks.
-                  ready.exec = latched "mailpit" "${pkgs.curl}/bin/curl -sf -o /dev/null --max-time 4 \"http://${mp.host}:${portLease.read "mailpit_ui"}/\"";
+                  # Patient, as redis's is: devenv's defaults (1 s, three times)
+                  # restart it on a busy host, and each start of a process runs
+                  # its tasks again, frappe:apps-reconcile among them.
+                  ready = {
+                    exec = latched "mailpit" "${pkgs.curl}/bin/curl -sf -o /dev/null --max-time 4 \"http://${mp.host}:${portLease.read "mailpit_ui"}/\"";
+                    period = 5;
+                    probe_timeout = 5;
+                    failure_threshold = 60;
+                  };
                 }
                 // lib.optionalAttrs mp.pop3.enable {
                   ports.pop3.allocate = mailpitPop3Base;
