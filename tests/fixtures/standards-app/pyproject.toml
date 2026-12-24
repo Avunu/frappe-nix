@@ -28,6 +28,14 @@ profile = "recommended"
 frappe-major = 16
 siblings = []
 
+# The layers every bench here is built on: frappe-nix's cache and nix-devops's, both public.
+[tool.frappe-nix.dev-shell]
+extra-substituters = ["https://cache.avunu.io/frappe-nix", "https://cache.avunu.io/nix-devops"]
+extra-trusted-public-keys = [
+	"frappe-nix-1:WikM9ST0YCWnD13Ex8hnYe0Y8xJbhVmiZ/qfqezZad4=",
+	"nix-devops-1:yB/UIHsKLQXLTkDUo+pIbsDj1R9gpKsjqVpR7ZHu1gE=",
+]
+
 [[tool.frappe-nix.untested]]
 target = "standards_fixture.api.legacy"
 reason = "Deliberately untested: the testmap exemption the self-tests exercise"

@@ -323,9 +323,9 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # GitHub would not start the run.
         NIX_CACHE = "Avunu/nix-devops/.github/actions/nix-cache@"
         TRUSTED = "github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')"
-        # frappe-nix's own cache is apart from an app's: check.yml only reads it, and
+        # frappe-nix's own cache is apart from an app's: its jobs read it through setup-nix, and
         # cache-populate.yml's one job fills it, on main alone and never for a pull request.
-        OWN_READERS, OWN_PUSHER = {("check.yml", "flake")}, ("cache-populate.yml", "populate")
+        OWN_PUSHER = ("cache-populate.yml", "populate")
         own, _ = load("cache-populate.yml")
         own_on = own.get("on", own.get(True))
         assert set(own_on) == {"push", "schedule", "workflow_dispatch"}, own_on
@@ -346,9 +346,6 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                         continue
                     pins.add(s["uses"])
                     if (wf, name) == OWN_PUSHER:
-                        continue
-                    if (wf, name) in OWN_READERS:
-                        assert "push" not in s.get("with", {}), (wf, name)
                         continue
                     assert "cache" in ids and ids.index("cache") < i, (wf, name)
                     if "push" in s.get("with", {}):
@@ -386,8 +383,10 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # standards-release-ff's, which neither workflow uses, read at c833456. dd62474
         # (1.18.0) changes both only in a comment (the repository's new name), and they still
         # use no action under .github/actions, read at dd62474. 6be5b9f (1.21.0) leaves both
-        # byte-identical to dd62474's, read at 6be5b9f.
-        HOSTED_PINS = {"6be5b9f8acf77ab847f428da560379084d118f1c"}
+        # byte-identical to dd62474's, read at 6be5b9f. 208acf4 (1.23.0) leaves both
+        # byte-identical to 6be5b9f's, and neither uses an action under .github/actions, read
+        # at 208acf4.
+        HOSTED_PINS = {"208acf4fa41b777d737ecbf7960767fb1f272feb"}
         key_pins = set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             for name, job in yaml.safe_load(open(path))["jobs"].items():

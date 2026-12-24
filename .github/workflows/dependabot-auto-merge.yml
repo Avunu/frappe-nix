@@ -61,7 +61,7 @@ jobs:
     permissions:
       contents: write # gh pr merge --auto
       pull-requests: write # gh pr merge --auto
-    uses: Avunu/nix-devops/.github/workflows/dependabot-auto-merge.yml@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+    uses: Avunu/nix-devops/.github/workflows/dependabot-auto-merge.yml@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
     with:
       # Backstops to the `if:` above: a github-actions bump never auto-merges, and a diff that
       # touches a workflow or action file, or a `uses:` of an action or workflow that runs with
@@ -117,7 +117,7 @@ jobs:
       contents: write # update-branch without the App
       pull-requests: write # update-branch
       actions: write # without the App, dispatch the required checks on the new head
-    uses: Avunu/nix-devops/.github/workflows/dependabot-update-branches.yml@6be5b9f8acf77ab847f428da560379084d118f1c # v1.21.0
+    uses: Avunu/nix-devops/.github/workflows/dependabot-update-branches.yml@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
     with:
       # Without the App: the workflows of the checks main requires ("flake", "build / Check"),
       # and pr-policy.
