@@ -284,6 +284,19 @@ class TestCheck(ListingCase):
 		found = self.errors(self.run_check(), "L4")
 		self.assertTrue(any("block form" in m for m in found), found)
 
+	def test_l4_no_markers_without_releases(self):
+		"""Sync takes the markers out where releases are off (an app's develop, on the next Frappe)."""
+		self.write("demo_app/__init__.py", '__version__ = "16.0.0"\n')
+		self.commit()
+		found = self.errors(self.run_check(), "L4")
+		self.assertTrue(any("block form" in m for m in found), found)
+		self.write(
+			"pyproject.toml", self.read("pyproject.toml") + "\n[tool.frappe-nix.releases]\nenable = false\n"
+		)
+		self.commit()
+		found = self.errors(self.run_check(), "L4")
+		self.assertFalse(any("block form" in m for m in found), found)
+
 	def test_l5_print_in_init(self):
 		self.write("demo_app/__init__.py", self.read("demo_app/__init__.py") + 'print("hello")\n')
 		self.commit()

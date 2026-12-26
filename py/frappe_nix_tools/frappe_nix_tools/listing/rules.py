@@ -302,7 +302,8 @@ def l4(t: Target, *, release: bool = False, tag: str | None = None) -> list[Resu
 		text = (t.root / path).read_text()
 	except FileNotFoundError:
 		return [_error("L4", path, "is missing")]
-	wanted, _ = blocks.init_py(text)
+	# Without releases, sync takes the markers out (blocks.init_py_unblocked).
+	wanted = blocks.init_py(text)[0] if t.modules.get("releases") else text
 	if wanted != text:
 		out.append(
 			_error(
