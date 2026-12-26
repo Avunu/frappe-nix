@@ -709,9 +709,23 @@ let
             passthru.linkDeps = links;
             passthru.workspaceMembers = members;
           }
+          # The lock where it lies, not lock.file: evaluation that builds nothing
+          # (nix flake check --no-build) has not copied that one to the store.
+          //
+            lib.optionalAttrs
+              (nodePrebuilt.needed (
+                builtins.readFile (if lock.fallback then fallbackLockOf t else upstreamLockOf t)
+              ))
+              {
+                preFixup = ''
+                  ${nodePrebuilt.fix} "$out"
+                '';
+              }
           // (nodeOverrides.${t.key} or { })
         )
       );
+
+  nodePrebuilt = import ./node-prebuilt.nix { inherit pkgs; };
 
   nodeModules = lib.listToAttrs (map (t: lib.nameValuePair t.key (nodeModulesFor t)) lockedTargets);
 
@@ -1053,6 +1067,10 @@ let
       # or the preload anyway. The flag also recompiles translations that are
       # already current, and a fresh sites/assets/locale has none.
       cd $TMPDIR/bench
+      # v16's build runs yarn's own check, which passes (above).
+      if grep -qF 'pnpm install' apps/frappe/esbuild/esbuild.js 2> /dev/null; then
+        export PATH=${import ./node-installed.nix { inherit pkgs nodejs; }}/bin:$PATH
+      fi
       ${prodPythonEnv}/bin/bench build --production --force 2>&1
 
       runHook postBuild

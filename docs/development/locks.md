@@ -151,7 +151,7 @@ Each target gets a `node_modules` in the bench package, built from the target's 
 2. The fetched tarballs are linked into an offline mirror under the names nixpkgs' `fixup-yarn-lock` rewrites the lock to, and nixpkgs' own `yarnConfigHook` installs from it: `yarn install --offline --frozen-lockfile --ignore-scripts --ignore-engines --ignore-platform`. This is what nixpkgs does for any yarn 1 project, minus `fetchYarnDeps`, the one fixed-output derivation over the whole mirror whose hash had to be mined out of a failing build.
 3. The derivation sees only the target's `package.json`, `yarn.lock`, `.yarnrc` and `.npmrc`. A change to anything else in the app does not rebuild its `node_modules`, and an upstream `yarn.lock` bump refetches only what moved.
 
-Lifecycle scripts are not run in the sandbox. Every native piece a Frappe frontend needs is a platform package or a prebuilt binary, and all platforms' optional binaries are fetched, since they are in the lock.
+Lifecycle scripts are not run in the sandbox. Every native piece a Frappe frontend needs is a platform package or a prebuilt binary, and all platforms' optional binaries are fetched, since they are in the lock. One of them, the compiler of `sass-embedded` that Frappe's `develop` uses, names a loader the sandbox does not have, so the build points it at Nix's ([`lib/node-prebuilt.nix`](../../lib/node-prebuilt.nix)). That Frappe's build also installs each app's packages before building it; there the install is skipped, since Nix has done it ([`lib/node-installed.nix`](../../lib/node-installed.nix)).
 
 `nodeOverrides.<TARGET>` is merged into that target's derivation: `postPatch`, `nativeBuildInputs`, `preInstall`, or a `yarnOfflineCache` of your own. The install flags are the hook's.
 
