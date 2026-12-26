@@ -709,9 +709,16 @@ let
             passthru.linkDeps = links;
             passthru.workspaceMembers = members;
           }
+          // lib.optionalAttrs (nodePrebuilt.needed (builtins.readFile lock.file)) {
+            preFixup = ''
+              ${nodePrebuilt.fix} "$out"
+            '';
+          }
           // (nodeOverrides.${t.key} or { })
         )
       );
+
+  nodePrebuilt = import ./node-prebuilt.nix { inherit pkgs; };
 
   nodeModules = lib.listToAttrs (map (t: lib.nameValuePair t.key (nodeModulesFor t)) lockedTargets);
 

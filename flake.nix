@@ -451,6 +451,40 @@
               node ${./tests/sass-embedded.js} ${sassEmbedded}/${sassEmbedded.module} 2>&1 | tee "$out"
             '';
 
+          # A node_modules' prebuilt sass compiler, as Frappe's develop has: a
+          # program naming the loader a stock Linux has does not start in this
+          # sandbox, and does once lib/node-prebuilt.nix has been over it.
+          node-prebuilt =
+            let
+              nodePrebuilt = import ./lib/node-prebuilt.nix { inherit pkgs; };
+              arch = if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "x64";
+              # As long as a real lock, which a careless search overflows on.
+              filler = lib.concatStrings (lib.genList (n: "package-${toString n}@^1.0.0:\n") 40000);
+              lockText = filler + "sass-embedded-linux-${arch}@1.100.0:\n" + filler;
+            in
+            assert nodePrebuilt.needed lockText == pkgs.stdenv.hostPlatform.isLinux;
+            assert !(nodePrebuilt.needed (filler + "sass@^1.63.0:\n"));
+            checks.script "node-prebuilt" { tools = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.patchelf; } (
+              if !pkgs.stdenv.hostPlatform.isLinux then
+                "touch $out"
+              else
+                ''
+                  for dir in tree/node_modules "tree/node_modules/a b/node_modules"; do
+                    src="$dir/sass-embedded-linux-${arch}/dart-sass/src"
+                    mkdir -p "$src"
+                    cp ${lib.getExe pkgs.hello} "$src/dart"
+                    chmod u+w "$src/dart"
+                    patchelf --set-interpreter /lib64/no-such-loader.so.2 "$src/dart"
+                    chmod a-w "$src/dart"
+                    if "$src/dart" 2> /dev/null; then echo "FAIL $src/dart started before the fix"; exit 1; fi
+                  done
+                  ${nodePrebuilt.fix} tree
+                  for dir in tree/node_modules "tree/node_modules/a b/node_modules"; do
+                    "$dir/sass-embedded-linux-${arch}/dart-sass/src/dart" | tee -a "$out"
+                  done
+                ''
+            );
+
           # What shell entry does about apps/ (`frappe-nix-sources enter`,
           # nix-devops's lib.sources): checks out a fresh clone's apps
           # once, and past that touches nothing — entry once checked out any
