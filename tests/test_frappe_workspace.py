@@ -300,6 +300,30 @@ check(
 	f"got {got!r}, stderr {ERR.getvalue()!r}",
 )
 
+# An app whose extras and [tool.bench.dev-dependencies] pin two exact versions of one
+# package (frappe's develop does): uv locks the extras too, so the extra's pin is taken.
+# A range, or a pin the extras do not have, stays as written.
+root = bench(
+	{
+		"frappe": """[project.optional-dependencies]
+dev = ["pyperf==2.10.0", "watchdog==6.0.0", "freezegun~=1.5.1", "types-six"]
+
+[tool.bench.dev-dependencies]
+pyperf = "==2.8.1"
+watchdog = "~=6.0.0"
+freezegun = "==1.5.5"
+hypothesis = "==6.77.0"
+"""
+	}
+)
+run("sync-apps", "--pyproject", str(root / "pyproject.toml"), "frappe")
+check(
+	"an app's extra decides between its two exact pins of a package, and nothing else",
+	groups(root).get("bench-dev")
+	== ["freezegun==1.5.5", "hypothesis==6.77.0", "pyperf==2.10.0", "watchdog~=6.0.0"],
+	f"got {groups(root).get('bench-dev')!r}",
+)
+
 # Two apps' pins that cannot both hold: a pin in the dev group settles it,
 # since bench-dev leaves a package dev names to that pin.
 root = bench({"frappe": FRAPPE_DEV, "old": '[tool.bench.dev-dependencies]\nfreezegun = "1.2.2"\n'})

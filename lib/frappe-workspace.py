@@ -284,22 +284,45 @@ def warn(msg):
 	print(f"  ⚠  {msg}", file=sys.stderr)
 
 
+# A requirement that is one exact version: "pyperf==2.10.0", with no marker.
+_EXACT_PIN = re.compile(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(==\s*[A-Za-z0-9.!+_-]+)\s*")
+
+
+def extra_pins(project):
+	"""The packages an app's extras pin to one exact version, as ``{name: "==version"}``."""
+	extras = project.get("optional-dependencies", {}) if isinstance(project, dict) else {}
+	if not isinstance(extras, dict):
+		return {}
+	pins = {}
+	for requirements in extras.values():
+		for requirement in requirements if isinstance(requirements, list) else []:
+			if pin := _EXACT_PIN.fullmatch(str(requirement)):
+				pins.setdefault(normalize(pin[1]), pin[2].replace(" ", ""))
+	return pins
+
+
 def app_bench_dev(app_dir):
 	"""The entries of an app's [tool.bench.dev-dependencies], each as bench_dev_entry gives it.
 
 	Empty for an app with no such table, the way bench skips it; an entry
-	bench_dev_entry cannot read is skipped with a warning. None when the app
+	bench_dev_entry cannot read is skipped with a warning. Where the app's own
+	extras pin another exact version of a package this table pins, the extra's
+	is taken: uv locks every extra of a workspace member, so no lock could hold
+	both (frappe's develop pins pyperf 2.10.0 in its dev extra and 2.8.1 here,
+	which bench never notices, since it installs only one). None when the app
 	has no readable pyproject.toml: a workspace member always has one, so
 	what that app wants is unknown (most often, a submodule not checked out).
 	"""
 	pyproject = Path(app_dir) / "pyproject.toml"
 	try:
-		table = tomllib.loads(pyproject.read_text()).get("tool", {}).get("bench", {})
+		project = tomllib.loads(pyproject.read_text())
+		table = project.get("tool", {}).get("bench", {})
 	except (OSError, ValueError):
 		return None
 	deps = table.get("dev-dependencies", {}) if isinstance(table, dict) else {}
 	if not isinstance(deps, dict):
 		return []
+	pins = extra_pins(project.get("project", {}))
 	out = []
 	for key, value in deps.items():
 		entry = bench_dev_entry(key, value)
@@ -309,6 +332,9 @@ def app_bench_dev(app_dir):
 				" is not a name and a version specifier — skipped"
 			)
 			continue
+		name, extras, spec, marker = entry
+		if name in pins and _EXACT_PIN.fullmatch(name + spec):
+			entry = (name, extras, pins[name], marker)
 		out.append(entry)
 	return out
 
