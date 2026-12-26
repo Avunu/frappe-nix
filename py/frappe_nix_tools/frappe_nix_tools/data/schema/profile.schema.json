@@ -89,7 +89,8 @@
               "demo",
               "test-utils",
               "docs-site",
-              "claude-code"
+              "claude-code",
+              "ports"
             ]
           }
         },
@@ -175,7 +176,8 @@
               "demo",
               "test-utils",
               "docs-site",
-              "claude-code"
+              "claude-code",
+              "ports"
             ]
           },
           "when": {
@@ -294,6 +296,9 @@
     },
     "claude-code": {
       "$ref": "#/$defs/modules/claude-code"
+    },
+    "ports": {
+      "$ref": "#/$defs/modules/ports"
     }
   },
   "$defs": {
@@ -1867,6 +1872,56 @@
           }
         },
         "description": "Claude Code's PreToolUse hook that runs the app's prek hooks before a git commit: .claude/hooks/prek-pre-commit.sh and its entry in .claude/settings.json, while .pre-commit-config.yaml is live (\u00a72.22)."
+      },
+      "ports": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enable": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether the module is on (spec \u00a78.2). A module is effectively on only when every module it needs is on too."
+          },
+          "to": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "default": [],
+            "description": "The branches a pull request merged to this line is carried to: the next line only, since each line names its own next. Empty: only a `port <branch>` label ports."
+          },
+          "types": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]+$"
+            },
+            "default": [
+              "feat",
+              "fix",
+              "perf",
+              "refactor",
+              "revert",
+              "docs",
+              "test"
+            ],
+            "description": "The conventional-commit types that port."
+          },
+          "breaking": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether a breaking change ports. Off where the target may not break (a framework's stable line)."
+          },
+          "auto-merge": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether a clean port merges by itself once every gate is green (only where the target branch requires them)."
+          }
+        },
+        "description": "Carries each merged pull request to the app's branches for other Frappe versions: .github/workflows/port.yml and the port skill (docs: ports.md)."
       }
     }
   }

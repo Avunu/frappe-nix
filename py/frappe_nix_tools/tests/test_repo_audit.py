@@ -51,10 +51,10 @@ class TestRepoAudit(RepoCase):
 		doc = json.loads(out)
 		return code, {row["id"]: row for row in doc["repos"][0]["rows"]}
 
-	def test_seventeen_rows_and_n_a_for_modules_that_are_off(self):
+	def test_every_row_and_n_a_for_modules_that_are_off(self):
 		_, rows = self.rows()
-		self.assertEqual(list(rows), [f"A{i}" for i in range(1, 18)])
-		for rid in ("A1", "A3", "A12", "A13", "A14", "A15", "A16", "A17"):
+		self.assertEqual(list(rows), [f"A{i}" for i in range(1, 19)])
+		for rid in ("A1", "A3", "A12", "A13", "A14", "A15", "A16", "A17", "A18"):
 			self.assertEqual(rows[rid]["status"], "n/a", rid)
 		self.assertEqual(rows["A4"]["status"], "green")
 

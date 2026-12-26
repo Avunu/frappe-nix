@@ -74,6 +74,11 @@ class TestRepoPolicy(unittest.TestCase):
 			[rs["name"] for rs in policy.rulesets],
 			["develop", "version-* (release automation only)", "v* tags"],
 		)
+		# version-16-hotfix takes pull requests: it is an integration branch, not a release's.
+		self.assertEqual(
+			policy.rulesets[1]["conditions"]["ref_name"],
+			{"include": ["refs/heads/version-*"], "exclude": ["refs/heads/version-*-hotfix"]},
+		)
 		for rs in policy.rulesets:
 			self.validate(rs)
 		provisional = repo_policy.for_target(

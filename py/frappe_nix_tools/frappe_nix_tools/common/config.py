@@ -71,6 +71,7 @@ MODULES = (
 	"test-utils",
 	"docs-site",
 	"claude-code",
+	"ports",
 )
 # §8.2's "Needs" column.
 NEEDS: dict[str, tuple[str, ...]] = {
@@ -80,9 +81,11 @@ NEEDS: dict[str, tuple[str, ...]] = {
 	"readme": ("listing",),
 	"screenshots": ("demo",),
 	"docs-site": ("dependabot",),
+	# port.yml is a ci caller, and a port is judged by the ci gates.
+	"ports": ("ci",),
 }
 # Modules that act only on GitHub (S43, §8.2): off on a repository hosted elsewhere.
-GITHUB_ONLY = ("ci", "releases", "dependabot", "repo-policy", "pilot-assets", "docs-site")
+GITHUB_ONLY = ("ci", "releases", "dependabot", "repo-policy", "pilot-assets", "docs-site", "ports")
 # The top-level keys only a profile may set (§8.1). `schema` is in both: the app table's is
 # the [tool.frappe-nix] schema version (§2.1).
 PROFILE_ONLY = (

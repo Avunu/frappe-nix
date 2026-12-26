@@ -94,6 +94,9 @@
       },
       "claude-code": {
         "$ref": "profile.schema.json#/$defs/modules/claude-code"
+      },
+      "ports": {
+        "$ref": "profile.schema.json#/$defs/modules/ports"
       }
     },
     "module-name": {
@@ -127,7 +130,8 @@
         "demo",
         "test-utils",
         "docs-site",
-        "claude-code"
+        "claude-code",
+        "ports"
       ]
     }
   }

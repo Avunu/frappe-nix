@@ -169,6 +169,61 @@ class TestGates(CallerCase):
 		self.assertIn("refs/tags/v", files[f"{WORKFLOWS}/assets.yml"]["jobs"]["assets"]["if"])
 
 
+class TestPorts(CallerCase):
+	"""``ports``: port.yml and the port skill, on the branch of either Frappe version."""
+
+	def test_off_by_default(self) -> None:
+		self.assertNotIn(f"{WORKFLOWS}/port.yml", self.render())
+		self.assertFalse((self.root / ".claude/skills/port/SKILL.md").exists())
+
+	def test_the_hotfix_branch(self) -> None:
+		self.write(
+			"pyproject.toml",
+			self.base.replace(
+				"[tool.frappe-nix]\n",
+				'[tool.frappe-nix]\nintegration-branch = "version-16-hotfix"\n',
+				1,
+			),
+		)
+		self.base = self.read("pyproject.toml")
+		files = self.render(
+			'[tool.frappe-nix.ports]\nenable = true\nto = ["develop"]\n'
+			'[tool.frappe-nix.ci.github-app]\napp-id = "CI_APP_ID"\nprivate-key = "CI_APP_KEY"\n'
+		)
+		port = files[f"{WORKFLOWS}/port.yml"]
+		self.assertEqual(
+			on(port)["pull_request"], {"types": ["closed", "labeled"], "branches": ["version-16-hotfix"]}
+		)
+		self.assertNotIn("pull_request_target", on(port))
+		self.assertEqual(on(port)["workflow_run"]["branches"], ["port/**"])
+		for name in on(port)["workflow_run"]["workflows"]:
+			self.assertEqual(files[f"{WORKFLOWS}/{name}.yml"]["name"], name)
+		job = port["jobs"]["port"]
+		self.assertRegex(job["uses"], r"^Avunu/frappe-nix/\.github/workflows/app-port\.yml@[0-9a-f]{40}$")
+		self.assertEqual(job["permissions"], {"contents": "read"})
+		self.assertEqual(
+			job["with"],
+			{
+				"pull-request": "${{ inputs.pull-request || github.event.pull_request.number || '' }}",
+				"again": "${{ inputs.again || false }}",
+				"merge-method": "squash",
+			},
+		)
+		self.assertEqual(
+			job["secrets"],
+			{
+				"APP_ID": "${{ vars.CI_APP_ID || secrets.CI_APP_ID }}",
+				"APP_PRIVATE_KEY": "${{ secrets.CI_APP_KEY }}",
+			},
+		)
+		self.assertTrue(self.read(".claude/skills/port/SKILL.md").startswith("---\nname: port\n"))
+		# Releases still move version-16, from the hotfix branch.
+		release = files[f"{WORKFLOWS}/release.yml"]["jobs"]["release"]["with"]
+		self.assertEqual(
+			(release["integration-branch"], release["release-branch"]), ("version-16-hotfix", "version-16")
+		)
+
+
 # The callers of the workflows that take `nix-cache`, and those whose workflow pushes to it.
 CACHE_CALLERS = {"ci.yml": "test", "nightly.yml": "nightly", "deps.yml": "deps"}
 CACHE_PUSHERS = {("ci.yml", "test"), ("nightly.yml", "nightly")}

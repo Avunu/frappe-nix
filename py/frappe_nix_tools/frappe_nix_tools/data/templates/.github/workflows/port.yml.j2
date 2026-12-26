@@ -1,0 +1,67 @@
+# Carries each pull request merged here to the app's branches for other Frappe versions, each
+# as a pull request of its own (docs: ports.md). `port <branch>` on a pull request, before or
+# after it merges, carries it there too; `no-port` carries it nowhere.
+{# The locked frappe-nix revision. A lock without one (a path: override, as frappe-nix's own self-tests
+   lock it) keeps the file's pin: this workflow's, else the one the file's lint job calls. #}
+{% macro uses(workflow) %}
+{% set at = frappe_nix.owner ~ "/" ~ frappe_nix.name ~ "/.github/workflows/" %}
+{% if frappe_nix.rev %}
+{{ at ~ workflow }}@{{ frappe_nix.rev }} # v{{ frappe_nix.version }}
+{%- else %}
+{% set kept = pin(at ~ workflow, "", "v" ~ frappe_nix.version) %}
+{% if "@ #" in kept %}
+{% set kept = pin(at ~ "app-lint.yml", "", "v" ~ frappe_nix.version).replace("app-lint.yml", workflow) %}
+{% endif %}
+{{ kept }}
+{%- endif %}
+{% endmacro %}
+name: port
+on:
+  # Never pull_request_target: a fork's pull request reaches no secret, and is ported from
+  # workflow_dispatch instead.
+  pull_request:
+    types: [closed, labeled]
+    branches: [{{ branches.integration }}]
+  # The checks of a port finished: it merges when they are green, and is labelled
+  # port-needs-work when one failed. GitHub reads this trigger from the default branch's file
+  # only, which serves the ports to every version. It checks out no pull request's code.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [ci, pr-policy]
+    types: [completed]
+    branches: ["port/**"]
+  # Run it from the branch the pull request merged to.
+  workflow_dispatch:
+    inputs:
+      pull-request:
+        description: The merged pull request to port
+        type: string
+        required: true
+      again:
+        description: Port it again where an earlier port was closed or merged
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  port:
+    # A merged pull request; of the labels put on one later, only `port <branch>`.
+    if: >-
+      github.event_name != 'pull_request' || (github.event.pull_request.merged &&
+      (github.event.action == 'closed' || startsWith(github.event.label.name, 'port ')))
+    permissions:
+      contents: read
+    uses: {{ uses("app-port.yml") }}
+    with:
+      pull-request: {% raw %}${{ inputs.pull-request || github.event.pull_request.number || '' }}{% endraw %}
+
+      again: {% raw %}${{ inputs.again || false }}{% endraw %}
+
+      merge-method: {{ cfg["repo-policy"]["merge-methods"][0] }}
+{% if (frappe_nix.owner ~ "/" ~ frappe_nix.name) | lower != "avunu/frappe-nix" %}
+      frappe-nix-repo: {{ frappe_nix.owner }}/{{ frappe_nix.name }}
+{% endif %}
+{% if cfg.ci["github-app"] is defined %}
+{% set gh_app = cfg.ci["github-app"] %}
+    secrets:
+      APP_ID: {{ "${{ vars." ~ gh_app["app-id"] ~ " || secrets." ~ gh_app["app-id"] ~ " }}" }}
+      APP_PRIVATE_KEY: {{ "${{ secrets." ~ gh_app["private-key"] ~ " }}" }}
+{% endif %}

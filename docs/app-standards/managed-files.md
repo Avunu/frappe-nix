@@ -76,6 +76,7 @@ It needs only `nix` and `git`. Sync runs in two phases. **Phase A** creates `[to
 | `nix/node-locks/<key>/` | seeded from frappe-nix for frappe, erpnext and hrms | `dev-shell`, when the app has siblings and no lock |
 | `.claude/hooks/prek-pre-commit.sh` | whole, executable | `claude-code` (while `.pre-commit-config.yaml` is live) |
 | `.claude/settings.json` | json-merge: the one hook that runs the script | `claude-code` (as above) |
+| `.github/workflows/port.yml`, `.claude/skills/port/SKILL.md` | whole | `ports` |
 | each `[[extra-files]]` entry of an org profile | whole or seed | the module the entry names |
 
 The CI caller workflows, `.github/dependabot.yml` and `.github/zizmor.yml` ([CI](ci.md)), `scripts/vite-register.mjs` ([App assets](assets.md)), and the README blocks, `marketplace/shots.d.ts` and the semgrep baseline ([Marketplace](marketplace.md)) are managed the same way, by the same engine.

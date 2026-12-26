@@ -118,7 +118,7 @@ jobs:
     env:
       UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -177,7 +177,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -220,7 +220,7 @@ jobs:
       # repository's integration branch, on a push or a schedule.
       - if: success() && steps.cache.outputs.kind == 'niks3' && github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')
         name: Push to the niks3 cache
-        uses: Avunu/nix-devops/.github/actions/nix-cache@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
         with:
           push: ${{ runner.temp }}/nix-cache-push
           url: ${{ secrets.NIX_CACHE_URL }}
@@ -241,7 +241,7 @@ jobs:
     env:
       UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -311,7 +311,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.spec.outputs.tracked == 'true' && (steps.cache.outputs.kind == 'niks3')
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -480,7 +480,7 @@ jobs:
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
       - if: inputs.auto-merge
-        uses: Avunu/nix-devops/.github/actions/standards-install@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+        uses: Avunu/nix-devops/.github/actions/standards-install@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -563,7 +563,7 @@ jobs:
     env:
       UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -655,7 +655,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cfg.outputs.icons == 'true' && (steps.cache.outputs.kind == 'niks3')
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -677,7 +677,7 @@ jobs:
     env:
       UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -709,7 +709,7 @@ jobs:
     env:
       UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -750,7 +750,7 @@ jobs:
     env:
       UV_PYTHON: "3.14" # the tools/ project's Python (see the workflow's env)
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

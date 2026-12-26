@@ -47,7 +47,7 @@ The templates live in frappe-nix's `repo-policy/` (shipped in frappe-nix-tools, 
 |---|---|---|
 | `rulesets/integration.json` | `--phase full` | The integration branch: no deletion or force-push, PRs only with `repo-policy.merge-methods`, `repo-policy.required-approvals`, thread resolution, and the required checks |
 | `rulesets/integration-provisional.json` | `--phase provisional` | The same without required checks, for a repository that has not opted in yet. The full ruleset has the same name and replaces it in place. |
-| `rulesets/release-branch.json` | `--phase full`, `develop+version` only | `version-*` moves only by the release automation: GitHub Actions is the only bypass actor (`repo-policy.release-bypass`) |
+| `rulesets/release-branch.json` | `--phase full`, `develop+version` only | `version-*`, except `version-*-hotfix`, moves only by the release automation: GitHub Actions is the only bypass actor (`repo-policy.release-bypass`) |
 | `rulesets/tags.json` | `--phase full`, with `releases` | Release tags are never moved or deleted |
 | `repo-settings.json` | always | Merge methods, auto-merge, delete-branch-on-merge, squash commit title and message, secret scanning, Actions' default token permissions, vulnerability alerts, and the labels the enabled modules use |
 
@@ -93,7 +93,7 @@ frappe-nix repo audit --repo example-org/my_app --format json
 frappe-nix repo audit --all --fleet fleet.json --issue --issue-repo example-org/standards-profile
 ```
 
-The scorecard: for each repository, a shallow clone of the integration branch and rows A1 to A17 (the default branch, the release branch and tags, settings and rulesets, `sync --check`, CI and nightly status, ty, TypeScript, coverage and testmap, legacy tooling, Dependabot and drift, releases, README, icons, the listing, screenshots, the registry and the docs site). Each row is `green`, `amber`, `red`, `n/a` (its module is off) or `unknown` (unreadable, usually for lack of admin). It exits 1 on any amber or red.
+The scorecard: for each repository, a shallow clone of the integration branch and rows A1 to A18 (the default branch, the release branch and tags, settings and rulesets, `sync --check`, CI and nightly status, ty, TypeScript, coverage and testmap, legacy tooling, Dependabot and drift, releases, README, icons, the listing, screenshots, the registry and the docs site). Each row is `green`, `amber`, `red`, `n/a` (its module is off) or `unknown` (unreadable, usually for lack of admin). It exits 1 on any amber or red.
 
 frappe-nix ships `.github/workflows/fleet-audit.yml` as a reusable workflow only. An organisation calls it on a schedule from its own repository, with the fleet file and a read-only token:
 
