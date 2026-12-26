@@ -25,4 +25,5 @@ The [interface spec](spec.md) is the contract the pieces are built to. The pages
 - [Screenshots](screenshots.md): Repeatable screenshots from a demo site: the screenshot spec, frappe-demo and frappe-shots.
 - [Versioning](versioning.md): How an app pins frappe-nix and its profile, how a release reaches every app, and what each version number promises.
 - [Renaming an app](rename.md): frappe-rename-app: renaming an app's package in the code and on existing sites.
+- [A bench and its app](benches.md): One repository for a bench and the app made for it, with one CI and one version, and how to bring an app in.
 - [Interface spec](spec.md): the full contract, section by section.

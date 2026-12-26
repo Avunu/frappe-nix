@@ -73,6 +73,13 @@ jobs:
         with:
           persist-credentials: false
 
+      # A bench keeps flake.lock and tools/ at its root, above its in-tree app (spec §11).
+      - name: Where flake.lock and tools/ are
+        run: |
+          root="$PWD"
+          if [ ! -f flake.lock ] && [ -f ../../flake.lock ]; then root="$(cd ../.. && pwd)"; fi
+          echo "LOCK_ROOT=$root" >> "$GITHUB_ENV"
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ${{ inputs.app-root }}/package.json
@@ -238,7 +245,7 @@ jobs:
             echo "FRAPPE_NIX_ALLOW_SKEW=1" >> "$GITHUB_ENV"      # self-test only (spec §3.7)
             echo "FRAPPE_NIX_EXPECT_REV=" >> "$GITHUB_ENV"
           else
-            node="$(jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked' flake.lock)"
+            node="$(jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked' "$LOCK_ROOT/flake.lock")"
             rev="$(jq -r .rev <<<"$node")"
             src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"   # the frappe-nix repository the app locks, or a fork
             uv tool install --python 3.14 "frappe-nix-tools @ git+https://github.com/${src}@${rev}#subdirectory=py/frappe_nix_tools"
@@ -261,7 +268,9 @@ jobs:
             path="$(frappe-nix pin-path frappe)"
           fi
           echo "FRAPPE_PATH=$path" >> "$GITHUB_ENV"
-          echo "rev=$(jq -r '.nodes[.nodes.root.inputs.frappe].locked.rev' flake.lock)" >> "$GITHUB_OUTPUT"
+          rev="$(jq -r '.nodes[.nodes.root.inputs.frappe // ""].locked.rev // ""' "$LOCK_ROOT/flake.lock")"
+          if [ -z "$rev" ]; then rev="$(git -C "$LOCK_ROOT" rev-parse :apps/frappe)"; fi   # a bench's submodule
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
           echo "node-modules=$node_modules" >> "$GITHUB_OUTPUT"
 
       - if: steps.cfg.outputs.typescript == 'true' && steps.frappe.outputs.node-modules == 'true'

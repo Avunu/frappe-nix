@@ -113,10 +113,10 @@ def post_write(plan: Plan, runner: Runner, touched: list[str]) -> list[str]:
 	if (
 		init_py in touched
 		and plan.ctx.modules.get("python-lint")
-		and (root / "tools/uv.lock").is_file()
+		and (root / plan.ctx.tools_dir / "uv.lock").is_file()
 		and shutil.which("uv")
 	):
-		runner.run(["uv", "run", "--frozen", "--project", "tools", "ruff", "format", init_py])
+		runner.run(["uv", "run", "--frozen", "--project", plan.ctx.tools_dir, "ruff", "format", init_py])
 	return []
 
 

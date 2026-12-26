@@ -161,7 +161,9 @@ class TestProduct(unittest.TestCase):
 			(version.integration(cfg), version.release_branch(cfg, {})), ("develop", "version-16")
 		)
 		self.assertEqual((tags.integration(cfg), tags.release_branch(cfg, {})), ("main", ""))
-		self.assertEqual(list(PRODUCT.branching), ["develop+version", "main+tags"])
+		self.assertEqual(list(PRODUCT.branching), ["develop+version", "main+tags", "main+release"])
+		bench = PRODUCT.branching["main+release"]
+		self.assertEqual((bench.integration(cfg), bench.release_branch(cfg, {})), ("main", "release"))
 
 
 if __name__ == "__main__":

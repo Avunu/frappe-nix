@@ -4404,3 +4404,33 @@ Everything else in this spec is decided. These need the user, and none blocks wr
    - **Decided (2026-10-07):** ship `recommended@1.0` exactly as §8.5 gives it; no default is flipped.
 
 Not questions, but things the user does once: make timeclock public before its PR A (plan §7 decision 2); refresh the `gh` login with the `workflow` scope (`gh auth refresh -s workflow`) on the machine that runs `frappe-nix repo rollout` by hand; in frappe-nix, create the environment `frappe-nix-rollout` (deployment branches: `main` only) and set the variable `FRAPPE_NIX_ROLLOUT_REPOS` (unset means no repository; canary `Avunu/ui_text_editor`, then `Avunu/employee_timeclock`, then `all`), and create the GitHub App avunu-release-manager (Contents, Pull requests, Workflows and Issues write, installed on the fleet's consumers) with its client ID and key as that environment's variable `FRAPPE_NIX_ROLLOUT_APP_ID` and secret `FRAPPE_NIX_ROLLOUT_PRIVATE_KEY`; create the public repository `Avunu/frappe-standards-profile` (P). The former Q6 of 1.0 (`validate_copyright` stamping) stays settled: D7 keeps it, and §2.14 excludes managed and generated files, so it no longer fights sync.
+
+---
+
+## 11. A bench and its in-tree app
+
+A bench repository opts in with `[tool.frappe-nix]` and `kind = "bench"` in the `pyproject.toml` at its root. `kind` is `"app"` when absent. [benches.md](benches.md) is the guide.
+
+**11.1 The in-tree app** is the one directory `apps/<app>` that the bench tracks as source (no gitlink) and whose `pyproject.toml` has a `[tool.frappe-nix]` table. None, or more than one, is exit 2. A submodule is never one: it is another repository.
+
+**11.2 Configuration.** Both resolve through the same layers as an app (§8.4), with one more, between the org profile and the table: frappe-nix's own bench defaults, then the profile's `[bench]` table (the profile schema's keys, without `[bench]`).
+
+- The bench defaults turn off `listing`, `readme`, `icons`, `screenshots`, `demo`, `docs-site` and `pilot-assets`; set `releases.branching = "main+release"`; turn off Dependabot's `nix` and `gitsubmodule` ecosystems, `ci.nightly` and `ci.schedules.deps-relock`.
+- The app's table goes on top of the bench's. The app MUST NOT give `schema`, `profile`, `frappe-major`, `frappe-branch`, `repo` or `integration-branch` another value than the bench's (exit 2); the bench's `kind` and `site` are not the app's.
+- A module whose files are the repository's (`workflow-lint`, `dependabot`, `repo-policy`, `claude-code`, `ports`) is off in the app; one whose files are an app's is off at the root. `ci`, `commits`, `releases`, `hygiene` and `shell-lint` are on in both.
+
+**11.3 Sync** plans both and writes the root's files, then the app's; when either is invalid it writes neither. It runs from anywhere in the two, and `--only` paths are relative to the bench's root. `--check` also fails on:
+
+- a file in the app that belongs at the root (`.github/`, `flake.nix`, `flake.lock`, `.envrc`, `nix/`, `tools/`, release-please's files, `committed.toml`, `.git-blame-ignore-revs`);
+- a `flake.nix` without the inputs `frappe-nix` and, for a profile on GitHub, `standards-profile`;
+- a sibling that is no submodule of the bench.
+
+`flake.nix` and `.envrc` stay the bench's own; sync does not write them.
+
+**11.4 Version.** There is one, the app's `__version__`. release-please runs at the root (`release-type: simple`), with the app's `__init__.py` and `package.json` as `extra-files`. `main+release` is integration branch `main`, tags `vX.Y.Z`, and the branch `release` fast-forwarded to each tag.
+
+**11.5 CI.** `ci.yml` calls the reusable workflows with `app-root: apps/<app>`, so the check names are those of an app (S39). Its last job is the release, with `needs` on every gate; there is no `release.yml` or `nightly.yml`. The workflows take `flake.lock` and `tools/` from the bench's root, and `app-test.yml` checks out the submodules, nested ones too, before it evaluates the flake. `frappe` and the siblings are the submodules' commits.
+
+**11.6 `frappe-test`** (§5.1) tests the in-tree app on `site`, by default `<bench>-test.localhost`, and exits 64 for `$FRAPPE_SITE` without `--reuse-site`. The reports are in `apps/<app>/.dev-dist/test`.
+
+**11.7 `frappe-nix inline-app <app> [--ref <commit>]`** turns a submodule into the in-tree app, in one merge commit whose second parent is the app's history rewritten to `apps/<app>/`. It refuses staged changes, changes to the files it writes, an unclean or shallow submodule, and an app that is not opted in. It MUST NOT delete an ignored or untracked file, or the submodule's repository in `.git/modules`.

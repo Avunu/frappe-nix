@@ -14,6 +14,15 @@
       "const": 1,
       "description": "The [tool.frappe-nix] schema version. frappe-nix v1 reads schema 1."
     },
+    "kind": {
+      "enum": [
+        "app",
+        "bench",
+        "bench-app"
+      ],
+      "default": "app",
+      "description": "What the repository is (§11): an app's own (app), or a bench with one app in its tree (bench, at the bench's root). bench-app is what that app resolves as; frappe-nix sets it."
+    },
     "profile": {
       "type": "string",
       "pattern": "^(minimal|recommended(@[0-9]+\\.[0-9]+)?|github:.+|gitlab:.+|git\\+https://.+|\\./[^/].*)$",

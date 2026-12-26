@@ -2522,7 +2522,14 @@ in
         standardsShell = import ../lib/standards/shell.nix {
           inherit pkgs;
           inherit (inputs) nix-devops;
-          pyproject = cfg.app.src + "/pyproject.toml";
+          # An app's own, or a bench's root one (docs/app-standards/spec.md §11).
+          pyproject =
+            if appMode then
+              cfg.app.src + "/pyproject.toml"
+            else if cfg.workspaceRoot != null then
+              cfg.workspaceRoot + "/pyproject.toml"
+            else
+              null;
         };
 
         # nix-devops's development shell pieces,
@@ -2589,6 +2596,7 @@ in
           inherit buildDepsSyncBin;
           nodeNestedFrontendExcludes = nodeExcludes;
           inherit appMode;
+          inherit (standardsShell) optedIn;
           lockDir = cfg.app.lockDir;
           # bench-get-app's clone (lib.sources).
           sources = lib.getExe shellTools.sources;
@@ -3085,8 +3093,8 @@ in
           }
           # `nix run .#frappe-init -- --sync` with the frappe-nix flake.lock
           # pins, and `.#<tool>` for each app standards tool, in an opted-in
-          # app (docs/app-standards/spec.md §3.3, §5).
-          (lib.mkIf appMode standardsShell.apps)
+          # app or bench (docs/app-standards/spec.md §3.3, §5, §11).
+          standardsShell.apps
         ];
 
         devenv.shells.default =
@@ -3627,7 +3635,7 @@ in
             # The app standards' packages and enterShell snippet, as a module of
             # their own (lib/standards/shell.nix; empty unless the app opted in,
             # S35), so tests/standards/hookpoints.nix can find and evaluate them.
-            imports = lib.optional appMode standardsShell.devenvModule;
+            imports = lib.optional (appMode || standardsShell.optedIn) standardsShell.devenvModule;
 
             enterShell = ''
               # CI mode (FRAPPE_NIX_CI, lib.ciMode): read here, at entry, so

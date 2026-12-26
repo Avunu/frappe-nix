@@ -15,6 +15,7 @@ from collections.abc import Sequence
 import standards_core.cli
 from standards_core.commands import Command
 
+from frappe_nix_tools.plugin import bench
 from frappe_nix_tools.product import PRODUCT
 
 
@@ -33,6 +34,7 @@ EXTRA_COMMANDS = (
 	_command("compat", "compat"),
 	_command("gate", "gate"),
 	_command("icon", "icon"),
+	_command("inline-app", "inline_app"),
 	_command("listing", "listing"),
 	_command("minibench", "minibench"),
 	_command("ratchet", "ratchet"),
@@ -47,7 +49,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-	return standards_core.cli.main(PRODUCT, argv, EXTRA_COMMANDS)
+	argv = sys.argv[1:] if argv is None else list(argv)
+	code = bench.main(PRODUCT, argv, EXTRA_COMMANDS)
+	return code if code is not None else standards_core.cli.main(PRODUCT, argv, EXTRA_COMMANDS)
 
 
 if __name__ == "__main__":

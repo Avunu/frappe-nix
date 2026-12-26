@@ -7,11 +7,24 @@ list of enabled gates, in the order ``pr-policy``, ``lint``, ``typecheck``, ``te
 contexts and a rendered ``ci.yml`` can never disagree.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from frappe_nix_tools.common import config, repo
 from frappe_nix_tools.common.config import Resolved
+
+#: The branch a bench's production deploys from (``main+release``): it follows the release tags.
+RELEASE = "release"
+
+
+def release_branch(cfg: Mapping[str, Any], modules: Mapping[str, bool]) -> str:
+	"""The branch each release moves, or "" when there is none (spec S13, §11)."""
+	branching = cfg["releases"]["branching"] if modules.get("releases") else ""
+	return {"develop+version": f"version-{int(cfg['frappe-major'])}", "main+release": RELEASE}.get(
+		branching, ""
+	)
 
 
 @dataclass
@@ -35,10 +48,9 @@ class AppConfig:
 
 	@property
 	def release_branch(self) -> str:
-		"""``branches.release``: ``version-<major>`` under ``develop+version`` with ``releases`` on, else ""."""
-		if self.modules.get("releases") and self.cfg["releases"]["branching"] == "develop+version":
-			return f"version-{self.cfg['frappe-major']}"
-		return ""
+		"""``branches.release``: ``version-<major>`` under ``develop+version``, ``release`` under
+		``main+release``, with ``releases`` on; else ""."""
+		return release_branch(self.cfg, self.modules)
 
 
 def gates_for(root: Path, app: str, resolved: Resolved) -> list[str]:

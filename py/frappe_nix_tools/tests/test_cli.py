@@ -87,6 +87,7 @@ class TestCli(unittest.TestCase):
 				"compat",
 				"gate",
 				"icon",
+				"inline-app",
 				"listing",
 				"minibench",
 				"ratchet",
