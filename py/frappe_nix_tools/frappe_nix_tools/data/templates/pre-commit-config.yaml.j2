@@ -193,8 +193,8 @@ repos:
         args: [--app, {{ app }}]
         # Never stamp a managed file (its header is line 1, or it is the profile's), or a generated one (its
         # freshness diff would fail), nor a script: a stamp above `#!/usr/bin/env node` breaks it (scripts/ and
-        # ci/ hold the node tools).
-        exclude: ^(docs/|docs-site/|scripts/|ci/|marketplace/shots\.d\.ts$|types/doctypes\.d\.ts$|tsconfig[^/]*\.json${% for e in cfg["extra-files"] %}|{{ e.path | glob_to_regex }}{% endfor %}{% for g in cfg.generated %}|{{ g | glob_to_regex }}{% endfor %})
+        # ci/ hold the node tools), nor a skill, whose front matter must come first (.claude/).
+        exclude: ^(\.claude/|docs/|docs-site/|scripts/|ci/|marketplace/shots\.d\.ts$|types/doctypes\.d\.ts$|tsconfig[^/]*\.json${% for e in cfg["extra-files"] %}|{{ e.path | glob_to_regex }}{% endfor %}{% for g in cfg.generated %}|{{ g | glob_to_regex }}{% endfor %})
         exclude_types: [executable]
 {% endif %}
 {% if "validate_customizations" in tu or "clean_customized_doctypes" in tu %}

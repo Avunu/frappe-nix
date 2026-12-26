@@ -176,6 +176,18 @@ class TestPorts(CallerCase):
 		self.assertNotIn(f"{WORKFLOWS}/port.yml", self.render())
 		self.assertFalse((self.root / ".claude/skills/port/SKILL.md").exists())
 
+	def test_the_copyright_hook_leaves_the_skill_alone(self) -> None:
+		"""A stamp above a skill's front matter breaks the skill, and the sync takes it out again."""
+		self.render(
+			"[tool.frappe-nix.test-utils]\nenable = true\n\n"
+			'[tool.frappe-nix.ports]\nenable = true\nto = ["develop"]\n'
+		)
+		doc = load(self.root / ".pre-commit-config.yaml")
+		(hook,) = [h for r in doc["repos"] for h in r["hooks"] if h["id"] == "validate_copyright"]
+		self.assertTrue((self.root / ".claude/skills/port/SKILL.md").is_file())
+		self.assertRegex(".claude/skills/port/SKILL.md", hook["exclude"])
+		self.assertNotRegex("my_app/hooks.py", hook["exclude"])
+
 	def test_the_hotfix_branch(self) -> None:
 		self.write(
 			"pyproject.toml",
