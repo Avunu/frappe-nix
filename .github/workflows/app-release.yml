@@ -134,7 +134,7 @@ jobs:
       checks: read # which ci / * checks already ran on the release PR head
       pull-requests: read # the open release PR
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -245,7 +245,7 @@ jobs:
       # branch has it; only those two built, offline, against a hashed flit_core; a pinned and
       # checked uv without its cache or configuration, under an empty environment, on the
       # CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/nix-devops/.github/actions/standards-install@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -294,7 +294,7 @@ jobs:
       # app's branch moves to a commit on the tag that adds the derived yarn.lock (D8 for that
       # commit); any other app's moves to the tag itself.
       - name: Fast-forward the release branch to the new tag, and check it (D8)
-        uses: Avunu/nix-devops/.github/actions/standards-release-ff@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        uses: Avunu/nix-devops/.github/actions/standards-release-ff@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           cli: frappe-nix
           release-branch: ${{ inputs.release-branch }}
@@ -320,7 +320,7 @@ jobs:
     permissions:
       actions: write # dispatch assets.yml
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
 
       - name: pilot's assets for the new tag
         env:
@@ -337,7 +337,7 @@ jobs:
     permissions:
       contents: write # append the registry PR to the release notes
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

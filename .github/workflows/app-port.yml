@@ -85,7 +85,7 @@ jobs:
           ref: ${{ github.event.pull_request.base.ref || github.ref_name }}
           persist-credentials: false
 
-      - uses: Avunu/nix-devops/.github/actions/standards-install@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -114,7 +114,7 @@ jobs:
           ref: ${{ github.event.pull_request.base.ref || github.ref_name }}
           token: ${{ steps.app-token.outputs.token }}
 
-      - uses: Avunu/nix-devops/.github/actions/standards-port@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/standards-port@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           cli: frappe-nix
           pull-request: ${{ inputs.pull-request }}
@@ -139,7 +139,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - uses: Avunu/nix-devops/.github/actions/standards-install@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
