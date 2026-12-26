@@ -60,10 +60,11 @@ def check_frappe_version(checkout: Checkout, version: str | None) -> None:
 	table = pyproject.tool_frappe_nix(checkout.config)
 	if table is None or not version:
 		return
-	major = table.get("frappe-major")
-	if version != f"version-{major}":
+	major, branch = table.get("frappe-major"), table.get("frappe-branch")
+	if version != (branch or f"version-{major}"):
+		has = f"frappe-major = {major}" + (f' and frappe-branch = "{branch}"' if branch else "")
 		raise ConfigError(
-			f"[tool.frappe-nix] has frappe-major = {major}: edit frappe-major there"
+			f"[tool.frappe-nix] has {has}: edit frappe-major there"
 			f" instead of passing --frappe-version {version}"
 		)
 

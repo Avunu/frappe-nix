@@ -372,6 +372,8 @@ profile = "recommended"                      # optional; "minimal" when absent (
                                              # profile flake URL ("github:<owner>/<repo>[/<ref>]", "gitlab:…",
                                              # "git+https://…"), or an in-repo profile "./<dir>" (§8.3)
 frappe-major = 16                            # required. Drives every version-<major> string, range and branch
+# frappe-branch = "develop"                  # Frappe's develop, while there is no version-<major> branch: the
+#                                            # flake inputs follow develop and the ranges are ">=17.0.0-dev,<18.0.0"
 siblings = ["erpnext", "hrms"]               # bench apps besides frappe, in install order. Each is a key of
                                              # known-apps.json (or of a profile's or this table's [known-apps]),
                                              # "<owner>/<repo>" for any app on GitHub, or an object (below).
@@ -3421,7 +3423,7 @@ Dependabot `nix` never moves frappe-nix or `standards-profile` (S5, S38). It mov
   - **PATCH:** fixes and pin bumps.
 - **Renames and removals.** A renamed option, key, flag or environment variable keeps its old name, with a warning, for a deprecation window of about three months, whatever the version numbers do in between; after it, the old name is refused with a message naming the replacement. Nix options use nixpkgs' `lib.mkRenamedOptionModule`, then `lib.mkRemovedOptionModule`. `[tool.frappe-nix]` and profile keys use standards-core's deprecation table (`Modules.renamed`, then `Modules.removed`): `--check` warns about a renamed key with exit 0, and conformance fails once a rename's window is over, until it moves to `removed`.
 - **Not opted in.** An app that has not opted in is never touched (S35).
-- **Frappe major bump (v17).** Set `frappe-major = 17`, run `--sync` (the flake inputs, ranges, `package.json` stanza and release branch all follow), and, under `version-scheme = "frappe-major"`, land a `Release-As: 17.0.0` commit. Keeping `version-16` maintained alongside it is out of scope for this spec. Reserved key: `[tool.frappe-nix] maintenance-branches`.
+- **Frappe major bump (v17).** Set `frappe-major = 17`, run `--sync` (the flake inputs, ranges, `package.json` stanza and release branch all follow), and, under `version-scheme = "frappe-major"`, land a `Release-As: 17.0.0` commit. Before Frappe cuts `version-17`, also set `frappe-branch = "develop"`; remove it once the branch exists. Each supported version is a branch of the app with its own `frappe-major`, such as `version-16-hotfix`.
 
 ### 6.4 Org profile versioning
 

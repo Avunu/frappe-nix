@@ -88,10 +88,11 @@ def cmd_app_init(st: Run) -> None:
 	opted_in = app_opted_in()
 	if not st.version and opted_in:
 		# An app that opted in names its Frappe major in [tool.frappe-nix]
-		# frappe-major, which is what sync renders: nothing to ask.
+		# frappe-major, and develop in frappe-branch, which is what sync renders:
+		# nothing to ask.
 		major = probe(["frappe-nix", "config", "frappe-major"])
 		if major:
-			st.version = f"version-{major}"
+			st.version = probe(["frappe-nix", "config", "frappe-branch"]) or f"version-{major}"
 	require_version(st)
 
 	st.app_name = dist_name(".")

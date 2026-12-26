@@ -2,6 +2,7 @@ import unittest
 
 from frappe_nix_tools.common import known_apps
 from frappe_nix_tools.common.report import ConfigError
+from packaging.specifiers import SpecifierSet
 
 
 class TestKnownApps(unittest.TestCase):
@@ -23,6 +24,22 @@ class TestKnownApps(unittest.TestCase):
 		self.assertEqual((s.name, s.spelling, s.repo), ("esign", "example/esign", "example/esign"))
 		self.assertEqual((s.branch, s.range), ("version-16", ">=16.0.0,<17.0.0"))
 		self.assertEqual(s.flake_url, "github:example/esign/version-16")
+
+	def test_develop_line(self):
+		for spelling in ("frappe", "erpnext", "example/esign"):
+			with self.subTest(spelling):
+				s = known_apps.resolve(spelling, 17, line="develop")
+				self.assertEqual((s.branch, s.range), ("develop", ">=17.0.0-dev,<18.0.0"))
+				self.assertTrue(s.flake_url.endswith("/develop"))
+				self.assertTrue(SpecifierSet(s.range).contains("17.0.0.dev0"))
+				self.assertFalse(SpecifierSet(s.range).contains("18.0.0.dev0", prereleases=True))
+		self.assertEqual(known_apps.resolve("payments", 17, line="develop").range, ">=0.0.1,<1.0.0")
+
+	def test_frappe_branch(self):
+		self.assertEqual(known_apps.frappe_branch({"frappe-major": 16}), "version-16")
+		self.assertEqual(
+			known_apps.frappe_branch({"frappe-major": 17, "frappe-branch": "develop"}), "develop"
+		)
 
 	def test_no_owner_is_special(self):
 		self.assertNotIn("Avunu/*", known_apps.builtin())

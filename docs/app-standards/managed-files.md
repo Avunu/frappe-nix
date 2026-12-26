@@ -162,9 +162,10 @@ The hook only adds a check; `prek install` in the dev shell still runs the same 
 
 ## `[tool.frappe-nix]`
 
-The app's parameters live in its `pyproject.toml`. Sync creates the table once and never rewrites it; the schema is `frappe-nix data-path schema/tool-frappe-nix.schema.json`, and an unknown key is exit 2. It holds app keys (`profile`, `frappe-major`, `siblings`, `repo`, `integration-branch`, `site`, `generated`, `build`, `retire-keep`, the `[[…]]` exemption lists) and module tables that layer over the profile ([Profiles](profiles.md)). The spec (§2.1) documents every key. The ones that change what sync renders:
+The app's parameters live in its `pyproject.toml`. Sync creates the table once and never rewrites it; the schema is `frappe-nix data-path schema/tool-frappe-nix.schema.json`, and an unknown key is exit 2. It holds app keys (`profile`, `frappe-major`, `frappe-branch`, `siblings`, `repo`, `integration-branch`, `site`, `generated`, `build`, `retire-keep`, the `[[…]]` exemption lists) and module tables that layer over the profile ([Profiles](profiles.md)). The spec (§2.1) documents every key. The ones that change what sync renders:
 
 - `frappe-major` and `siblings`: the flake inputs, the dependency ranges, the node-lock seeds and the desk globals. A sibling is a known app (`"erpnext"`), `"<owner>/<repo>"`, or an object with `repo`, `flake-url`, `branch`, `range` and `desk_global` for a sibling off the Frappe convention;
+- `frappe-branch = "develop"`: follow Frappe's `develop` until Frappe cuts `version-<frappe-major>`. The bench apps move to their `develop` too, and the ranges accept its version (`>=17.0.0-dev,<18.0.0`);
 - `site`, `build`, `integration-branch`, `generated` (globs of tracked generated files, kept out of prek, `validate_copyright`, oxfmt and oxlint);
 - `[tool.frappe-nix.typescript]`: `preset` (`"frappe-types"` or `"inline"`), `strict-extras`, `check-js`, and the app-only `browser`, `browser-include`, `web-include`, `paths`, `exclude` (never a source file under the package), and `[[…spa]]` for a Vue/Vite SPA without a `package.json` of its own;
 - `[[tool.frappe-nix.unchecked-js]]`: desk and web scripts left out of strict checkJs while they are typed. `frappe-nix unchecked-js --stale` fails on an entry whose file now type-checks;

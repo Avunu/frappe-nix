@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from frappe_nix_tools.common import repo
+from frappe_nix_tools.common import known_apps, repo
 from frappe_nix_tools.common.report import EnvError
 from frappe_nix_tools.listing.readme import url_template
 from frappe_nix_tools.listing.target import Target
@@ -281,6 +281,7 @@ def l3(t: Target) -> list[Result]:
 		int(t.cfg["frappe-major"]),
 		siblings=[dict(s) for s in t.ctx.siblings],
 		known=t.cfg.get("known-apps"),
+		line=known_apps.frappe_branch(t.cfg),
 	)
 	return [_error("L3", "pyproject.toml", p) for p in found]
 

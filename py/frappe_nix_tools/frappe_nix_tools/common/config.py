@@ -99,6 +99,7 @@ PROFILE_ONLY = (
 APP_ONLY = (
 	"profile",
 	"frappe-major",
+	"frappe-branch",
 	"siblings",
 	"repo",
 	"integration-branch",

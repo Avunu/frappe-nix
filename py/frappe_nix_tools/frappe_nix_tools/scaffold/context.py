@@ -192,9 +192,10 @@ class App:
 def siblings(cfg: dict, major: int, required_bare: set[str] | None = None) -> list[dict]:
 	"""``cfg["siblings"]`` resolved against the merged known apps (§2.1)."""
 	apps = known_apps.merged(cfg.get("known-apps"))
+	line = known_apps.frappe_branch(cfg)
 	out = []
 	for spelling in cfg.get("siblings", []):
-		s = known_apps.resolve(spelling, major, apps)
+		s = known_apps.resolve(spelling, major, apps, line)
 		out.append(
 			{
 				"name": s.name,
@@ -259,7 +260,8 @@ def app_globals(app: App, resolved: Any, facts: dict, listing: dict) -> dict[str
 	major = int(cfg["frappe-major"])
 	required = hooks.required_apps(app.hooks)
 	required_bare = {hooks.bare(r) for r in required}
-	frappe_sib = known_apps.resolve("frappe", major, known_apps.merged(cfg.get("known-apps")))
+	line = known_apps.frappe_branch(cfg)
+	frappe_sib = known_apps.resolve("frappe", major, known_apps.merged(cfg.get("known-apps")), line)
 	title = listing.get("title") or app.hooks.get("app_title") or app.name
 	tagline = listing.get("tagline") or app.hooks.get("app_description") or ""
 	precommit_live = any(
@@ -286,7 +288,7 @@ def app_globals(app: App, resolved: Any, facts: dict, listing: dict) -> dict[str
 			"major": major,
 			"next": major + 1,
 			"branch": frappe_sib.branch,
-			"preset": f"version-{major}",
+			"preset": line,
 			"range": frappe_sib.range,
 			"python": python_for(major),
 		},

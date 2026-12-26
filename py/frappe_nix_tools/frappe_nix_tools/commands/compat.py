@@ -36,7 +36,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from frappe_nix_tools.common import data_path, flakelock, repo
+from frappe_nix_tools.common import data_path, flakelock, known_apps, repo
 from frappe_nix_tools.common.report import CLEAN, DRIFT, ConfigError, EnvError
 from frappe_nix_tools.scaffold import blocks, context, discover, engine, globs, hooks, package_json, ranges
 from frappe_nix_tools.scaffold import manifest as packaged
@@ -135,7 +135,7 @@ def violations(root: Path) -> list[str]:
 	resolved = engine.resolve(app)
 	cfg, modules = resolved.cfg, resolved.modules
 	major = int(cfg["frappe-major"])
-	branch = f"version-{major}"
+	branch = known_apps.frappe_branch(cfg)
 	pkg = _package(root)
 	required = hooks.required_apps(app.hooks)
 	siblings = context.siblings(cfg, major)
@@ -187,7 +187,7 @@ def violations(root: Path) -> list[str]:
 		# C2
 		if pkg.get("frappe") != {"major": str(major), "branch": branch}:
 			out.append(f'C2 package.json: "frappe" must be {{"major": "{major}", "branch": "{branch}"}}')
-		# C3: frappe on version-<major>, each sibling on its resolved branch.
+		# C3: frappe on its branch, each sibling on its resolved branch.
 		flake = engine.read(root, "flake.nix") or ""
 		m = re.search(r'frappeVersion\s*=\s*"([^"]+)"', flake)
 		if m and m[1] != branch:
@@ -203,7 +203,7 @@ def violations(root: Path) -> list[str]:
 		out += [
 			f"C4 pyproject.toml: {p}"
 			for p in ranges.problems(
-				app.pyproject, required, major, siblings=siblings, known=cfg.get("known-apps")
+				app.pyproject, required, major, siblings=siblings, known=cfg.get("known-apps"), line=branch
 			)
 		]
 		# C6

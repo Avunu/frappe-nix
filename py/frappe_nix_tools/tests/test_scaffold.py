@@ -6,7 +6,7 @@ import unittest
 
 from frappe_nix_tools.common import data_path, schema
 from frappe_nix_tools.scaffold import blocks, floors, globs, jsonfmt, manifest
-from scaffold_helpers import AppCase
+from scaffold_helpers import HOOKS, AppCase, flake_lock
 
 
 class TestGlobs(unittest.TestCase):
@@ -98,6 +98,40 @@ class TestCompat(AppCase):
 		self.synced()
 		code, out, _ = self.fn("compat")
 		self.assertEqual(code, 0, out)
+
+	def test_develop_line(self):
+		"""frappe-branch = "develop": the flake, the ranges and package.json follow Frappe's
+		develop, and compat holds them there."""
+		self.required = ["erpnext"]
+		self.write("demo_app/hooks.py", HOOKS.format(required='["erpnext"]'))
+		text = self.read("pyproject.toml").replace(
+			"frappe-major = 16\n",
+			'frappe-major = 17\nfrappe-branch = "develop"\nsiblings = ["erpnext"]\nreleases.enable = false\n',
+		)
+		self.write("pyproject.toml", text)
+		refs = {"frappe": "develop", "erpnext": "develop"}
+		self.write("flake.lock", json.dumps(flake_lock(["frappe", "erpnext"], refs)))
+		self.commit()
+		self.assertEqual(self.fn("sync", "--write")[0], 0)
+		self.fake_locks(refs=refs)
+		self.commit()
+		code, out = self.check()
+		self.assertEqual(code, 0, out)
+		flake = self.read("flake.nix")
+		self.assertIn('frappeVersion = "develop"', flake)
+		for app in refs:
+			self.assertIn(f"github:frappe/{app}/develop", flake)
+		self.assertNotIn("version-17", flake)
+		self.assertEqual(self.read("pyproject.toml").count(">=17.0.0-dev,<18.0.0"), 2)
+		pkg = json.loads(self.read("package.json"))
+		self.assertEqual(pkg["frappe"], {"major": "17", "branch": "develop"})
+		code, out, _ = self.fn("compat")
+		self.assertEqual(code, 0, out)
+		self.write("flake.lock", json.dumps(flake_lock(["frappe", "erpnext"])))
+		self.commit()
+		code, out, _ = self.fn("compat")
+		self.assertEqual(code, 1)
+		self.assertIn("C3 flake.lock: erpnext follows 'version-16', not 'develop'", out)
 
 	def test_rules(self):
 		self.table('releases.version-scheme = "frappe-major"\n')

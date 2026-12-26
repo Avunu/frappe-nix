@@ -142,7 +142,9 @@ def groups(ctx: Any) -> dict[str, list[tuple[tuple[str, ...], Any]]]:
 		if name == "frappe":
 			continue
 		sib = next((s for s in ctx.siblings if s.name == name), None)
-		deps[name] = sib.range if sib else known_apps.resolve(spelling, ctx.frappe.major, apps).range
+		if sib is None:
+			sib = known_apps.resolve(spelling, ctx.frappe.major, apps, known_apps.frappe_branch(ctx.cfg))
+		deps[name] = sib.range
 	omit = list(COVERAGE_OMIT) + [o["glob"] for o in ctx.cfg.get("coverage-omit", [])]
 	lint = ctx.cfg["python-lint"]
 	return {
