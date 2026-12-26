@@ -464,26 +464,58 @@
             in
             assert nodePrebuilt.needed lockText == pkgs.stdenv.hostPlatform.isLinux;
             assert !(nodePrebuilt.needed (filler + "sass@^1.63.0:\n"));
-            checks.script "node-prebuilt" { tools = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.patchelf; } (
-              if !pkgs.stdenv.hostPlatform.isLinux then
-                "touch $out"
-              else
-                ''
-                  for dir in tree/node_modules "tree/node_modules/a b/node_modules"; do
-                    src="$dir/sass-embedded-linux-${arch}/dart-sass/src"
-                    mkdir -p "$src"
-                    cp ${lib.getExe pkgs.hello} "$src/dart"
-                    chmod u+w "$src/dart"
-                    patchelf --set-interpreter /lib64/no-such-loader.so.2 "$src/dart"
-                    chmod a-w "$src/dart"
-                    if "$src/dart" 2> /dev/null; then echo "FAIL $src/dart started before the fix"; exit 1; fi
-                  done
-                  ${nodePrebuilt.fix} tree
-                  for dir in tree/node_modules "tree/node_modules/a b/node_modules"; do
-                    "$dir/sass-embedded-linux-${arch}/dart-sass/src/dart" | tee -a "$out"
-                  done
-                ''
-            );
+            checks.script "node-prebuilt"
+              { tools = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.patchelf; }
+              (
+                if !pkgs.stdenv.hostPlatform.isLinux then
+                  "touch $out"
+                else
+                  ''
+                    for dir in tree/node_modules "tree/node_modules/a b/node_modules"; do
+                      src="$dir/sass-embedded-linux-${arch}/dart-sass/src"
+                      mkdir -p "$src"
+                      cp ${lib.getExe pkgs.hello} "$src/dart"
+                      chmod u+w "$src/dart"
+                      patchelf --set-interpreter /lib64/no-such-loader.so.2 "$src/dart"
+                      chmod a-w "$src/dart"
+                      if "$src/dart" 2> /dev/null; then echo "FAIL $src/dart started before the fix"; exit 1; fi
+                    done
+                    ${nodePrebuilt.fix} tree
+                    for dir in tree/node_modules "tree/node_modules/a b/node_modules"; do
+                      "$dir/sass-embedded-linux-${arch}/dart-sass/src/dart" | tee -a "$out"
+                    done
+                  ''
+              );
+
+          # The installs Frappe's v17 build runs in each app: skipped where
+          # node_modules exist, everything else handed to the real manager.
+          node-installed = checks.script "node-installed" { } ''
+            export HOME=$PWD YARN_OFFLINE=1
+            mkdir -p real app/node_modules bare bench
+            printf '#!%s\necho "real pnpm $*"\n' ${pkgs.runtimeShell} > real/pnpm
+            chmod +x real/pnpm
+            echo '{"name": "app", "version": "1.0.0", "scripts": {"build": "echo built"}}' | tee app/package.json > bare/package.json
+            # Frappe's build: a `yarn run` whose program runs the installs, in a shell.
+            echo '{"name": "bench", "version": "1.0.0", "scripts": {"production": "node build.js"}}' > bench/package.json
+            echo 'for (const c of ["yarn install --frozen-lockfile", "yarn -s build", "pnpm install", "pnpm build"]) require("child_process").execSync(c, { cwd: "../app", stdio: "inherit" });' > bench/build.js
+            export PATH=${
+              import ./lib/node-installed.nix {
+                inherit pkgs;
+                inherit (pkgs) nodejs;
+              }
+            }/bin:$PWD/real:${pkgs.nodejs}/bin:$PATH
+            (cd bench && yarn -s run production) | tee got
+            diff got - << EOF
+            frappe-nix: node_modules of $PWD/app come from Nix; yarn install skipped
+            built
+            frappe-nix: node_modules of $PWD/app come from Nix; pnpm install skipped
+            real pnpm build
+            EOF
+            # With no node_modules, the real one installs (here, nothing).
+            [ "$(cd bare && pnpm install)" = "real pnpm install" ]
+            (cd bare && yarn install --offline) | grep "Done in"
+            cp got "$out"
+          '';
 
           # What shell entry does about apps/ (`frappe-nix-sources enter`,
           # nix-devops's lib.sources): checks out a fresh clone's apps
