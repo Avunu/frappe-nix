@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.0](https://github.com/Avunu/frappe-nix/compare/v3.1.4...v3.2.0) (2026-12-26)
+
+
+### Features
+
+* **runtime:** keep serving through the runtime's own restart ([#417](https://github.com/Avunu/frappe-nix/issues/417)) ([5d742ab](https://github.com/Avunu/frappe-nix/commit/5d742abd7fe4999e2f0c06bc8f0b8ed24c7c996b))
+
 ## [3.1.4](https://github.com/Avunu/frappe-nix/compare/v3.1.3...v3.1.4) (2026-12-24)
 
 
