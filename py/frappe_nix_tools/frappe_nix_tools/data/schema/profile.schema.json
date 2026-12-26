@@ -1562,8 +1562,9 @@
           },
           "release-bypass": {
             "type": "string",
-            "pattern": "^(github-actions|user:[0-9]+)$",
-            "default": "github-actions"
+            "pattern": "^(github-actions|(user|integration):[1-9][0-9]*)$",
+            "default": "github-actions",
+            "description": "Who may move version-<major>: github-actions (GitHub refuses it as a bypass actor on some repositories), user:<id> for a machine user, or integration:<id> for a GitHub App, the one ci.github-app names, whose token the fast-forward then uses."
           },
           "secret-scanning": {
             "type": "boolean",

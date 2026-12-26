@@ -69,7 +69,7 @@ It needs `gh` authenticated with `repo` scope and admin on the target (never `ad
 - Rulesets are matched by name: a missing one is created, a different one is updated, and rulesets it doesn't know are listed, never deleted.
 - `--rename-default-branch` renames the default branch to the integration branch first when the latter doesn't exist (GitHub retargets open PRs).
 - Rulesets on a private repository need a paid plan; a 403 fails that repository with that message. A fleet entry with `private: true` is refused for `--phase full`.
-- If GitHub refuses GitHub Actions as a bypass actor, it stops for that repository and prints the two fallbacks: a machine user (`repo-policy.release-bypass = "user:<id>"`), or a deploy-key bypass through an org override of `release-branch.json`.
+- If GitHub refuses GitHub Actions as a bypass actor, it stops for that repository and prints the fallbacks: the App `ci.github-app` names, whose token the fast-forward already uses (`repo-policy.release-bypass = "integration:<App ID>"`, the number on the App's settings page), a machine user (`"user:<id>"`), or a deploy-key bypass through an org override of `release-branch.json`.
 
 Exit status: 0 applied or already matching, 1 some repository failed (the rest continue), 2 a configuration error.
 

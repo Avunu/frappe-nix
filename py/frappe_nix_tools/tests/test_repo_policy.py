@@ -138,6 +138,15 @@ class TestRepoPolicy(unittest.TestCase):
 		for rs in policy.rulesets:
 			self.validate(rs)
 
+	def test_a_github_app_moves_the_release_branch(self):
+		c, m = cfg(**{"repo-policy": {"release-bypass": "integration:123"}})
+		policy = repo_policy.for_target(PRODUCT, c, m, ["lint"], phase="full", release_branch="version-16")
+		self.assertEqual(
+			policy.rulesets[1]["bypass_actors"],
+			[{"actor_type": "Integration", "actor_id": 123, "bypass_mode": "always"}],
+		)
+		self.validate(policy.rulesets[1])
+
 	def test_settings_follow_the_parameters_and_modules(self):
 		c, m = cfg(**{"repo-policy": {"manage-default-branch": False, "manage-features": False}})
 		policy = repo_policy.for_target(PRODUCT, c, m, ["lint"], phase="full", release_branch="")
