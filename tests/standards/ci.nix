@@ -224,7 +224,12 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         resolve_runs = " ".join(s.get("run", "") for s in jobs["resolve"]["steps"])
         assert "contents/version.txt?ref=$sha" in resolve_runs and "sort -uV" not in resolve_runs, resolve_runs
         # A commit counts as the bot's only when the bot authored and committed it.
-        assert 'for role in ("author", "committer")' in resolve_runs, resolve_runs
+        # `ci rollout-authors` says so, for resolve and for publish's own look at the branch.
+        publish_runs = " ".join(s.get("run", "") for s in jobs["publish"]["steps"])
+        assert '"ci", "rollout-authors"' in resolve_runs and "ci rollout-authors" in publish_runs, publish_runs
+        # Each integration branch is a target of its own, on a branch and a status of its own.
+        assert '"maintenance-branches"' in resolve_runs and '--integration "$INTEGRATION"' in plan_runs, plan_runs
+        assert jobs["publish"]["env"]["ROLLOUT_HEAD"] == "''${{ matrix.head }}", jobs["publish"]["env"]
         # meta.json's state is the plan's claim: publish checks superseded and noop itself.
         check = next(s["run"] for s in jobs["publish"]["steps"] if "jq -r .state" in s.get("run", ""))
         assert '"repos/$GITHUB_REPOSITORY/branches/$RELEASE_BRANCH"' in check and "contents/flake.lock?ref=$BASE" in check, check
