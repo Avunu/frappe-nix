@@ -281,10 +281,11 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         assert act.index('want="''${commit:-$observed}"') < enable, act
         assert '--merge-method "$method" --head-sha "$want")' in act[enable:act.index("\n", enable)], act
         assert "--remove-label needs-review" in act and "autoMergeRequest" in act, act
-        assert "select(.committer.login != $bot)" in act, act
+        # Who else committed to the branch is asked before the push, and any name pauses the app.
+        assert act.index("ci rollout-authors --worktree .") < act.index('elif [ -n "$others" ]; then') < act.index(" push -q "), act
         # A branch its merged or closed PR left behind is replaced, in resolve and in publish.
         resolve = " ".join(s.get("run", "") for s in jobs["resolve"]["steps"])
-        assert '.get("sha") == head' in resolve and "if others and not left" in resolve and "state=all" in act, (resolve, act)
+        assert '.get("sha") == head' in resolve and "others = [] if left else authors(d, rollout, integ)" in resolve and "state=all" in act, (resolve, act)
         report = jobs["report"]
         assert "environment" not in report and "secrets." not in yaml.safe_dump(report), report
         assert not any(s.get("uses", "").startswith("actions/create-github-app-token@") for s in report["steps"])
