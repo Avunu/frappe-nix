@@ -1306,7 +1306,7 @@ class TestWebServerBinding(unittest.TestCase):
 
 		base = dict(
 			host="127.0.0.1",
-			port=8000,
+			port=0,
 			queue=None,
 			verbose=False,
 			web_threads=1,
@@ -1325,7 +1325,10 @@ class TestWebServerBinding(unittest.TestCase):
 			patch.dict(sys.modules, {"uvicorn": uvicorn}),
 			patch.object(runner.TrafficMiddleware, "load", return_value=object()),
 		):
-			runner.WebServer(runner.Config(**{**base, **overrides}), MagicMock())
+			web = runner.WebServer(runner.Config(**{**base, **overrides}), MagicMock())
+		web.listener.close()
+		for sock in web.sockets:
+			sock.close()
 		return uvicorn.Config.call_args.kwargs
 
 	def test_a_unix_socket_trusts_the_proxy_headers(self) -> None:

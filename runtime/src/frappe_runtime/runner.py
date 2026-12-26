@@ -27,6 +27,7 @@ from rq.timeouts import TimerDeathPenalty
 from rq.worker import StopRequested
 
 from frappe_runtime.journald import setup_logging
+from frappe_runtime.listener import Listener
 from frappe_runtime.util import enter_sites_dir
 
 logger = logging.getLogger("frappe.runner")
@@ -37,6 +38,8 @@ JOB_POLL_SECONDS = 5
 RESTART_CHECK_SECONDS = 10
 # The time between two tries of a scheduler lock that another process holds.
 SCHEDULER_RETRY_SECONDS = 60
+# The time between the last accept and the close of the connections without a request.
+ACCEPT_SETTLE_SECONDS = 0.1
 SOCKETIO_PATH = "/socket.io"
 # No user waits for these requests. Thus they do not increase a count, and they do
 # not make the process busy.
@@ -216,20 +219,14 @@ class WebServer:
 		import uvicorn
 
 		self.app = TrafficMiddleware.load(config, traffic)
-		# A unix socket wins over host/port. uvicorn binds without unlinking first, so
-		# a socket file left behind by a killed process would fail the bind; the
-		# standalone realtime path in server.py does the same unlink.
-		binding: dict[str, Any]
-		if config.uds:
-			with suppress(FileNotFoundError):
-				os.unlink(config.uds)
-			# uvicorn honors X-Forwarded-* only from a trusted client address, and a
-			# unix socket peer has none, so the proxy's https was dropped and Frappe
-			# built http:// URLs (OAuth discovery, redirects). Only the proxy in front
-			# can reach the socket, and it sets these headers itself.
-			binding = {"uds": config.uds, "forwarded_allow_ips": "*"}
-		else:
-			binding = {"host": config.host, "port": config.port}
+		# A unix socket wins over host/port.
+		self.listener = Listener(config.host, config.port, config.uds)
+		self.sockets = self.listener.sockets()
+		# uvicorn honors X-Forwarded-* only from a trusted client address, and a
+		# unix socket peer has none, so the proxy's https was dropped and Frappe
+		# built http:// URLs (OAuth discovery, redirects). Only the proxy in front
+		# can reach the socket, and it sets these headers itself.
+		trust: dict[str, Any] = {"forwarded_allow_ips": "*"} if config.uds else {}
 
 		self.server = uvicorn.Server(
 			uvicorn.Config(
@@ -238,7 +235,7 @@ class WebServer:
 				access_log=False,
 				# Annotated int, but uvicorn hands it to asyncio.wait_for, which takes a float.
 				timeout_graceful_shutdown=config.request_drain_seconds,  # ty: ignore[invalid-argument-type]
-				**binding,
+				**trust,
 			)
 		)
 		self.handle_exit = self.server.handle_exit
@@ -246,7 +243,19 @@ class WebServer:
 	def serve(self, on_signal) -> None:
 		"""Run the server until a signal comes. Uvicorn sends its signals to on_signal."""
 		self.server.handle_exit = on_signal
-		self.server.run()
+		shutdown = self.server.shutdown
+
+		async def settle_and_shutdown(sockets=None) -> None:
+			# Uvicorn closes each connection that has no request yet at the moment when it
+			# stops to accept. Read the request of a connection that just came before that:
+			# its client got a reset.
+			for server in self.server.servers:
+				server.close()
+			await asyncio.sleep(ACCEPT_SETTLE_SECONDS)
+			await shutdown(sockets)
+
+		self.server.shutdown = settle_and_shutdown
+		self.server.run(sockets=self.sockets)
 
 	def stop(self, sig, frame=None) -> None:
 		self.handle_exit(sig, frame)
@@ -564,14 +573,35 @@ class SourceWatch:
 class Runner:
 	"""Starts, stops, and restarts the web app, realtime, and the jobs together."""
 
+	def _stop_web(self, sig, frame=None) -> None:
+		if not self.web_stopping.is_set():
+			# One time only: at the next signal the event loop can be closed.
+			self.web_stopping.set()
+			self.web.close_realtime()
+		# Uvicorn stops to accept new requests, completes the open requests, and runs
+		# the ASGI lifespan shutdown. In that shutdown realtime releases its redis
+		# bridge and its clients. A second signal stops the process immediately.
+		self.web.stop(sig, frame)
+
+	def _restart(self) -> None:
+		"""Stop the web app for a restart, on a thread, after the last job.
+
+		A worker looks at its stop flag only between two polls of redis, and it can still
+		get a long job from the last poll. The web app continues to serve for that time."""
+		self.jobs.wait(self.config.job_drain_seconds)
+		if self.restarting.is_set():
+			self._stop_web(signal.SIGHUP)
+
 	def __init__(self, config: Config):
 		self.config = config
 		self.traffic = Traffic()
 		self.web = WebServer(config, self.traffic)
 		self.jobs = BackgroundJobs(config, self.traffic)
 		self.scheduler = Scheduler()
+		self.restart = threading.Thread(target=self._restart, name="restart", daemon=True)
 		self.draining = threading.Event()
 		self.restarting = threading.Event()
+		self.web_stopping = threading.Event()
 		self.source = SourceWatch(self.draining) if config.dev else None
 
 	def run(self) -> None:
@@ -592,7 +622,9 @@ class Runner:
 		self.web.serve(self.drain)
 
 		self.jobs.stop()
-		self.jobs.wait(self.config.job_drain_seconds)
+		if not self.restarting.is_set():
+			# A restart waited for the jobs before it stopped the web app.
+			self.jobs.wait(self.config.job_drain_seconds)
 		if self.restarting.is_set():
 			# execv keeps the PID. Thus a supervisor sees one good process at all times.
 			# Use orig_argv and not argv: "-m frappe.runner" must come back in the same
@@ -600,6 +632,7 @@ class Runner:
 			logger.info("re-exec")
 			if self.source:
 				self.source.stop()
+			self.web.listener.hand_over()
 			os.execv(sys.executable, sys.orig_argv)
 
 	def drain(self, sig, frame=None) -> None:
@@ -608,20 +641,21 @@ class Runner:
 		An exit signal has more priority than SIGHUP. A SIGHUP that comes during the
 		shutdown must not start the process again. The restart watch can send such a
 		SIGHUP."""
-		if sig != signal.SIGHUP:
-			self.restarting.clear()
-		elif not self.draining.is_set():
-			self.restarting.set()
-
-		if not self.draining.is_set():
+		first = not self.draining.is_set()
+		if first:
 			self.draining.set()
 			logger.info("%s: shutdown starts (%s)", signal.Signals(sig).name, self.traffic.summary)
 			self.jobs.stop()
-			self.web.close_realtime()
-		# Uvicorn stops to accept new requests, completes the open requests, and runs
-		# the ASGI lifespan shutdown. In that shutdown realtime releases its redis
-		# bridge and its clients. A second signal stops the process immediately.
-		self.web.stop(sig, frame)
+
+		if sig == signal.SIGHUP:
+			if first:
+				self.restarting.set()
+				self.restart.start()
+			return
+
+		self.restarting.clear()
+		self.web.listener.close()
+		self._stop_web(sig, frame)
 
 
 class HelpFormatter(argparse.ArgumentDefaultsHelpFormatter, argparse.RawDescriptionHelpFormatter):

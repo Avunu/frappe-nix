@@ -312,6 +312,19 @@
           # runtime/scripts/run-tests.sh rather than here.
           runtime = pkgs.python3Packages.callPackage ./runtime/package.nix { };
 
+          # What a restart of the runner is to its clients: nothing. The real runner and
+          # uvicorn, with stubs for frappe and rq.
+          runtime-restart =
+            let
+              python = pkgs.python3.withPackages (ps: [
+                (ps.callPackage ./runtime/package.nix { })
+                ps.redis
+              ]);
+            in
+            checks.script "runtime-restart" { } ''
+              ${python}/bin/python ${./tests/runtime-restart.py} | tee "$out"
+            '';
+
           # Likewise Frappe-independent: stub modules stand in for frappe.app,
           # frappe.database and werkzeug.serving, and the assertions are about
           # which address the server was told to bind.
