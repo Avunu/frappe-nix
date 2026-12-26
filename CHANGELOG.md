@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.1](https://github.com/Avunu/frappe-nix/compare/v3.3.0...v3.3.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **standards:** let an app's Frappe 17 branch pass lint and listing ([#425](https://github.com/Avunu/frappe-nix/issues/425)) ([8ba56cc](https://github.com/Avunu/frappe-nix/commit/8ba56ccf69171535988cda7fe394227347114649))
+
 ## [3.3.0](https://github.com/Avunu/frappe-nix/compare/v3.2.0...v3.3.0) (2026-12-26)
 
 
