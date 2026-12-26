@@ -83,6 +83,15 @@
       "pattern": "^[A-Za-z0-9._/-]+$",
       "description": "Any branch name. Default: develop under releases.branching = develop+version, main under main+tags (S41)."
     },
+    "maintenance-branches": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "description": "On the default branch: the app's other branches that take pull requests, one per further Frappe version (version-16-hotfix). GitHub reads Dependabot's configuration and runs schedules from the default branch only, so dependabot.yml here covers them, and the nightly and the weekly relock start on them too (docs: ports.md)."
+    },
     "retire-keep": {
       "type": "array",
       "items": {

@@ -83,3 +83,21 @@ jobs:
       APP_ID: {{ "${{ vars." ~ gh_app["app-id"] ~ " || secrets." ~ gh_app["app-id"] ~ " }}" }}
       APP_PRIVATE_KEY: {{ "${{ secrets." ~ gh_app["private-key"] ~ " }}" }}
 {% endif %}
+{% if cfg.get("maintenance-branches") and relock %}
+  # GitHub runs a schedule on the default branch only: start the weekly relock on the others.
+  maintenance-branches:
+    if: github.event.schedule == '{{ relock }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # gh workflow run
+    steps:
+      - env:
+          GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
+
+          BRANCHES: {{ cfg["maintenance-branches"] | join(" ") }}
+        run: |
+          for branch in $BRANCHES; do
+            gh workflow run deps.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+          done
+{% endif %}

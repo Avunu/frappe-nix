@@ -530,6 +530,35 @@ class TestDependabot(CallerCase):
 		)
 		self.assertEqual(actions["groups"]["pilot"]["patterns"], ["frappe/pilot*"])
 
+	def test_maintenance_branches(self) -> None:
+		"""The default branch serves the others: GitHub reads Dependabot's configuration and
+		runs schedules from it alone."""
+		alone = self.render()
+		for name in ("nightly", "deps"):
+			self.assertEqual(list(alone[f"{WORKFLOWS}/{name}.yml"]["jobs"]), [name])
+		self.base = self.base.replace(
+			"[tool.frappe-nix]\n",
+			'[tool.frappe-nix]\nmaintenance-branches = ["version-16-hotfix"]\n',
+			1,
+		)
+		files = self.render()
+		updates = files[".github/dependabot.yml"]["updates"]
+		mine = alone[".github/dependabot.yml"]["updates"]
+		self.assertEqual(updates, mine + [{**u, "target-branch": "version-16-hotfix"} for u in mine])
+		for name, when in (
+			("nightly", "github.event_name == 'schedule'"),
+			("deps", "github.event.schedule == '"),
+		):
+			with self.subTest(name):
+				job = files[f"{WORKFLOWS}/{name}.yml"]["jobs"]["maintenance-branches"]
+				self.assertTrue(job["if"].startswith(when), job["if"])
+				self.assertEqual(job["permissions"], {"actions": "write"})
+				step = job["steps"][0]
+				self.assertEqual(step["env"]["BRANCHES"], "version-16-hotfix")
+				self.assertIn(f"gh workflow run {name}.yml", step["run"])
+		cron = files[f"{WORKFLOWS}/deps.yml"]["jobs"]["deps"]["with"]["relock-cron"]
+		self.assertIn(cron, files[f"{WORKFLOWS}/deps.yml"]["jobs"]["maintenance-branches"]["if"])
+
 	def test_zizmor_cooldown_follows_the_profile(self) -> None:
 		files = self.render("[tool.frappe-nix.dependabot]\ncooldown-days = 5\n")
 		self.assertEqual(files[".github/zizmor.yml"]["rules"]["dependabot-cooldown"]["config"]["days"], 5)

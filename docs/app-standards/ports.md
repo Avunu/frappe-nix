@@ -32,6 +32,7 @@ Create `version-16-hotfix` from `develop`, so unreleased work is kept. Then set 
 [tool.frappe-nix]
 frappe-major = 17
 frappe-branch = "develop"
+maintenance-branches = ["version-16-hotfix"]
 
 [tool.frappe-nix.releases]
 enable = false
@@ -52,6 +53,8 @@ integration-branch = "version-16-hotfix"
 enable = true
 to = ["develop"]
 ```
+
+`maintenance-branches` goes on the default branch only. GitHub reads Dependabot's configuration and runs schedules from there alone, so that branch's files also update the others, and its schedules start their nightly and weekly relock.
 
 A change already on a branch is not carried there again, so a fix made on either one reaches the other once. Close the release pull request that is open on `develop`: the hotfix branch has its own.
 

@@ -383,6 +383,8 @@ siblings = ["erpnext", "hrms"]               # bench apps besides frappe, in ins
 #                                            # range, desk_global; unset fields come from the matching known-apps rule
 repo = "example/my_app"                      # optional; "<owner>/<repo>" (or "<host>/<group>/…/<repo>" off GitHub).
                                              # Default: from origin (§2.2)
+# maintenance-branches = ["version-16-hotfix"]  # on the default branch: the app's other branches that take pull
+#                                            # requests; Dependabot, the nightly and the weekly relock serve them too
 integration-branch = "develop"               # optional; any branch name. Default: "develop" under
                                              # releases.branching = "develop+version", "main" under "main+tags",
                                              # whether or not releases is on. `--standards` writes origin's default
