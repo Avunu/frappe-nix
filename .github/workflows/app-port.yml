@@ -1,0 +1,169 @@
+name: app-port
+
+# Ports between Frappe versions (docs/app-standards/ports.md), reusable. An app's port.yml
+# calls it when a pull request merges to a version's branch, when one that merged gets a
+# `port <branch>` label, when the checks of a port's branch finish, and by hand.
+#
+#   port     cherry-picks the pull request onto the branches `[tool.frappe-nix.ports] to` names,
+#            each as a pull request of its own (nix-devops's standards-port)
+#   status   labels a port whose checks failed port-needs-work, and turns auto-merge on for
+#            one whose checks are green (`frappe-nix ci port-status`)
+#
+# Both hold the App's key, so they run on ubuntu-latest and install frappe-nix-tools
+# hash-locked (standards-install's `hardened`), before the App's token is minted. Neither
+# runs the app's code: `port` only cherry-picks and pushes, and the checks run on the port
+# like on any pull request. The App is required: a port that GITHUB_TOKEN pushed would start
+# no checks, so nothing would say whether it works.
+
+on:
+  workflow_call:
+    inputs:
+      pull-request:
+        description: The merged pull request to port; unused on workflow_run
+        type: string
+        default: ""
+      again:
+        description: Port it again where an earlier port was closed or merged
+        type: boolean
+        default: false
+      merge-method:
+        description: the first of repo-policy.merge-methods
+        type: string
+        default: squash
+      frappe-nix-repo:
+        description: >-
+          The repository frappe-nix-tools is installed from, as owner/name: the app's flake.lock
+          must lock frappe-nix from it. A fork's callers pass the fork.
+        type: string
+        default: Avunu/frappe-nix
+      frappe-nix-override:
+        description: frappe-nix's self-test only (a path in the workspace)
+        type: string
+        default: ""
+    secrets:
+      APP_ID:
+        description: "ci.github-app: the GitHub App's ID (or client ID)"
+        required: false
+      APP_PRIVATE_KEY:
+        description: "ci.github-app: the GitHub App's private key (PEM)"
+        required: false
+
+permissions: {}
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  port:
+    # No secret on a fork's pull request: it is ported by hand (workflow_dispatch).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.merged &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The closed and the labeled event of one pull request, one after the other: the second
+    # finds the first's ports.
+    concurrency:
+      group: port-${{ github.repository }}-${{ inputs.pull-request }}
+      cancel-in-progress: false
+    permissions:
+      contents: read # the checkout before the App's token is minted
+    steps:
+      - name: The CI App is required
+        env:
+          ENABLED: ${{ secrets.APP_ID != '' && secrets.APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$ENABLED" != true ]; then
+            echo "::error title=ports::set [tool.frappe-nix.ci] github-app and its secret: a port pushed with GITHUB_TOKEN starts no checks"
+            exit 1
+          fi
+
+      # The branch it merged to, for its flake.lock and configuration.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          persist-credentials: false
+
+      - uses: Avunu/nix-devops/.github/actions/standards-install@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        with:
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/nix-devops
+          source: ${{ inputs.frappe-nix-repo }}
+          override: ${{ inputs.frappe-nix-override }}
+
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write # a ported change may touch a workflow
+
+      # Again, with the App's credentials kept: the cherry-pick pushes with them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1  # zizmor: ignore[artipacked]
+        with:
+          ref: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          token: ${{ steps.app-token.outputs.token }}
+
+      - uses: Avunu/nix-devops/.github/actions/standards-port@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        with:
+          cli: frappe-nix
+          pull-request: ${{ inputs.pull-request }}
+          again: ${{ inputs.again }}
+          merge-method: ${{ inputs.merge-method }}
+          token: ${{ steps.app-token.outputs.token }}
+
+  status:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # ci and pr-policy finish on their own: the last one sees them both.
+    concurrency:
+      group: port-status-${{ github.repository }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    permissions:
+      contents: read # the checkout
+    steps:
+      # The default branch, never the port's code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - uses: Avunu/nix-devops/.github/actions/standards-install@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        with:
+          cli: frappe-nix
+          engine-input: frappe-nix
+          env-prefix: FRAPPE_NIX
+          install-spec: >-
+            frappe-nix-tools @ git+https://github.com/{owner}/{repo}@{rev}#subdirectory=py/frappe_nix_tools
+          python: "3.14"
+          hardened: "true"
+          project: py/frappe_nix_tools
+          git-sources: Avunu/nix-devops
+          source: ${{ inputs.frappe-nix-repo }}
+          override: ${{ inputs.frappe-nix-override }}
+
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write # auto-merge of a port that touches a workflow
+
+      - env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          MERGE_METHOD: ${{ inputs.merge-method }}
+        run: frappe-nix ci port-status --head-branch "$HEAD_BRANCH" --merge-method "$MERGE_METHOD"

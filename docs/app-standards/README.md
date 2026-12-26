@@ -19,6 +19,7 @@ The [interface spec](spec.md) is the contract the pieces are built to. The pages
 - [App assets](assets.md): How an app's Vite outputs are registered on every bench, and how frontends are named and built.
 - [CI](ci.md): The gate commands and the reusable workflows behind ci / lint, typecheck, test, marketplace and pr-policy, and the files that call them.
 - [GitHub settings](github.md): The optional rulesets and repository settings, the release flow, and how they are applied and audited.
+- [Two Frappe versions](ports.md): How one app supports Frappe's develop and a released version: a branch for each, and merged pull requests carried between them.
 - [Marketplace](marketplace.md): The listing file, the registry checks an app must pass and how a release reaches the Frappe marketplace.
 - [Icons](icons.md): The symbolic icon and logo tile an app ships, and the checks frappe-icon runs on them.
 - [Screenshots](screenshots.md): Repeatable screenshots from a demo site: the screenshot spec, frappe-demo and frappe-shots.

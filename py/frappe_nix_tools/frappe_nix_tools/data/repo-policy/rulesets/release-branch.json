@@ -2,7 +2,7 @@
 	"name": "version-* (release automation only)",
 	"target": "branch",
 	"enforcement": "active",
-	"conditions": { "ref_name": { "include": ["refs/heads/version-*"], "exclude": [] } },
+	"conditions": { "ref_name": { "include": ["refs/heads/version-*"], "exclude": ["refs/heads/version-*-hotfix"] } },
 	"bypass_actors": "{release_bypass}",
 	"rules": [
 		{ "type": "creation" },

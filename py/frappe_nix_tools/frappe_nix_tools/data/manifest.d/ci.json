@@ -58,6 +58,17 @@
 			"header": "yaml"
 		},
 		{
+			"path": ".github/workflows/port.yml",
+			"template": ".github/workflows/port.yml.j2",
+			"strategy": "whole",
+			"module": "ports",
+			"uses": [
+				"ci.github-app",
+				"repo-policy.merge-methods"
+			],
+			"header": "yaml"
+		},
+		{
 			"path": ".github/workflows/nightly.yml",
 			"template": ".github/workflows/nightly.yml.j2",
 			"strategy": "whole",

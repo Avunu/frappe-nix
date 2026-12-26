@@ -31,14 +31,14 @@ jobs:
       actions: write # gh workflow run
       pull-requests: write # the comment
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: true # zizmor: ignore[artipacked] the action pushes
 
-      - uses: Avunu/nix-devops/.github/actions/pre-commit-autofix@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+      - uses: Avunu/nix-devops/.github/actions/pre-commit-autofix@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
         with:
           fixers: nix fmt
           dispatch: |

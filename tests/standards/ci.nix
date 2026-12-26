@@ -309,6 +309,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         assert holders == {
             "app-deps.yml": {"relock-push", "auto-merge", "update-branches", "relock-upgrade-push"},
             "app-nightly.yml": {"shots-push"},
+            "app-port.yml": {"port", "status"},
             "app-release.yml": {"release-please", "fast-forward"},
             "release.yml": {"release-please", "fixture", "fast-forward"},
             "rollout.yml": {"publish"},
@@ -385,8 +386,15 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # use no action under .github/actions, read at dd62474. 6be5b9f (1.21.0) leaves both
         # byte-identical to dd62474's, read at 6be5b9f. 208acf4 (1.23.0) leaves both
         # byte-identical to 6be5b9f's, and neither uses an action under .github/actions, read
-        # at 208acf4.
-        HOSTED_PINS = {"208acf4fa41b777d737ecbf7960767fb1f272feb"}
+        # at 208acf4. bb1decd (1.24.0) leaves both byte-identical to 208acf4's, read at bb1decd.
+        HOSTED_PINS = {"bb1decd64bf49e7ea99f5c1df24d27b223ef7b91"}
+
+        # Ports: a fork's merged pull request starts no job that holds the key, and what a
+        # port's checks finishing starts reads the default branch, never the port.
+        ports, _ = load("app-port.yml")
+        assert "github.event.pull_request.head.repo.full_name == github.repository" in ports["jobs"]["port"]["if"], ports["jobs"]["port"]["if"]
+        refs = [s["with"]["ref"] for s in ports["jobs"]["status"]["steps"] if "actions/checkout" in s.get("uses", "")]
+        assert refs == ["''${{ github.event.repository.default_branch }}"], refs
         key_pins = set()
         for path in sorted(glob.glob(".github/workflows/*.yml")):
             for name, job in yaml.safe_load(open(path))["jobs"].items():
@@ -415,6 +423,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         installers = {
             "app-deps.yml": {"relock-push", "auto-merge", "update-branches", "relock-upgrade-push"},
             "app-nightly.yml": {"shots-push"},
+            "app-port.yml": {"port", "status"},
             "app-release.yml": {"fast-forward"},
             "release.yml": {"fixture", "fast-forward"},
         }

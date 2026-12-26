@@ -139,8 +139,9 @@ MODULES = Modules(
 	resolved_from_profile=_beyond(config.RESOLVED_FROM_PROFILE, core_config.CORE_RESOLVED_FROM_PROFILE),
 	required="dev-shell",
 	# Claude Code's commit hook (frappe-nix#369, now the core's): its two files, and the
-	# .gitignore line the gitignore handler appends while it is on.
-	core_optional=("claude-code",),
+	# .gitignore line the gitignore handler appends while it is on. Ports between Frappe
+	# versions: the core's port skill and `ci port-*`, with frappe-nix's own port.yml.
+	core_optional=("claude-code", "ports"),
 )
 
 

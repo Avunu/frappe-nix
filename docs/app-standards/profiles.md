@@ -54,6 +54,7 @@ The modules and their parameters are in the spec (§8.2), and in the schema `fra
 - `dependabot`: `auto-merge`, and `auto-merge-policy` (`"decision-table"`, the default, or `"all"`: every Dependabot PR and the screenshots PR, with the required checks as the only gate) and `update-branches` (keep bot PRs up to date with the integration branch; see [CI](ci.md#dependency-prs-depsyml));
 - `ci`: `test-timeout-minutes`, `schedules`, `runs-on`, the runner of the reusable workflows' Linux jobs (unset: `ubuntu-latest`; see [CI](ci.md#runners)), and `github-app`, the names of the variable and secret holding a GitHub App's ID and private key, whose token the bot pushes and PRs then use (unset: `GITHUB_TOKEN`; see [CI](ci.md#a-github-app));
 - `claude-code`: `timeout`, the seconds Claude Code gives its commit hook ([Managed files](managed-files.md#claude-code)).
+- `ports`: `to`, the branches a merged pull request is carried to, `types`, `breaking` and `auto-merge` ([Two Frappe versions](ports.md)). Off in every built-in profile.
 
 ## Resolution
 

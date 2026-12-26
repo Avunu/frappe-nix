@@ -61,7 +61,7 @@ jobs:
     permissions:
       contents: write # gh pr merge --auto
       pull-requests: write # gh pr merge --auto
-    uses: Avunu/nix-devops/.github/workflows/dependabot-auto-merge.yml@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+    uses: Avunu/nix-devops/.github/workflows/dependabot-auto-merge.yml@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
     with:
       # Backstops to the `if:` above: a github-actions bump never auto-merges, and a diff that
       # touches a workflow or action file, or a `uses:` of an action or workflow that runs with
@@ -73,6 +73,7 @@ jobs:
         googleapis/release-please-action DeterminateSystems/nix-installer-action
         Avunu/nix-devops Avunu/nix-devops/.github/actions/standards-install
         Avunu/nix-devops/.github/actions/standards-deps-automerge
+        Avunu/nix-devops/.github/actions/standards-port
         Avunu/nix-devops/.github/actions/standards-release-ff
         Avunu/nix-devops/.github/actions/standards-update-branches
     # A Dependabot run sees only Dependabot secrets: the App's ID may be one too.
@@ -117,7 +118,7 @@ jobs:
       contents: write # update-branch without the App
       pull-requests: write # update-branch
       actions: write # without the App, dispatch the required checks on the new head
-    uses: Avunu/nix-devops/.github/workflows/dependabot-update-branches.yml@208acf4fa41b777d737ecbf7960767fb1f272feb # v1.23.0
+    uses: Avunu/nix-devops/.github/workflows/dependabot-update-branches.yml@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
     with:
       # Without the App: the workflows of the checks main requires ("flake", "build / Check"),
       # and pr-policy.

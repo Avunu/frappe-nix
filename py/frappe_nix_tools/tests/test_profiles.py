@@ -5,7 +5,7 @@ from frappe_nix_tools.common import config, data_path, schema
 
 # Modules newer than every built-in profile: a frozen snapshot is never edited (S42), so it has
 # no table for them, and the schema's default (off) is what each built-in resolves them to.
-NEWER_THAN_THE_SNAPSHOTS = ("claude-code",)
+NEWER_THAN_THE_SNAPSHOTS = ("claude-code", "ports")
 
 
 def load(stem):
@@ -48,7 +48,7 @@ class TestBuiltinProfiles(unittest.TestCase):
 	def test_the_schema_defines_exactly_the_modules(self):
 		modules = schema.load("profile.schema.json")["$defs"]["modules"]
 		self.assertEqual(list(modules), list(config.MODULES))
-		self.assertEqual(len(config.MODULES), 30)
+		self.assertEqual(len(config.MODULES), 31)
 
 	def test_minimal_enables_only_the_dev_shell(self):
 		doc = load("minimal")
