@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.3.0](https://github.com/Avunu/frappe-nix/compare/v3.2.0...v3.3.0) (2026-12-26)
+
+
+### Features
+
+* **standards:** let an app follow Frappe's develop ([#419](https://github.com/Avunu/frappe-nix/issues/419)) ([617515c](https://github.com/Avunu/frappe-nix/commit/617515c0745948cb4a4816ab9acee2a10b1cd2c3))
+* **standards:** port merged pull requests between Frappe versions ([#420](https://github.com/Avunu/frappe-nix/issues/420)) ([92e6057](https://github.com/Avunu/frappe-nix/commit/92e6057d1822759dfa9d6fa3a748688eeaf8c813))
+* **standards:** serve an app's other branches from its default branch ([#422](https://github.com/Avunu/frappe-nix/issues/422)) ([99e716a](https://github.com/Avunu/frappe-nix/commit/99e716ad49716eded96f43e4a0ce08eb28dfd322))
+
+
+### Bug Fixes
+
+* **assets:** build on Frappe's develop ([#424](https://github.com/Avunu/frappe-nix/issues/424)) ([16d8cdc](https://github.com/Avunu/frappe-nix/commit/16d8cdc90c39343c5e145a57697ad32061587968))
+* **relock:** lock an app that pins two versions of one package ([#423](https://github.com/Avunu/frappe-nix/issues/423)) ([317a2e1](https://github.com/Avunu/frappe-nix/commit/317a2e14a4ad5d9255dc42ea960c0c14f0319cff))
+
 ## [3.2.0](https://github.com/Avunu/frappe-nix/compare/v3.1.4...v3.2.0) (2026-12-26)
 
 
