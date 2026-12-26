@@ -80,3 +80,21 @@ jobs:
       REGISTRY_TOKEN: {% raw %}${{ secrets.REGISTRY_TOKEN }}{% endraw %}
 
 {% endif %}
+{% if cfg.get("maintenance-branches") %}
+  # GitHub runs a schedule on the default branch only: start it on the others.
+  maintenance-branches:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # gh workflow run
+    steps:
+      - env:
+          GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
+
+          BRANCHES: {{ cfg["maintenance-branches"] | join(" ") }}
+        run: |
+          for branch in $BRANCHES; do
+            gh workflow run nightly.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+          done
+{% endif %}

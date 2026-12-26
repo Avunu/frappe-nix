@@ -106,6 +106,7 @@ APP_ONLY = (
 	"siblings",
 	"repo",
 	"integration-branch",
+	"maintenance-branches",
 	"retire-keep",
 	"site",
 	"nightly-suites",

@@ -1,4 +1,6 @@
-# Every entry targets {{ branches.integration }}. Bumps that change what the app runs commit as fix(deps) and ship as patch
+{# Dependabot reads this file from the default branch only, so it lists every branch it serves. #}
+{% set targets = [branches.integration] + cfg.get("maintenance-branches", []) %}
+# Every entry targets {{ targets | join(" or ") }}. Bumps that change what the app runs commit as fix(deps) and ship as patch
 # releases: nix, github-actions, pre-commit, gitsubmodule and the npm entries' dependencies. Each npm entry has a production
 # and a development group (dependency-type), so a grouped PR holds one kind of dependency. prefix-development chore(deps) on
 # the npm root and nested entries sends devDependencies (Dependabot's Development dependency group) to chore(deps), which
@@ -48,12 +50,13 @@
 {% endmacro %}
 version: 2
 updates:
+{% for target in targets %}
 {% if eco["github-actions"] %}
   # One entry for /, which is also the entry a docs tool scaffolds. Separate groups,
   # so a docs or pilot bump never holds up the rest.
   - package-ecosystem: github-actions
     directory: /
-    target-branch: {{ branches.integration }}
+    target-branch: {{ target }}
 {{ schedule("github-actions") }}    cooldown:
       default-days: {{ cooldown }}
 {% if docs_cooldown_exclude %}
@@ -88,7 +91,7 @@ updates:
 {% if eco.npm and package_json_live %}
   - package-ecosystem: npm
     directory: /
-    target-branch: {{ branches.integration }}
+    target-branch: {{ target }}
 {{ schedule("npm") }}    cooldown:
       default-days: {{ cooldown }}
     commit-message:
@@ -109,7 +112,7 @@ updates:
 {% for d in discover.nested_frontends %}
   - package-ecosystem: npm
     directory: /{{ d }}
-    target-branch: {{ branches.integration }}
+    target-branch: {{ target }}
 {{ schedule("npm") }}    cooldown:
       default-days: {{ cooldown }}
     commit-message:
@@ -130,7 +133,7 @@ updates:
   # docs-site/: a merge publishes the site, so deps.yml never merges these automatically
   - package-ecosystem: npm
     directory: /docs-site
-    target-branch: {{ branches.integration }}
+    target-branch: {{ target }}
     schedule:
       interval: weekly
       day: monday
@@ -155,7 +158,7 @@ updates:
 {% if eco.uv and tools_deps %}
   - package-ecosystem: uv
     directory: /tools
-    target-branch: {{ branches.integration }}
+    target-branch: {{ target }}
 {{ schedule("uv") }}    cooldown:
       default-days: {{ cooldown }}
     commit-message:
@@ -170,7 +173,7 @@ updates:
 {% if eco["pre-commit"] and remote_hooks %}
   - package-ecosystem: pre-commit
     directory: /
-    target-branch: {{ branches.integration }}
+    target-branch: {{ target }}
 {{ schedule("pre-commit") }}    cooldown:
       default-days: {{ cooldown }}
     commit-message:
@@ -189,7 +192,7 @@ updates:
 {% if eco.nix %}
   - package-ecosystem: nix
     directory: /
-    target-branch: {{ branches.integration }}
+    target-branch: {{ target }}
 {{ schedule("nix") }}    cooldown:
       default-days: {{ cooldown }}
     open-pull-requests-limit: 5
@@ -211,7 +214,7 @@ updates:
 {% if discover.gitmodules and eco.gitsubmodule %}
   - package-ecosystem: gitsubmodule
     directory: /
-    target-branch: {{ branches.integration }}
+    target-branch: {{ target }}
 {{ schedule("gitsubmodule") }}    cooldown:
       default-days: {{ cooldown }}
     commit-message:
@@ -219,5 +222,6 @@ updates:
       include: scope
     labels: [dependencies]
 {{ ignore("gitsubmodule", "/") }}{% endif %}
+{% endfor %}
   # frappe-nix:local-begin updates
   # frappe-nix:local-end updates

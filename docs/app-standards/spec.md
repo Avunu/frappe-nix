@@ -383,6 +383,8 @@ siblings = ["erpnext", "hrms"]               # bench apps besides frappe, in ins
 #                                            # range, desk_global; unset fields come from the matching known-apps rule
 repo = "example/my_app"                      # optional; "<owner>/<repo>" (or "<host>/<group>/…/<repo>" off GitHub).
                                              # Default: from origin (§2.2)
+# maintenance-branches = ["version-16-hotfix"]  # on the default branch: the app's other branches that take pull
+#                                            # requests; Dependabot, the nightly and the weekly relock serve them too
 integration-branch = "develop"               # optional; any branch name. Default: "develop" under
                                              # releases.branching = "develop+version", "main" under "main+tags",
                                              # whether or not releases is on. `--standards` writes origin's default
@@ -2638,7 +2640,7 @@ Module `repo-policy` (off in `recommended`, S40). Nothing here touches a reposit
 
 Creating tags isn't restricted, because release-please creates them through the Releases API with `GITHUB_TOKEN`. `{tag_prefix}` is `releases.tag-prefix` (`"v"`); with `""` the pattern is `refs/tags/[0-9]*`. `assets-version-16` matches neither.
 
-`repo-policy.release-bypass` selects the `bypass_actors` of `release-branch.json`: `"github-actions"` (the above, both built-in profiles) or `"user:<id>"`. If the API rejects `Integration 15368` with a 422, `frappe-nix repo apply` stops for that repo and prints the two fallbacks, in order:
+`repo-policy.release-bypass` selects the `bypass_actors` of `release-branch.json`: `"github-actions"` (the above, both built-in profiles), `"integration:<App ID>"` (the App of `ci.github-app`, whose token the fast-forward uses) or `"user:<id>"`. If the API rejects `Integration 15368` with a 422, `frappe-nix repo apply` stops for that repo and prints the fallbacks, in order:
 
 1. `"user:<id>"`: `bypass_actors: [{"actor_type": "User", "actor_id": <machine user id>, "bypass_mode": "always"}]` (the `User` bypass actor type, GA 2026-05-07, github-capabilities track). The fast-forward step then uses that machine user's token (`VERSION_BRANCH_TOKEN`) instead of `GITHUB_TOKEN`.
 2. A `DeployKey` bypass, through an org template override of `release-branch.json`. Unusable in the Avunu org today: it has deploy keys disabled (`deploy_keys_enabled_for_repositories: false`), and only an org owner can enable them.
