@@ -115,6 +115,8 @@ The unified runtime exposes its limits as options. The defaults are:
 | `runtime.jobDrainSeconds`      | `600`   | How long a stop waits for a job in progress.                                                     |
 | `runtime.extraArgs`            | `[ ]`   | Extra arguments appended to the `frappe-runtime` command line.                                   |
 
+A restart the runtime does by itself (after the requests, jobs or idle time above, or on `SIGHUP`) loses no request. The site keeps serving until the jobs in progress are done; then the process replaces itself with its listening socket still open, and requests that arrive meanwhile wait until it is back. Stopping or restarting the unit, as a deploy does, still takes the site down.
+
 The unit's stop timeout is derived from the two drain values plus 30 seconds, 690 seconds with the defaults, so systemd outlasts the drain and does not `SIGKILL` partway through. A restart during a deploy can therefore wait that long for a running job.
 
 To go back to separate units, set `runtime.enable = false`. You then get `frappe-web-<SITE>` (gunicorn), `frappe-scheduler-<SITE>`, `frappe-socketio-<SITE>` and one `frappe-worker-<QUEUE>-<SITE>` per queue. In that mode `web.workers` (default `4`) sets the number of gunicorn workers, and `workers` chooses the queues. With the runtime, `workers` is passed as `--queue`.
