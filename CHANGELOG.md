@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.0](https://github.com/Avunu/frappe-nix/compare/v3.3.1...v3.4.0) (2026-12-26)
+
+
+### Features
+
+* **ci:** roll a release out to every branch an app names ([#427](https://github.com/Avunu/frappe-nix/issues/427)) ([f5d2162](https://github.com/Avunu/frappe-nix/commit/f5d21623d45a929e1e6a82c1ad467ccaa0da5fda))
+
 ## [3.3.1](https://github.com/Avunu/frappe-nix/compare/v3.3.0...v3.3.1) (2026-12-26)
 
 
