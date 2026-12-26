@@ -5,7 +5,8 @@ A sibling is written one of three ways in ``[tool.frappe-nix] siblings``:
 - a bare app name that is a key of the known apps (``"erpnext"``);
 - ``"<owner>/<repo>"`` for any app on GitHub, which uses the entry of that exact key when
   one exists and otherwise the generic ``"*/*"`` rule (the Frappe convention:
-  ``version-{n}`` branches and major-tracking versions);
+  ``version-{n}`` branches and major-tracking versions, or ``develop`` and its
+  ``{n}.0.0-dev`` version for an app that follows Frappe's ``develop``);
 - an object with any of ``repo``, ``flake-url``, ``branch``, ``range`` and ``desk_global``,
   whose unset fields come from the matching rule.
 
@@ -15,6 +16,7 @@ The known apps are ``known-apps.json``, then a profile's ``[known-apps]``, then 
 
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 from typing import Any
@@ -62,12 +64,21 @@ def merged(*layers: dict | None) -> dict:
 	return out
 
 
-def _fill(template: Any, major: int, owner: str, name: str) -> Any:
+def frappe_branch(cfg: Mapping[str, Any]) -> str:
+	"""Frappe's branch for a ``[tool.frappe-nix]`` table or a resolved configuration:
+	``frappe-branch``, else ``version-<frappe-major>``."""
+	return cfg.get("frappe-branch") or f"version-{cfg['frappe-major']}"
+
+
+def _fill(template: Any, major: int, owner: str, name: str, line: str) -> Any:
 	if not isinstance(template, str):
 		return template
 	return (
 		template.replace("{n1}", str(major + 1))
 		.replace("{n}", str(major))
+		.replace("{branch}", line)
+		# develop's __version__ is <n>.0.0-dev, which sorts before <n>.0.0.
+		.replace("{dev}", "-dev" if line == "develop" else "")
 		.replace("{owner}", owner)
 		.replace("{name}", name)
 	)
@@ -88,8 +99,10 @@ def _rule(key: str, apps: dict) -> tuple[str, str, dict]:
 	return "", key, apps[key]
 
 
-def resolve(sibling: str | dict, major: int, apps: dict | None = None) -> Sibling:
-	"""Resolve one ``siblings`` entry for Frappe ``major`` against the merged known apps."""
+def resolve(sibling: str | dict, major: int, apps: dict | None = None, line: str = "") -> Sibling:
+	"""Resolve one ``siblings`` entry for Frappe ``major`` against the merged known apps.
+	``line`` is Frappe's branch (``frappe_branch``), ``version-<major>`` when empty."""
+	line = line or f"version-{major}"
 	apps = apps if apps is not None else builtin()
 	if isinstance(sibling, str):
 		spelling, override = sibling, {}
@@ -105,8 +118,8 @@ def resolve(sibling: str | dict, major: int, apps: dict | None = None) -> Siblin
 	key = spelling if len(parts) <= 2 else f"{parts[-2]}/{parts[-1]}"
 	owner, name, rule = _rule(key, apps)
 	template = {**rule, **{k: v for k, v in override.items() if k != "repo"}}
-	repo = override.get("repo") or _fill(rule.get("repo"), major, owner, name) or ""
-	branch = _fill(template.get("branch"), major, owner, name) or ""
+	repo = override.get("repo") or _fill(rule.get("repo"), major, owner, name, line) or ""
+	branch = _fill(template.get("branch"), major, owner, name, line) or ""
 	flake_url = template.get("flake-url")
 	if not flake_url:
 		if len(parts) > 2 and not override.get("flake-url"):
@@ -117,7 +130,7 @@ def resolve(sibling: str | dict, major: int, apps: dict | None = None) -> Siblin
 		spelling=spelling,
 		repo=repo,
 		branch=branch,
-		range=_fill(template.get("range"), major, owner, name) or "",
-		desk_global=_fill(template.get("desk_global"), major, owner, name),
-		flake_url=_fill(flake_url, major, owner, name),
+		range=_fill(template.get("range"), major, owner, name, line) or "",
+		desk_global=_fill(template.get("desk_global"), major, owner, name, line),
+		flake_url=_fill(flake_url, major, owner, name, line),
 	)

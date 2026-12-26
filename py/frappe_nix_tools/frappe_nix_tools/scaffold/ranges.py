@@ -19,12 +19,13 @@ def problems(
 	*,
 	siblings: list[dict] | None = None,
 	known: dict | None = None,
+	line: str = "",
 ) -> list[str]:
 	"""Every way the app's declared Frappe dependencies break L3; empty when they hold.
 
 	A required app's expected range is its resolved sibling's (the object form or a
 	``known-apps`` entry may give one off the Frappe convention, §2.1), else the merged
-	known apps' rule for its spelling."""
+	known apps' rule for its spelling. ``line`` is Frappe's branch (``known_apps.frappe_branch``)."""
 	by_name = {s["name"]: s for s in siblings or []}
 	apps = known_apps.merged(known)
 	out: list[str] = []
@@ -50,7 +51,7 @@ def problems(
 			expected = by_name[name]["range"]
 		else:
 			try:
-				expected = known_apps.resolve(spelling, major, apps).range
+				expected = known_apps.resolve(spelling, major, apps, line).range
 			except ConfigError as e:
 				out.append(str(e))
 				continue

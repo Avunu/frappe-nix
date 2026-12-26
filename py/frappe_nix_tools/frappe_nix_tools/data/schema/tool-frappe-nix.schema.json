@@ -25,6 +25,12 @@
       "minimum": 15,
       "description": "The Frappe major. Drives every version-<major> string, range and branch."
     },
+    "frappe-branch": {
+      "enum": [
+        "develop"
+      ],
+      "description": "\"develop\": follow Frappe's develop, whose version is <frappe-major>.0.0-dev, while Frappe has no version-<frappe-major> branch. The bench apps' branches and ranges follow. Absent means version-<frappe-major>."
+    },
     "siblings": {
       "type": "array",
       "default": [],
