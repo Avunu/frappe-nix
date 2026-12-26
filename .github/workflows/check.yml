@@ -59,7 +59,7 @@ jobs:
     permissions:
       contents: read # the checkout
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,13 +76,13 @@ jobs:
     outputs:
       vm-tests: ${{ steps.split.outputs.vm-tests }}
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: Avunu/nix-devops/.github/actions/setup-nix@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/setup-nix@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           magic-nix-cache: "true"
 
@@ -143,7 +143,7 @@ jobs:
             | tee -a "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/nix-devops/.github/actions/nix-failures@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        uses: Avunu/nix-devops/.github/actions/nix-failures@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: flake
@@ -173,7 +173,7 @@ jobs:
 
       # `kvm` stays at its default (on): the installer adds the udev rule so the
       # daemon advertises the `kvm` system feature the VM tests need.
-      - uses: Avunu/nix-devops/.github/actions/setup-nix@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/setup-nix@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           magic-nix-cache: "true"
 
@@ -184,7 +184,7 @@ jobs:
         run: nix build ".#checks.x86_64-linux.$TEST" -L --show-trace 2>&1 | tee "$RUNNER_TEMP/nix.log"
 
       - if: failure()
-        uses: Avunu/nix-devops/.github/actions/nix-failures@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        uses: Avunu/nix-devops/.github/actions/nix-failures@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           log: ${{ runner.temp }}/nix.log
           title: vm-tests (${{ matrix.test }})
@@ -209,13 +209,13 @@ jobs:
     permissions:
       contents: read # the checkout
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: Avunu/nix-devops/.github/actions/setup-nix@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/setup-nix@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
 
       - name: The core's pins agree and are released
         shell: bash
@@ -242,6 +242,6 @@ jobs:
     permissions:
       pull-requests: write # the comment
     steps:
-      - uses: Avunu/nix-devops/.github/actions/check-report@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/check-report@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           needs: ${{ toJSON(needs) }}

@@ -33,7 +33,7 @@ jobs:
       contents: read # the checkout
       pull-requests: read # the PR's title and base (a dispatch looks the PR up)
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +55,7 @@ jobs:
       # `frappe-nix policy --pr --major-free --base-branch main`, from the event (nix-devops's
       # standards-pr-policy).
       - name: frappe-nix policy --pr --major-free
-        uses: Avunu/nix-devops/.github/actions/standards-pr-policy@bb1decd64bf49e7ea99f5c1df24d27b223ef7b91 # v1.24.0
+        uses: Avunu/nix-devops/.github/actions/standards-pr-policy@4b0ed17691129cf0807c370c770ec2b47782b449 # v1.25.0
         with:
           cli: frappe-nix
           integration: main

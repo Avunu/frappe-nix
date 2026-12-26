@@ -56,6 +56,8 @@ to = ["develop"]
 
 `maintenance-branches` goes on the default branch only. GitHub reads Dependabot's configuration and runs schedules from there alone, so that branch's files also update the others, and its schedules start their nightly and weekly relock.
 
+The same key tells frappe-nix which branches to look after: a frappe-nix release opens one pull request per branch, `frappe-nix repo audit` scores each, and `frappe-nix repo apply` gives each its ruleset. A branch counts only when its own `integration-branch` names it.
+
 A change already on a branch is not carried there again, so a fix made on either one reaches the other once. Close the release pull request that is open on `develop`: the hotfix branch has its own.
 
 It needs:

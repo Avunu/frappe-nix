@@ -224,7 +224,12 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         resolve_runs = " ".join(s.get("run", "") for s in jobs["resolve"]["steps"])
         assert "contents/version.txt?ref=$sha" in resolve_runs and "sort -uV" not in resolve_runs, resolve_runs
         # A commit counts as the bot's only when the bot authored and committed it.
-        assert 'for role in ("author", "committer")' in resolve_runs, resolve_runs
+        # `ci rollout-authors` says so, for resolve and for publish's own look at the branch.
+        publish_runs = " ".join(s.get("run", "") for s in jobs["publish"]["steps"])
+        assert '"ci", "rollout-authors"' in resolve_runs and "ci rollout-authors" in publish_runs, publish_runs
+        # Each integration branch is a target of its own, on a branch and a status of its own.
+        assert '"maintenance-branches"' in resolve_runs and '--integration "$INTEGRATION"' in plan_runs, plan_runs
+        assert jobs["publish"]["env"]["ROLLOUT_HEAD"] == "''${{ matrix.head }}", jobs["publish"]["env"]
         # meta.json's state is the plan's claim: publish checks superseded and noop itself.
         check = next(s["run"] for s in jobs["publish"]["steps"] if "jq -r .state" in s.get("run", ""))
         assert '"repos/$GITHUB_REPOSITORY/branches/$RELEASE_BRANCH"' in check and "contents/flake.lock?ref=$BASE" in check, check
@@ -276,10 +281,11 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         assert act.index('want="''${commit:-$observed}"') < enable, act
         assert '--merge-method "$method" --head-sha "$want")' in act[enable:act.index("\n", enable)], act
         assert "--remove-label needs-review" in act and "autoMergeRequest" in act, act
-        assert "select(.committer.login != $bot)" in act, act
+        # Who else committed to the branch is asked before the push, and any name pauses the app.
+        assert act.index("ci rollout-authors --worktree .") < act.index('elif [ -n "$others" ]; then') < act.index(" push -q "), act
         # A branch its merged or closed PR left behind is replaced, in resolve and in publish.
         resolve = " ".join(s.get("run", "") for s in jobs["resolve"]["steps"])
-        assert '.get("sha") == head' in resolve and "if others and not left" in resolve and "state=all" in act, (resolve, act)
+        assert '.get("sha") == head' in resolve and "others = [] if left else authors(d, rollout, integ)" in resolve and "state=all" in act, (resolve, act)
         report = jobs["report"]
         assert "environment" not in report and "secrets." not in yaml.safe_dump(report), report
         assert not any(s.get("uses", "").startswith("actions/create-github-app-token@") for s in report["steps"])
@@ -387,7 +393,9 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # byte-identical to dd62474's, read at 6be5b9f. 208acf4 (1.23.0) leaves both
         # byte-identical to 6be5b9f's, and neither uses an action under .github/actions, read
         # at 208acf4. bb1decd (1.24.0) leaves both byte-identical to 208acf4's, read at bb1decd.
-        HOSTED_PINS = {"bb1decd64bf49e7ea99f5c1df24d27b223ef7b91"}
+        # 4b0ed17 (1.25.0) differs from bb1decd in both only by actions/create-github-app-token
+        # v3.4.0 to v3.5.0 (acaece7, that tag's commit), read at 4b0ed17.
+        HOSTED_PINS = {"4b0ed17691129cf0807c370c770ec2b47782b449"}
 
         # Ports: a fork's merged pull request starts no job that holds the key, and what a
         # port's checks finishing starts reads the default branch, never the port.

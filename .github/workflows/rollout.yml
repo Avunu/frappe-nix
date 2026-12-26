@@ -8,8 +8,10 @@ name: rollout
 #
 #   resolve  (contents/pull-requests read, no secret) the release: `release`'s head, the v*
 #            tag at exactly that commit, the release PR it merged from; the targets, and per
-#            repository its integration branch, that branch's head (base_sha) and the
-#            frappe-nix it locks. A repository at the tag, or whose branch has a person's
+#            repository its integration branch and each of its maintenance-branches (one
+#            target each; a further one's PR is on standards/<branch>/frappe-nix), that
+#            branch's head (base_sha) and the frappe-nix it locks. One at the tag, or whose
+#            rollout branch has a person's
 #            commits that an open PR (or no PR) holds, or whose PR for this tag was closed
 #            unmerged (paused), is not planned. A branch its merged or closed PR left behind is
 #            stale, and replaced.
@@ -74,7 +76,8 @@ env:
   # The release branch the apps' flake input tracks (github:Avunu/frappe-nix/release).
   RELEASE_BRANCH: release
   # The rollout's commits; a commit on standards/frappe-nix by anyone else pauses the app
-  # while an open PR (or no PR) holds it.
+  # while an open PR (or no PR) holds it (`frappe-nix ci rollout-authors`: a clean merge of
+  # the integration branch, as the app's update-branches makes, is no one's).
   BOT: avunu-release-manager[bot]
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
   AUTO_MERGE: ${{ github.event_name != 'workflow_dispatch' || inputs.auto-merge }}
@@ -188,7 +191,7 @@ jobs:
           from pathlib import Path
 
           FLEET = "https://raw.githubusercontent.com/Avunu/frappe-standards-profile/main/fleet.json"
-          OWNER, BRANCH = "Avunu", "standards/frappe-nix"
+          OWNER = "Avunu"
           TAG, TAG_SHA, BOT = os.environ["TAG"], os.environ["TAG_SHA"], os.environ["BOT"]
           REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
           BRANCH_RE = re.compile(r"[A-Za-z0-9._][A-Za-z0-9._/-]*")
@@ -231,6 +234,25 @@ jobs:
               return value, ""
 
 
+          def maintenance(cwd):
+              p = subprocess.run(["frappe-nix", "config", "maintenance-branches"], cwd=cwd, capture_output=True, text=True)
+              if p.returncode:
+                  raise RuntimeError(f"maintenance-branches: {p.stderr.strip()[-300:]}")
+              return [b for b in p.stdout.split() if BRANCH_RE.fullmatch(b)]
+
+
+          def authors(d, head, integ):
+              if git("rev-parse", "--is-shallow-repository", cwd=d).stdout.strip() == "true":
+                  git("fetch", "-q", "--unshallow", "--no-tags", "origin", cwd=d)
+              p = subprocess.run(
+                  ["frappe-nix", "ci", "rollout-authors", "--worktree", str(d), "--head", head, "--integration", integ, "--bot", BOT],
+                  cwd=d, capture_output=True, text=True,
+              )
+              if p.returncode:
+                  raise RuntimeError(f"ci rollout-authors: {p.stderr.strip()[-300:]}")
+              return p.stdout.splitlines()
+
+
           def failing(full, sha):
               runs = (api(f"repos/{full}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs", [])
               status = (api(f"repos/{full}/commits/{sha}/status") or {}).get("state", "")
@@ -238,33 +260,47 @@ jobs:
 
 
           def consider(repo):
+              """[(row name, state, detail)]: the integration branch's, and each maintenance branch's."""
               info = api(f"repos/{repo}")
               if not info:
-                  return "skipped", "not found"
-              full, name = info["full_name"], info["name"]
+                  return [(repo, "skipped", "not found")]
+              full = info["full_name"]
               if info["owner"]["login"] != OWNER or info.get("private") or info.get("visibility") != "public":
-                  return "skipped", f"not a public {OWNER} repository"
+                  return [(repo, "skipped", f"not a public {OWNER} repository")]
               if info.get("archived"):
-                  return "skipped", "archived"
+                  return [(repo, "skipped", "archived")]
               d = work / full.replace("/", "__")
               shutil.rmtree(d, ignore_errors=True)
               git("clone", "-q", "--depth", "1", "--no-tags", f"https://github.com/{full}.git", str(d))
               try:
                   integ, why = integration(d)
                   if not integ:
-                      return "skipped", f"no [tool.frappe-nix] on {info['default_branch']}: {why}"
-                  if integ != info["default_branch"]:
-                      ref = f"+refs/heads/{integ}:refs/remotes/origin/{integ}"
-                      if git("fetch", "-q", "--depth", "1", "--no-tags", "origin", ref, cwd=d, check=False).returncode:
-                          return "skipped", f"its integration branch {integ} does not exist"
-                      git("checkout", "-q", "--detach", f"refs/remotes/origin/{integ}", cwd=d)
-                  base = git("rev-parse", "HEAD", cwd=d).stdout.strip()
-                  again, why = integration(d)
-                  if again != integ:
-                      return "skipped", f"no [tool.frappe-nix] naming {integ} on {integ}: {why or again}"
-                  lock = json.loads((d / "flake.lock").read_text())
+                      return [(repo, "skipped", f"no [tool.frappe-nix] on {info['default_branch']}: {why}")]
+                  rows = []
+                  for b in dict.fromkeys([integ, *maintenance(d)]):
+                      label = full if b == integ else f"{full} ({b})"
+                      try:
+                          rows.append((label, *consider_branch(info, d, label, b, b != integ)))
+                      except (RuntimeError, KeyError, ValueError, OSError) as e:
+                          rows.append((label, "failing", f"resolve: {e}"))
+                  return rows
               finally:
                   shutil.rmtree(d, ignore_errors=True)
+
+
+          def consider_branch(info, d, label, integ, further):
+              full, name = info["full_name"], info["name"]
+              # Not under standards/frappe-nix/, which could not exist beside standards/frappe-nix.
+              rollout = f"standards/{integ}/frappe-nix" if further else "standards/frappe-nix"
+              ref = f"+refs/heads/{integ}:refs/remotes/origin/{integ}"
+              if git("fetch", "-q", "--depth", "1", "--no-tags", "origin", ref, cwd=d, check=False).returncode:
+                  return "skipped", f"its integration branch {integ} does not exist"
+              git("checkout", "-q", "--force", "--detach", f"refs/remotes/origin/{integ}", cwd=d)
+              base = git("rev-parse", "HEAD", cwd=d).stdout.strip()
+              again, why = integration(d)
+              if again != integ:
+                  return "skipped", f"no [tool.frappe-nix] naming {integ} on {integ}: {why or again}"
+              lock = json.loads((d / "flake.lock").read_text())
               node = lock["nodes"]["root"].get("inputs", {}).get("frappe-nix")
               locked = lock["nodes"].get(node, {}).get("locked", {}) if isinstance(node, str) else {}
               if (str(locked.get("owner")).lower(), str(locked.get("repo")).lower()) != ("avunu", "frappe-nix"):
@@ -275,39 +311,34 @@ jobs:
               cmp = api(f"repos/{OWNER}/frappe-nix/compare/{rev}...{TAG_SHA}") if SHA_RE.fullmatch(rev) else None
               if not cmp or cmp.get("status") != "ahead":
                   return "skipped", f"locks frappe-nix {rev[:12]}, which {TAG} does not descend from"
-              pulls = api(f"repos/{full}/pulls?state=all&head={OWNER}:{BRANCH}&sort=created&direction=desc&per_page=1") or []
+              pulls = api(f"repos/{full}/pulls?state=all&head={OWNER}:{rollout}&sort=created&direction=desc&per_page=1") or []
               pr = pulls[0] if pulls else None
               if pr and pr["state"] == "closed" and not pr.get("merged_at") and re.search(rf"(^|\s){re.escape(TAG)}$", pr["title"]):
                   return "paused", f"#{pr['number']} ({TAG}) was closed without merging: paused until the next release"
-              branch = api(f"repos/{full}/branches/{BRANCH}")
+              branch = api(f"repos/{full}/branches/{rollout}")
               if branch:
                   head = branch["commit"]["sha"]
-                  commits = (api(f"repos/{full}/compare/{base}...{head}") or {}).get("commits", [])
-                  # A commit is the bot's only when the bot both authored and committed it: an
-                  # amend or rebase by a person keeps the author and makes them the committer.
-                  others = sorted({
-                      (c.get(role) or {}).get("login") or c["commit"][role]["name"]
-                      for c in commits
-                      for role in ("author", "committer")
-                      if (c.get(role) or {}).get("login") != BOT
-                  })
                   # A person's commits pause the app while an open PR (or no PR) holds them. A
                   # branch still at the head of its merged or closed latest PR is what that PR
                   # left behind: stale, and publish replaces it.
                   left = bool(pr) and pr["state"] == "closed" and (pr.get("head") or {}).get("sha") == head
-                  if others and not left:
-                      return "paused", f"{BRANCH} has commits by {', '.join(others)}"
+                  others = [] if left else authors(d, rollout, integ)
+                  if others:
+                      return "paused", f"{rollout} has commits by {', '.join(others)}"
                   # Already published for this tag on this base: nothing to plan.
                   if pr and pr["state"] == "open" and pr["title"] == f"chore(deps): frappe-nix {TAG}":
+                      commits = (api(f"repos/{full}/compare/{base}...{head}") or {}).get("commits", [])
                       parents = [p["sha"] for c in commits[-1:] for p in c.get("parents", [])]
                       if len(commits) == 1 and parents == [base]:
                           state = "failing" if failing(full, head) else "pr-open"
                           return state, {"detail": TAG, "pr": pr["html_url"]}
-              slug = full.replace("/", "__")
+              slug = full.replace("/", "__") + (f"__{integ.replace('/', '__')}" if further else "")
               return "target", {
                   "repo": full,
                   "name": name,
+                  "label": label,
                   "integration": integ,
+                  "head": rollout,
                   "base_sha": base,
                   "current_rev": rev,
                   "artifact": f"rollout-{slug}",
@@ -342,16 +373,17 @@ jobs:
               names = list(dict.fromkeys(known[x.lower()] for x in asked))
           for repo in names:
               try:
-                  state, detail = consider(repo)
+                  found = consider(repo)
               except (RuntimeError, KeyError, ValueError, OSError) as e:
-                  state, detail = "failing", f"resolve: {e}"
-              if state == "target":
-                  targets.append(detail)
-                  print(f"{repo}: plan from {detail['base_sha'][:12]} on {detail['integration']}")
-              else:
-                  row = detail if isinstance(detail, dict) else {"detail": detail}
-                  skipped.append({"repo": repo, "state": state, **row})
-                  print(f"{repo}: {state}, {row}")
+                  found = [(repo, "failing", f"resolve: {e}")]
+              for label, state, detail in found:
+                  if state == "target":
+                      targets.append(detail)
+                      print(f"{label}: plan from {detail['base_sha'][:12]} on {detail['integration']}")
+                  else:
+                      row = detail if isinstance(detail, dict) else {"detail": detail}
+                      skipped.append({"repo": label, "state": state, **row})
+                      print(f"{label}: {state}, {row}")
           out(
               matrix=json.dumps({"include": targets}, separators=(",", ":")),
               count=len(targets),
@@ -362,7 +394,7 @@ jobs:
   plan:
     needs: resolve
     if: fromJSON(needs.resolve.outputs.count || '0') > 0
-    name: plan (${{ matrix.repo }})
+    name: plan (${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -420,6 +452,7 @@ jobs:
         env:
           FRAPPE_NIX_YARN_IGNORE_SCRIPTS: "1"
           REPO: ${{ matrix.repo }}
+          INTEGRATION: ${{ matrix.integration }}
           BASE: ${{ matrix.base_sha }}
           TAG: ${{ needs.resolve.outputs.tag }}
           TAG_SHA: ${{ needs.resolve.outputs.tag_sha }}
@@ -427,12 +460,12 @@ jobs:
           set -euo pipefail
           sudo useradd --create-home --shell /bin/bash rollout
           code=0
-          sudo -u rollout -H --preserve-env=FRAPPE_NIX_YARN_IGNORE_SCRIPTS,REPO,BASE,TAG,TAG_SHA \
+          sudo -u rollout -H --preserve-env=FRAPPE_NIX_YARN_IGNORE_SCRIPTS,REPO,INTEGRATION,BASE,TAG,TAG_SHA \
             bash -c 'set -euo pipefail
               export PATH="/nix/var/nix/profiles/default/bin:$PATH"
               cd "$HOME"
               nix run "github:Avunu/frappe-nix/$TAG_SHA#frappe-nix" -- repo rollout \
-                --repo "$REPO" --to "$TAG" --tag-sha "$TAG_SHA" --base "$BASE" --emit-patch "$HOME/out"' || code=$?
+                --repo "$REPO" --to "$TAG" --tag-sha "$TAG_SHA" --integration "$INTEGRATION" --base "$BASE" --emit-patch "$HOME/out"' || code=$?
           # Nothing of the app's keeps running, then only regular files leave its home.
           sudo pkill -KILL -u rollout || true
           for f in meta.json patch; do
@@ -441,7 +474,7 @@ jobs:
             fi
           done
           if [ "$code" != 0 ]; then
-            echo "::error::frappe-nix repo rollout --emit-patch failed for $REPO (exit $code)"
+            echo "::error::frappe-nix repo rollout --emit-patch failed for $REPO on $INTEGRATION (exit $code)"
             exit "$code"
           fi
           if [ ! -s "$RUNNER_TEMP/artifact/meta.json" ]; then
@@ -460,7 +493,7 @@ jobs:
   publish:
     needs: [resolve, plan]
     if: ${{ !cancelled() && needs.resolve.result == 'success' && fromJSON(needs.resolve.outputs.count || '0') > 0 }}
-    name: publish (${{ matrix.repo }})
+    name: publish (${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: frappe-nix-rollout
@@ -472,7 +505,9 @@ jobs:
       matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
     env:
       REPO: ${{ matrix.repo }}
+      LABEL: ${{ matrix.label }}
       INTEGRATION: ${{ matrix.integration }}
+      ROLLOUT_HEAD: ${{ matrix.head }}
       BASE: ${{ matrix.base_sha }}
       TAG: ${{ needs.resolve.outputs.tag }}
       TAG_SHA: ${{ needs.resolve.outputs.tag_sha }}
@@ -483,7 +518,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/status"
           STATUS="$RUNNER_TEMP/status/$STATUS_NAME.json"
-          jq -n --arg repo "$REPO" '{repo: $repo, state: "failing", detail: "the publish job stopped before it finished"}' > "$STATUS"
+          jq -n --arg repo "$LABEL" '{repo: $repo, state: "failing", detail: "the publish job stopped before it finished"}' > "$STATUS"
 
       - id: download
         continue-on-error: true
@@ -503,11 +538,11 @@ jobs:
         run: |
           set -euo pipefail
           STATUS="$RUNNER_TEMP/status/$STATUS_NAME.json"
-          status() { jq -n --arg repo "$REPO" --arg state "$1" --arg detail "$2" '{repo: $repo, state: $state, detail: $detail}' > "$STATUS"; }
+          status() { jq -n --arg repo "$LABEL" --arg state "$1" --arg detail "$2" '{repo: $repo, state: $state, detail: $detail}' > "$STATUS"; }
           meta="$RUNNER_TEMP/plan/meta.json"
           if [ "$DOWNLOADED" != success ] || [ ! -f "$meta" ]; then
             status failing "no plan: the plan job failed"
-            echo "::error::no plan for $REPO"
+            echo "::error::no plan for $LABEL"
             exit 1
           fi
           want="$(jq -cn --arg repo "$REPO" --arg integration "$INTEGRATION" --arg base "$BASE" --arg tag "$TAG" \
@@ -590,7 +625,7 @@ jobs:
         run: |
           set -euo pipefail
           STATUS="$RUNNER_TEMP/status/$STATUS_NAME.json"
-          status() { jq -n --arg repo "$REPO" --arg state "$1" --arg detail "$2" '{repo: $repo, state: $state, detail: $detail}' > "$STATUS"; }
+          status() { jq -n --arg repo "$LABEL" --arg state "$1" --arg detail "$2" '{repo: $repo, state: $state, detail: $detail}' > "$STATUS"; }
           decision="$RUNNER_TEMP/decision.json"
           if [ "$DECISION" != "$(jq -r .decision "$decision")" ]; then
             status failing "the step output and decision.json disagree"
@@ -610,7 +645,7 @@ jobs:
               ;;
             reject)
               status rejected "$(jq -r '.reasons | join("; ")' "$decision")"
-              echo "::error::$REPO: the plan's patch was rejected"
+              echo "::error::$LABEL: the plan's patch was rejected"
               jq -r '.reasons[]' "$decision"
               exit 0
               ;;
@@ -696,9 +731,9 @@ jobs:
         run: |
           set -euo pipefail
           STATUS="$RUNNER_TEMP/status/$STATUS_NAME.json"
-          status() { jq -n --arg repo "$REPO" --arg state "$1" --arg detail "$2" --arg pr "${3:-}" '{repo: $repo, state: $state, detail: $detail, pr: $pr}' > "$STATUS"; }
+          status() { jq -n --arg repo "$LABEL" --arg state "$1" --arg detail "$2" --arg pr "${3:-}" '{repo: $repo, state: $state, detail: $detail, pr: $pr}' > "$STATUS"; }
           decision="$RUNNER_TEMP/decision.json"
-          head=standards/frappe-nix
+          head="$ROLLOUT_HEAD"
           title="chore(deps): frappe-nix $TAG"
           if [ "$DRY_RUN" = true ]; then
             echo "dry run: would push $TREE_ID on $BASE to $head and open \"$title\" ($DECISION)"
@@ -716,10 +751,11 @@ jobs:
           pr_url="$(gh pr list -R "$REPO" --head "$head" --state open --json url,isCrossRepository \
             --jq 'map(select(.isCrossRepository | not))[0].url // ""')"
           if [ -n "$observed" ]; then
-            # The bot's commit is one it both authored and committed (an amend or a rebase by a
-            # person keeps the author and makes them the committer).
-            others="$(gh api "repos/$REPO/compare/$BASE...$observed" \
-              | jq -r --arg bot "$BOT" '[.commits[] | (select(.author.login != $bot) | (.author.login // .commit.author.name)), (select(.committer.login != $bot) | (.committer.login // .commit.committer.name))] | unique | join(", ")')"
+            # Resolve's check again, on the branch as it is now. The bot's commit is one it both
+            # authored and committed; a clean merge of the integration branch is no one's.
+            others="$(cd "$GITHUB_WORKSPACE/consumer" && nix run "github:Avunu/frappe-nix/$TAG_SHA#frappe-nix" -- \
+              ci rollout-authors --worktree . --head "$head" --integration "$INTEGRATION" --bot "$BOT")"
+            others="${others//$'\n'/, }"
             # A person's commits pause the app while an open PR (or no PR) holds them. With no
             # open PR and the branch still at its latest PR's head, that merged or closed PR
             # left it behind: stale, replaced below with --force-with-lease.
@@ -887,7 +923,7 @@ jobs:
 
           env = os.environ
           rows = {r["repo"]: r for r in json.loads(env.get("SKIPPED") or "[]")}
-          planned = [t["repo"] for t in (json.loads(env.get("MATRIX") or "{}").get("include") or [])]
+          planned = [t["label"] for t in (json.loads(env.get("MATRIX") or "{}").get("include") or [])]
           for repo in planned:
               rows[repo] = {"repo": repo, "state": "failing", "detail": "no status: the publish job did not run"}
           status_dir = Path(env["RUNNER_TEMP"]) / "status"
@@ -930,7 +966,7 @@ jobs:
               PR = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+")
               for r in sorted(rows.values(), key=lambda r: (order.index(r["state"]) if r["state"] in order else 99, r["repo"])):
                   pr = f" ([PR]({r['pr']}))" if PR.fullmatch(str(r.get("pr") or "")) else ""
-                  lines.append(f"| [{r['repo']}](https://github.com/{r['repo']}) | {label.get(r['state'], r['state'])} | {cell(r.get('detail', ''))}{pr} |")
+                  lines.append(f"| [{r['repo']}](https://github.com/{r['repo'].split()[0]}) | {label.get(r['state'], r['state'])} | {cell(r.get('detail', ''))}{pr} |")
           elif env["RESOLVE"] == "success" and env.get("CONTRACT") == "true":
               lines.append("No repository was considered (FRAPPE_NIX_ROLLOUT_REPOS is unset or empty).")
           lines += ["", f"Run: {env['RUN_URL']} · release `{(env.get('TAG_SHA') or '')[:12]}`"]
