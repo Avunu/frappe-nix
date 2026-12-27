@@ -32,7 +32,7 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
 from frappe_nix_tools import __version__
-from frappe_nix_tools.common import data_path, flakelock, pyproject, repo, schema
+from frappe_nix_tools.common import benches, data_path, flakelock, pyproject, repo, schema
 from frappe_nix_tools.common.pins import pin_path
 from frappe_nix_tools.common.report import ConfigError, EnvError
 
@@ -96,10 +96,12 @@ PROFILE_ONLY = (
 	"retire",
 	"replace-apps",
 	"extra-files",
+	"bench",
 )
 # The top-level keys only an app may set (§2.1); the app-only module parameters are marked
 # x-app-only in the profile schema.
 APP_ONLY = (
+	"kind",
 	"profile",
 	"frappe-major",
 	"frappe-branch",
@@ -476,7 +478,15 @@ def resolve_doc(
 	``provisional`` resolves the app's table over ``minimal`` in place of an org profile not
 	locked yet (phase A, §3.3): a module need that profile may meet is left to the full
 	resolution (``_modules``).
+
+	A bench's in-tree app (``benches.owner``) resolves with the bench's table under its own,
+	from the bench's lock and in-repo profile; it and the bench both have the bench overlay
+	above the org profile (spec §11).
 	"""
+	bench = benches.owner(root) if root is not None else None
+	if bench is not None:
+		doc = benches.inherit(doc, bench)
+		lock_path = lock_path or bench / "flake.lock"
 	app = pyproject.tool_frappe_nix(doc)
 	if app is None:
 		raise NotOptedIn()
@@ -499,7 +509,7 @@ def resolve_doc(
 			elif root is None:
 				raise ConfigError(f"profile {name!r} needs the app's directory to be read")
 			else:
-				directory, rev = org_profile_dir(name, root, lock_path)
+				directory, rev = org_profile_dir(name, bench or root, lock_path)
 			org_doc = read_profile_dir(directory, name)
 		label = f"org:{name}@{rev}" if rev else f"org:{name}"
 		validate_profile(org_doc, f"profile {name}", org=True)
@@ -509,6 +519,9 @@ def resolve_doc(
 		layers.append((label, org_doc))
 	validate_profile(base, f"built-in profile {stem}", org=False)
 	layers.insert(0, (f"builtin:{stem}", base))
+	if app.get("kind", "app") != "app":
+		over = benches.overlay(org_doc.get("bench") if org_doc else None)
+		layers.append(("bench", over))
 	layers.append(("app", app))
 
 	sources: dict[str, str] = {}
@@ -517,7 +530,7 @@ def resolve_doc(
 		body = {
 			k: v
 			for k, v in layer.items()
-			if k not in ("schema", "name", "description", "extends", "requires-frappe-nix")
+			if k not in ("schema", "name", "description", "extends", "requires-frappe-nix", "bench")
 		}
 		cfg = _merge(cfg, body, label, sources)
 	cfg["schema"] = app["schema"]
@@ -526,12 +539,13 @@ def resolve_doc(
 	cfg = _fill_defaults(cfg, schema.defaults(PROFILE_SCHEMA))
 	cfg = _fill_defaults(cfg, schema.defaults(APP_SCHEMA))
 	cfg["profile"] = name
+	benches.scope(cfg)
 
 	org = cfg["org"]
 	if not org.get("copyright-holder"):
 		org["copyright-holder"] = org.get("publisher", "")
 	if "integration-branch" not in cfg:
-		cfg["integration-branch"] = "main" if cfg["releases"]["branching"] == "main+tags" else "develop"
+		cfg["integration-branch"] = "main" if cfg["releases"]["branching"].startswith("main+") else "develop"
 	app_name = pyproject.project_name(doc)
 	if "site" not in cfg and app_name:
 		cfg["site"] = f"{app_name.replace('_', '-')}.localhost"

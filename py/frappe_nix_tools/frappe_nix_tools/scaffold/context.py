@@ -21,7 +21,7 @@ from typing import Any
 from standards_core.scaffold import context as core_context
 
 import frappe_nix_tools
-from frappe_nix_tools.common import known_apps, repo
+from frappe_nix_tools.common import appgates, known_apps, repo
 from frappe_nix_tools.common.config import ORG_PROFILE_PREFIXES, Resolved
 from frappe_nix_tools.common.report import ConfigError, EnvError
 from frappe_nix_tools.scaffold import discover, hooks, manifest
@@ -279,6 +279,11 @@ def app_globals(app: App, resolved: Any, facts: dict, listing: dict) -> dict[str
 		)
 	) or (modules.get("stylelint", False) and bool(facts["scss"]))
 	return {
+		# "app", "bench" (a bench's root) or "bench-app" (its in-tree app), and the tools project
+		# from here: the bench has the one, at its root (spec §11).
+		"kind": cfg.get("kind", "app"),
+		"tools_dir": "../../tools" if cfg.get("kind") == "bench-app" else "tools",
+		"app_root": "",
 		"app": app.name,
 		"app_hyphen": app.hyphen,
 		"dist": app.pyproject.get("project", {}).get("name", app.name),
@@ -354,9 +359,7 @@ def build(
 	listing = facts.pop("listing")
 	ver = frappe_nix_tools.__version__
 	lock = lock or {}
-	release = None
-	if modules.get("releases") and cfg["releases"]["branching"] == "develop+version":
-		release = f"version-{major}"
+	release = appgates.release_branch(cfg, modules) or None
 	source = cfg.get("profile", "minimal")
 	return ns(
 		{

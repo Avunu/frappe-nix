@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from frappe_nix_tools.common import config, data_path, flakelock, known_apps, pins, pyproject, repo
+from frappe_nix_tools.common import benches, config, data_path, flakelock, known_apps, pins, pyproject, repo
 from frappe_nix_tools.common.config import NotOptedIn, Resolved
 from frappe_nix_tools.common.report import ConfigError, EnvError
 from frappe_nix_tools.scaffold import (
@@ -272,7 +272,7 @@ def new_config(
 
 def load_app(root: Path) -> context.App:
 	name = repo.app_name(root)
-	doc = pyproject.load(root / "pyproject.toml")
+	doc = benches.effective(pyproject.load(root / "pyproject.toml"), root)
 	tracked = repo.ls_files(root)
 	return context.App(root, name, doc, hooks.read(root / name / "hooks.py"), tracked)
 

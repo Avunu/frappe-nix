@@ -15,6 +15,9 @@ siblings and the app, and ``D/env`` is created.
 - ``doctypes`` (``frappe-types gen-registry``, in ``typecheck``): a copy of the app's
   ``/<app>/*/doctype/**/*.json``, ``/<app>/*/custom/*.json`` and ``/<app>/fixtures/*.json``.
 
+In a bench's in-tree app (spec §11) the pins are the bench's submodules, not a ``flake.lock``'s,
+and ``customizations`` makes ``D`` itself a worktree of the bench, whose ``apps/<app>`` the app is.
+
 The guard: exit 1 unless ``D/sites``, ``D/env`` and ``D/apps/frappe/frappe/modules.txt``
 exist (``--check-only`` runs the guard alone). Without the layout, the two test_utils
 hooks are silent no-ops, so a missing bench must fail rather than pass.
@@ -27,7 +30,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from frappe_nix_tools.common import config, flakelock, repo
+from frappe_nix_tools.common import benches, config, flakelock, repo
 from frappe_nix_tools.common.pins import _git
 from frappe_nix_tools.common.report import CLEAN, DRIFT, ConfigError
 from frappe_nix_tools.scaffold import context, globs
@@ -61,6 +64,33 @@ def sparse_clone(pin: flakelock.Pin, dest: Path) -> None:
 	_git(pin, "-c", "advice.detachedHead=false", "checkout", "--quiet", pin.rev, cwd=dest)
 
 
+def pins_of(root: Path, names: list[str], lock_path: Path | None) -> dict[str, flakelock.Pin]:
+	"""Where each app is pinned: ``flake.lock``'s inputs, or in a bench its submodules."""
+	bench = benches.owner(root)
+	if bench is not None:
+		subs = {n: benches.pinned(bench, n) for n in names}
+		return {
+			n: flakelock.Pin(input=n, type="git", rev=s.rev, nar_hash="", url=s.url) for n, s in subs.items()
+		}
+	lock = flakelock.load(lock_path or root / "flake.lock")
+	return {n: flakelock.locked_pin(lock, n) for n in names}
+
+
+def bench_worktree(bench: Path, dest: Path, *, add: bool) -> None:
+	"""Take away the worktree a last run left at ``dest`` and, with ``add``, make one of the
+	bench's ``HEAD`` there. Only a directory minibench made is ever replaced."""
+	if (dest / ".git").is_file():
+		repo.git(bench, "worktree", "remove", "--force", str(dest))
+	repo.git(bench, "worktree", "prune")
+	if not add:
+		return
+	if dest.exists() and any(dest.iterdir()):
+		if not ((dest / "sites" / "apps.txt").is_file() and (dest / "env").is_dir()):
+			raise ConfigError(f"--dest {dest} exists and is no mini-bench: remove it first")
+		shutil.rmtree(dest)
+	repo.git(bench, "worktree", "add", "--detach", str(dest), "HEAD")
+
+
 def guard(dest: Path) -> list[str]:
 	"""What the layout lacks; empty when the bench is usable."""
 	need = (dest / "sites", dest / "env", dest / "apps" / "frappe" / "frappe" / "modules.txt")
@@ -80,23 +110,37 @@ def copy_app_doctypes(root: Path, app: str, target: Path) -> None:
 			shutil.copy2(root / app / name, target / app / name)
 
 
+def _registry(dest: Path, names: list[str]) -> list[str]:
+	"""``sites/apps.txt`` and ``sites/apps.json`` for ``names``; the guard's findings."""
+	(dest / "sites" / "apps.txt").write_text("\n".join(names) + "\n")
+	(dest / "sites" / "apps.json").write_text(
+		json.dumps({n: {"is_repo": True} for n in names}, indent=1) + "\n"
+	)
+	return guard(dest)
+
+
 def build(root: Path, mode: str, dest: Path, lock_path: Path | None = None) -> list[str]:
 	"""Build the bench; returns the guard's findings."""
 	resolved = config.resolve(root / "pyproject.toml")
 	cfg = resolved.cfg
 	app = repo.app_name(root)
-	lock = flakelock.load(lock_path or root / "flake.lock")
 	major = int(cfg["frappe-major"])
 	sibs = context.siblings(cfg, major)
+	pins = pins_of(root, ["frappe", *(s["name"] for s in sibs)], lock_path)
 	dest = dest.resolve()
+	bench = benches.owner(root)
+	if bench is not None:
+		bench_worktree(bench, dest, add=mode == "customizations")
 	(dest / "sites").mkdir(parents=True, exist_ok=True)
 	(dest / "env").mkdir(parents=True, exist_ok=True)
 	names = ["frappe"]
-	sparse_clone(flakelock.locked_pin(lock, "frappe"), dest / "apps" / "frappe")
+	sparse_clone(pins["frappe"], dest / "apps" / "frappe")
 	for s in sibs:
-		sparse_clone(flakelock.locked_pin(lock, s["input"]), dest / "apps" / s["name"])
+		sparse_clone(pins[s["name"]], dest / "apps" / s["name"])
 		names.append(s["name"])
 	target = dest / "apps" / app
+	if bench is not None and mode == "customizations":
+		return _registry(dest, [*names, app])
 	# The last run may have left either mode's app: a worktree, or doctypes mode's copy,
 	# which is no worktree for git to remove.
 	if (target / ".git").is_file():
@@ -108,12 +152,7 @@ def build(root: Path, mode: str, dest: Path, lock_path: Path | None = None) -> l
 		repo.git(root, "worktree", "add", "--detach", str(target), "HEAD")
 	else:
 		copy_app_doctypes(root, app, target)
-	names.append(app)
-	(dest / "sites" / "apps.txt").write_text("\n".join(names) + "\n")
-	(dest / "sites" / "apps.json").write_text(
-		json.dumps({n: {"is_repo": True} for n in names}, indent=1) + "\n"
-	)
-	return guard(dest)
+	return _registry(dest, [*names, app])
 
 
 def run(args: argparse.Namespace) -> int:

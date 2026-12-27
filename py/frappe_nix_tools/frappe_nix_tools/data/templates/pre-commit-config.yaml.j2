@@ -1,13 +1,14 @@
 #
 # Run by prek (`prek install` once per clone, in the dev shell) and by CI's `lint` job:
-#   uv run --frozen --project tools prek run --all-files --show-diff-on-failure
+#   uv run --frozen --project {{ tools_dir }} prek run --all-files --show-diff-on-failure
 # A hook that rewrites a file fails CI. ruff, ty, committed, zizmor, actionlint and shellcheck are pinned
 # by tools/uv.lock; oxfmt, oxlint and stylelint by package.json; ssort, pre-commit-hooks and test_utils by the
 # `rev:`s below. dependabot moves all three.
-{% set compat = modules.metadata or modules.releases or modules["vite-register"] or modules.tests or modules.typescript or modules.hygiene %}
+{% set compat = kind != "bench" and (modules.metadata or modules.releases or modules["vite-register"] or modules.tests or modules.typescript or modules.hygiene) %}
 {% set stylelint = modules.stylelint and discover.scss %}
-{% set major_rule = modules.commits and modules.releases and cfg.releases["version-scheme"] == "frappe-major" %}
-{% set local = modules["python-lint"] or modules.js or stylelint or modules["workflow-lint"] or modules["shell-lint"] or compat or modules.commits %}
+{% set commits = modules.commits and kind != "bench-app" %}
+{% set major_rule = commits and modules.releases and cfg.releases["version-scheme"] == "frappe-major" %}
+{% set local = modules["python-lint"] or modules.js or stylelint or modules["workflow-lint"] or modules["shell-lint"] or compat or commits %}
 {% set tu = cfg["test-utils"].hooks %}
 {% set pm = "pnpm -s exec" if package_manager == "pnpm" else "yarn -s" %}
 {#
@@ -39,12 +40,17 @@
           sys.exit(module.main())
           ' {{ hook }}
 {% endmacro %}
-default_install_hook_types: [{{ "pre-commit, commit-msg" if modules.commits else "pre-commit" }}]
+default_install_hook_types: [{{ "pre-commit, commit-msg" if commits else "pre-commit" }}]
 default_stages: [pre-commit]
 default_language_version:
   python: python3.14
 fail_fast: false
+{% if kind == "bench" %}
+# apps/<app> has its own hooks, which prek runs with these.
+exclude: ^(apps/|sites/|node-locks/|CHANGELOG\.md$)
+{% else %}
 exclude: ^(nix/|\.frappe-nix/|docs-site/|CHANGELOG\.md$|types/doctypes\.d\.ts${% for g in cfg.generated %}|{{ g | glob_to_regex }}{% endfor %})
+{% endif %}
 
 repos:
 {% if modules.hygiene %}
@@ -83,17 +89,17 @@ repos:
       - id: ruff-isort
         name: ruff import sorter
         language: system
-        entry: uv run --frozen --project tools ruff check --select I --fix
+        entry: uv run --frozen --project {{ tools_dir }} ruff check --select I --fix
         types: [python]
       - id: ruff-check
         name: ruff check
         language: system
-        entry: uv run --frozen --project tools ruff check --fix
+        entry: uv run --frozen --project {{ tools_dir }} ruff check --fix
         types: [python]
       - id: ruff-format
         name: ruff format
         language: system
-        entry: uv run --frozen --project tools ruff format
+        entry: uv run --frozen --project {{ tools_dir }} ruff format
         types: [python]
 {% endif %}
 {% if modules.js %}
@@ -123,13 +129,13 @@ repos:
       - id: zizmor
         name: zizmor
         language: system
-        entry: uv run --frozen --project tools zizmor --config .github/zizmor.yml .github/workflows .github/dependabot.yml
+        entry: uv run --frozen --project {{ tools_dir }} zizmor --config .github/zizmor.yml .github/workflows .github/dependabot.yml
         pass_filenames: false
         files: ^\.github/
       - id: actionlint
         name: actionlint
         language: system
-        entry: uv run --frozen --project tools actionlint
+        entry: uv run --frozen --project {{ tools_dir }} actionlint
         pass_filenames: false
         files: ^\.github/workflows/
 {% endif %}
@@ -137,7 +143,7 @@ repos:
       - id: shellcheck
         name: shellcheck
         language: system
-        entry: uv run --frozen --project tools shellcheck --severity=warning
+        entry: uv run --frozen --project {{ tools_dir }} shellcheck --severity=warning
         types: [shell]
         exclude: ^\.envrc$
 {% endif %}
@@ -152,11 +158,11 @@ repos:
         always_run: true
         verbose: true
 {% endif %}
-{% if modules.commits %}
+{% if commits %}
       - id: committed
         name: committed (conventional commit)
         language: system
-        entry: uv run --frozen --project tools committed --commit-file
+        entry: uv run --frozen --project {{ tools_dir }} committed --commit-file
         stages: [commit-msg]
 {% endif %}
 {% if major_rule and policy_shipped %}

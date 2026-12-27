@@ -238,6 +238,7 @@ def scripts(ctx: Any) -> dict[str, dict[str, str | None]]:
 	tests = ctx.cfg.get("tests", {})
 	checks = [s["check"] for s in ctx.cfg.get("typescript", {}).get("spa", [])]
 	parts = ([f"tsc --build {d.solution}"] if d.ts_projects else []) + checks
+	bench = "../.." if ctx.kind == "bench-app" else ".frappe-nix/bench"
 	unit = None
 	if tests.get("js-unit", True) and d.unit_tests:
 		unit = (
@@ -251,10 +252,10 @@ def scripts(ctx: Any) -> dict[str, dict[str, str | None]]:
 		"typescript": {"typecheck": " && ".join(parts) if parts else None},
 		"tests": {"test:unit": unit},
 		"python-lint": {
-			"lint:py": "uv run --frozen --project tools ruff check . && uv run --frozen --project tools ruff format --check ."
+			"lint:py": f"uv run --frozen --project {ctx.tools_dir} ruff check . && uv run --frozen --project {ctx.tools_dir} ruff format --check ."
 		},
 		"python-types": {
-			"typecheck:py": 'uv run --frozen --project tools ty check --python "${FRAPPE_BENCH_ROOT:-.frappe-nix/bench}/env"'
+			"typecheck:py": f'uv run --frozen --project {ctx.tools_dir} ty check --python "${{FRAPPE_BENCH_ROOT:-{bench}}}/env"'
 		},
 	}
 

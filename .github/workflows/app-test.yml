@@ -110,6 +110,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # A bench keeps flake.lock and tools/ at its root, above its in-tree app (spec §11).
+      - name: Where flake.lock and tools/ are
+        run: |
+          root="$PWD"
+          if [ ! -f flake.lock ] && [ -f ../../flake.lock ]; then root="$(cd ../.. && pwd)"; fi
+          echo "LOCK_ROOT=$root" >> "$GITHUB_ENV"
+
       - name: Free disk
         if: runner.environment == 'github-hosted'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -167,6 +174,21 @@ jobs:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
 
+      # A bench's apps are submodules, which its flake builds from, nested ones too. NIX_CONFIG's token is Nix's
+      # alone: a private app's checkout takes it as a header, for this command only.
+      - name: The bench's submodules
+        env:
+          FETCH_TOKEN: ${{ secrets.FETCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$LOCK_ROOT" = "$PWD" ]; then exit 0; fi
+          if [ -n "$FETCH_TOKEN" ]; then
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader
+            GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$FETCH_TOKEN" | base64 -w0)"
+            export GIT_CONFIG_VALUE_0
+          fi
+          git -C "$LOCK_ROOT" submodule update --init --recursive --depth 1 --jobs 8
+
       # frappe-nix's self-test only: its fixture app lives in a subdirectory of frappe-nix, and
       # commits no nix/uv.lock (it would pin every Python dependency of frappe in frappe-nix's
       # tree). The run makes the fixture a repository of its own, so its flake is that
@@ -212,8 +234,14 @@ jobs:
             if git diff --name-only --relative "$base" HEAD | grep -Eq "$inputs"; then
               build=true
             fi
+            # A bench's own inputs: anything outside its in-tree app but docs and CI.
+            if [ "$LOCK_ROOT" != "$PWD" ] && git -C "$LOCK_ROOT" diff --name-only "$base" HEAD |
+              grep -Ev "^${PWD#"$LOCK_ROOT"/}/|^\.github/|^tools/|\.md$" | grep -q .; then
+              build=true
+            fi
           fi
           if [ "$build" = true ]; then
+            cd "$LOCK_ROOT"
             read -ra override <<< "$NIX_OVERRIDE"
             nix build .#default -L --no-pure-eval "${override[@]}"
           else
@@ -225,6 +253,7 @@ jobs:
           FRAPPE_NIX_CI: "1"
         run: |
           set -euo pipefail
+          cd "$LOCK_ROOT"
           read -ra override <<< "$NIX_OVERRIDE"
           mkdir -p .dev-dist
           nix develop --no-pure-eval "${override[@]}" --profile .dev-dist/devshell-profile -c frappe-test --ci
@@ -233,7 +262,7 @@ jobs:
         name: Bench logs
         run: |
           set -euo pipefail
-          for f in .frappe-nix/bench/logs/*.log; do
+          for f in .frappe-nix/bench/logs/*.log "$LOCK_ROOT"/logs/*.log; do
             if [ -f "$f" ]; then
               echo "::group::$f"
               tail -n 200 "$f"
@@ -258,7 +287,7 @@ jobs:
             echo "::error::nix-cache is niks3:, but the NIX_CACHE_URL secret (the cache's URL, FRAPPE_NIX_CACHE_URL in the caller) is unset: nothing to push to"
             exit 1
           fi
-          for p in ./result .dev-dist/devshell-profile; do
+          for p in "$LOCK_ROOT/result" "$LOCK_ROOT/.dev-dist/devshell-profile"; do
             if [ -e "$p" ]; then
               readlink -f "$p"
             fi

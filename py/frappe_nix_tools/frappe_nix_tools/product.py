@@ -48,7 +48,7 @@ from standards_core.product import (
 from standards_core.scaffold.context import Checkout
 
 from frappe_nix_tools import __version__
-from frappe_nix_tools.common import config, pyproject
+from frappe_nix_tools.common import benches, config, pyproject
 from frappe_nix_tools.common.report import ConfigError
 from frappe_nix_tools.plugin import ci, fleet, handlers, help_texts, hooks, release, sync
 from frappe_nix_tools.scaffold import fixtures
@@ -149,13 +149,21 @@ MODULES = Modules(
 
 
 def integration_default(cfg: Mapping[str, Any]) -> str:
-	"""``integration-branch`` when the table names none: ``main`` under ``main+tags``,
-	else ``develop``."""
-	return "main" if cfg["releases"]["branching"] == "main+tags" else "develop"
+	"""``integration-branch`` when the table names none: ``main`` under ``main+tags`` and
+	``main+release``, else ``develop``."""
+	return "main" if cfg["releases"]["branching"].startswith("main+") else "develop"
 
 
 def derive(cfg: dict[str, Any], checkout: Checkout | None) -> None:
-	"""``site`` when the table names none: ``<app-name>.localhost``, from ``[project].name``."""
+	"""The bench overlay (spec §11), and ``site`` when the table names none:
+	``<app-name>.localhost``, from ``[project].name``."""
+	profile_bench = cfg.pop("bench", None)
+	if cfg.get("kind", "app") != "app" and checkout is not None:
+		table = pyproject.tool_frappe_nix(checkout.config) or {}
+		benches.apply_overlay(cfg, benches.overlay(profile_bench), table)
+		benches.scope(cfg)
+		if "integration-branch" not in table:
+			cfg["integration-branch"] = integration_default(cfg)
 	name = pyproject.project_name(checkout.config) if checkout is not None else None
 	if "site" not in cfg and name:
 		cfg["site"] = f"{name.replace('_', '-')}.localhost"

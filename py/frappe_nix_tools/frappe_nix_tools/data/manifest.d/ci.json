@@ -4,6 +4,7 @@
 		{
 			"path": ".github/workflows/ci.yml",
 			"template": ".github/workflows/ci.yml.j2",
+			"when": "kind != 'bench-app'",
 			"strategy": "whole",
 			"module": "ci",
 			"uses": [
@@ -18,7 +19,7 @@
 			"template": ".github/workflows/pr-policy.yml.j2",
 			"strategy": "whole",
 			"module": "ci",
-			"when": "modules.commits",
+			"when": "kind != 'bench-app' and modules.commits",
 			"uses": [
 				"ci.runs-on"
 			],
@@ -29,7 +30,7 @@
 			"template": ".github/workflows/release.yml.j2",
 			"strategy": "whole",
 			"module": "ci",
-			"when": "modules.releases",
+			"when": "kind == 'app' and modules.releases",
 			"uses": [
 				"ci.schedules.release",
 				"ci.runs-on",
@@ -44,7 +45,7 @@
 			"template": ".github/workflows/deps.yml.j2",
 			"strategy": "whole",
 			"module": "ci",
-			"when": "modules.dependabot",
+			"when": "kind != 'bench-app' and modules.dependabot",
 			"uses": [
 				"dependabot.auto-merge",
 				"dependabot.auto-merge-policy",
@@ -73,7 +74,7 @@
 			"template": ".github/workflows/nightly.yml.j2",
 			"strategy": "whole",
 			"module": "ci",
-			"when": "cfg.ci.nightly",
+			"when": "kind == 'app' and cfg.ci.nightly",
 			"uses": [
 				"ci.nightly",
 				"ci.schedules.nightly",
@@ -120,7 +121,7 @@
 			"template": ".github/zizmor.yml.j2",
 			"strategy": "whole",
 			"module": "workflow-lint",
-			"when": "discover.github_workflows or modules.ci or modules['pilot-assets'] or modules.dependabot",
+			"when": "kind != 'bench-app' and (discover.github_workflows or modules.ci or modules['pilot-assets'] or modules.dependabot)",
 			"header": "yaml",
 			"uses": [
 				"dependabot.cooldown-days",

@@ -74,12 +74,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # A bench keeps flake.lock and tools/ at its root, above its in-tree app (spec §11).
+      - name: Where flake.lock and tools/ are
+        run: |
+          root="$PWD"
+          if [ ! -f flake.lock ] && [ -f ../../flake.lock ]; then root="$(cd ../.. && pwd)"; fi
+          echo "LOCK_ROOT=$root" >> "$GITHUB_ENV"
+
       - id: files
         name: Which shared files are live
         run: |
           set -euo pipefail
           echo "node=$([ -f package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "tools=$([ -f tools/pyproject.toml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "tools=$([ -f "$LOCK_ROOT/tools/pyproject.toml" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - if: steps.files.outputs.node == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -235,15 +242,15 @@ jobs:
           # Saving the cache uploads it to GitHub; from a self-hosted runner that
           # is slow (100+ MB) and outlasts the job, so only hosted runners save it.
           enable-cache: ${{ runner.environment == 'github-hosted' }}
-          cache-dependency-glob: ${{ inputs.app-root }}/tools/uv.lock
+          cache-dependency-glob: ${{ env.LOCK_ROOT }}/tools/uv.lock
           tool-dir: ${{ runner.temp }}/uv-tool-dir
           tool-bin-dir: ${{ runner.temp }}/uv-tool-bin-dir
 
       - if: steps.files.outputs.tools == 'true'
         run: |
           set -euo pipefail
-          uv lock --check --project tools
-          uv sync --frozen --project tools
+          uv lock --check --project "$LOCK_ROOT/tools"
+          uv sync --frozen --project "$LOCK_ROOT/tools"
 
       - name: Install frappe-nix-tools at the frappe-nix revision flake.lock pins
         env:
@@ -259,7 +266,7 @@ jobs:
             echo "FRAPPE_NIX_ALLOW_SKEW=1" >> "$GITHUB_ENV"      # self-test only (spec §3.7)
             echo "FRAPPE_NIX_EXPECT_REV=" >> "$GITHUB_ENV"
           else
-            node="$(jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked' flake.lock)"
+            node="$(jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked' "$LOCK_ROOT/flake.lock")"
             rev="$(jq -r .rev <<<"$node")"
             src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"   # the frappe-nix repository the app locks, or a fork
             uv tool install --python 3.14 "frappe-nix-tools @ git+https://github.com/${src}@${rev}#subdirectory=py/frappe_nix_tools"

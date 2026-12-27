@@ -71,6 +71,8 @@
   # and is replaced by the flake-input equivalent rather than left to fail
   # obscurely, or worse, succeed into a tree the next refresh deletes.
   appMode ? false,
+  # Whether this app, or bench, is on the app standards: a [tool.frappe-nix] table.
+  optedIn ? false,
   # App mode: where the generated-but-committed lock files live, relative to
   # the repo root. Only used in messages.
   lockDir ? "nix",
@@ -308,6 +310,7 @@ let
       restore
       offlineMigrate
       appMode
+      optedIn
       lockDir
       atBench
       atRepo

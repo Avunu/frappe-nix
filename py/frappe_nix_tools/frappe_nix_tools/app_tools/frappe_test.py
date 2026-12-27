@@ -54,6 +54,8 @@ from typing import Any
 
 from frappe_nix_tools.app_tools import devshell, no_sudo
 from frappe_nix_tools.app_tools.devshell import Compose, Stop, call, capture, ok, say, warn
+from frappe_nix_tools.common import benches, config
+from frappe_nix_tools.common.report import FrappeNixError
 
 USAGE = """\
 Usage: frappe-test [--app APP] [--site SITE] [--reuse-site | --recreate-site] [--keep-up | --down] [--ci]
@@ -67,7 +69,8 @@ the stages the app's configuration turns on ([tool.frappe-nix] and its profile; 
 the Nix linters and the shell checks among them), a JUnit report and the step summary.
 
   --app APP          the app under test (default: the app this repository is)
-  --site SITE        the site (default: $FRAPPE_SITE)
+  --site SITE        the site (default: $FRAPPE_SITE; in a bench on the app standards,
+                     <bench>-test.localhost, never the bench's own)
   --reuse-site       keep an existing site instead of recreating it
   --recreate-site    recreate an existing site: DROPS ITS DATABASE and resets
                      Administrator's password to $FRAPPE_NIX_TEST_ADMIN_PASSWORD (admin).
@@ -428,6 +431,8 @@ class Run:
 		self.site = site
 		self.py = str(bench / "env" / "bin" / "python")
 		self.pyproject = str(repo / "pyproject.toml")
+		# Where tools/ and the flake are: the app's own root, or its bench's (spec §11).
+		self.top = benches.owner(repo) or repo
 		self.compose = Compose.from_env()
 		self.stages: dict[str, str] = {}
 		self.env_failed = False
@@ -870,7 +875,7 @@ class Run:
 		if not on:
 			self.stages["ty"] = "skipped"
 			return
-		if not (self.repo / "tools" / "pyproject.toml").is_file():
+		if not (self.top / "tools" / "pyproject.toml").is_file():
 			say("::warning::frappe-test: no tools/pyproject.toml, so no ty (frappe-init --sync renders it)")
 			self.stages["ty"] = "skipped"
 			return
@@ -880,7 +885,7 @@ class Run:
 			"run",
 			"--frozen",
 			"--project",
-			"tools",
+			os.path.relpath(self.top / "tools", self.repo),
 			"ty",
 			"check",
 			"--python",
@@ -899,6 +904,10 @@ class Run:
 			self.stages["nix-lint"] = "skipped"
 			return
 		self.group("nix-lint")
+		if self.top != self.repo:
+			self.stages["nix-lint"] = self.bench_nix_lint()
+			self.endgroup()
+			return
 		_, listed = capture(["git", "ls-files", "nix/*.nix"], cwd=self.repo)
 		nix_files = [f for f in listed.split("\n") if f]
 		results = [
@@ -910,6 +919,20 @@ class Run:
 		]
 		self.stages["nix-lint"] = "ok" if all(rc == 0 for rc in results) else "failed"
 		self.endgroup()
+
+	def bench_nix_lint(self) -> str:
+		"""Stage 8 in a bench: every .nix file it tracks, by name, as the directory also holds its
+		submodules'."""
+		_, listed = capture(["git", "ls-files", "*.nix"], cwd=self.top)
+		files = [f for f in listed.split("\n") if f]
+		if not files:
+			return "ok"
+		results = [
+			call(["nixfmt", "--check", *files], cwd=self.top),
+			*(call(["statix", "check", f], cwd=self.top) for f in files),
+			call(["deadnix", "--fail", "--", *files], cwd=self.top),
+		]
+		return "ok" if all(rc == 0 for rc in results) else "failed"
 
 	# ── 8b. shell checks ────────────────────────────────────────────────────
 	def snapshot(self) -> str:
@@ -1056,6 +1079,9 @@ def main(argv: list[str]) -> int:
 		return ENVIRONMENT
 	repo = Path(os.path.realpath(devenv_root))
 	bench = Path(bench_root)
+	# A bench on the standards (spec §11): the app is its in-tree one, and the site is one of the
+	# tests' own, never the bench's.
+	of_bench = benches.is_bench(repo)
 
 	if args.down:
 		compose = Compose.from_env()
@@ -1064,6 +1090,16 @@ def main(argv: list[str]) -> int:
 			return ENVIRONMENT
 		return compose.stop()
 
+	test_site = os.environ.get("FRAPPE_SITE", "")
+	if of_bench:
+		try:
+			inside = benches.app_root(repo)
+			test_site = config.resolve(inside / "pyproject.toml").cfg["site"]
+		except FrappeNixError as e:
+			warn(f"frappe-test: {e}")
+			return ENVIRONMENT
+		repo = inside
+
 	out = Path(args.out or repo / ".dev-dist" / "test")
 	out.mkdir(parents=True, exist_ok=True)
 	out = Path(os.path.realpath(out))
@@ -1071,14 +1107,21 @@ def main(argv: list[str]) -> int:
 	if junit:
 		junit = os.path.realpath(junit)
 
-	app = args.app or find_app(bench, repo)
+	app = args.app or (repo.name if of_bench else find_app(bench, repo))
 	if not app:
 		return usage_error("cannot tell which app this is; pass --app")
-	site = args.site if args.site is not None else os.environ.get("FRAPPE_SITE", "")
+	site = args.site if args.site is not None else test_site
 	if not site:
 		return usage_error("no site: set FRAPPE_SITE or pass --site")
 	if args.reuse and args.recreate:
 		return usage_error("--reuse-site and --recreate-site exclude each other")
+	if of_bench and not args.reuse and site == os.environ.get("FRAPPE_SITE"):
+		# --ci recreates the site without asking, and this one is the bench's: a restored copy of
+		# production, as a rule.
+		return usage_error(
+			f"{site} is the bench's own site, and a test run drops its site's database: leave --site out to"
+			f" test on {test_site}, or pass --reuse-site"
+		)
 
 	# Stage 2 recreates the site with `bench new-site --force`, which drops its
 	# database, and the default site is the dev shell's own. In CI that is the

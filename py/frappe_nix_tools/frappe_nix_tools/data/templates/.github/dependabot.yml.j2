@@ -17,8 +17,12 @@
 {% set docs_cooldown_exclude = cfg["docs-site"]["cooldown-exclude-actions"] if modules["docs-site"] else [] %}
 {% set docs_packages = cfg["docs-site"]["package-names"] if modules["docs-site"] else [] %}
 {% set pilot_patterns = ["frappe/pilot*"] if modules["pilot-assets"] else [] %}
+{% set hook_dirs = ["/"] if kind != "bench" or modules.hygiene else [] %}
+{% if kind == "bench" and discover.bench.remote_hooks %}
+{% set hook_dirs = hook_dirs + ["/" ~ app_root] %}
+{% endif %}
 {% set test_utils = modules["test-utils"] and cfg["test-utils"].hooks %}
-{% set remote_hooks = precommit_live and (modules.hygiene or modules.ssort or test_utils) %}
+{% set remote_hooks = precommit_live and (kind == "bench" or modules.hygiene or modules.ssort or test_utils) %}
 {% macro cadence(name) %}{{ overrides[name] if name in overrides else cfg.dependabot.cadence }}{% endmacro %}
 {# dependabot.ignore's entries for one managed entry: its ecosystem's, then its directory's.
    The lists are block sequences, which oxfmt keeps at any length. #}
@@ -120,11 +124,11 @@ updates:
       prefix-development: chore(deps)
     labels: [dependencies]
 {{ ignore("npm", "/" ~ d) }}    groups:
-      {{ d }}-production:
+      {{ d | replace("/", "-") }}-production:
         dependency-type: production
         patterns: ["*"]
         update-types: [minor, patch]
-      {{ d }}-development:
+      {{ d | replace("/", "-") }}-development:
         dependency-type: development
         patterns: ["*"]
         update-types: [minor, patch]
@@ -171,8 +175,9 @@ updates:
         update-types: [minor, patch]
 {% endif %}
 {% if eco["pre-commit"] and remote_hooks %}
+{% for dir in hook_dirs %}
   - package-ecosystem: pre-commit
-    directory: /
+    directory: {{ dir }}
     target-branch: {{ target }}
 {{ schedule("pre-commit") }}    cooldown:
       default-days: {{ cooldown }}
@@ -180,14 +185,15 @@ updates:
       prefix: fix
       include: scope
     labels: [dependencies]
-{{ ignore("pre-commit", "/") }}    groups:
+{{ ignore("pre-commit", dir) }}    groups:
       hooks:
         patterns: ["*"]
-{% if test_utils %}
+{% if test_utils or (kind == "bench" and dir != "/" and discover.bench.test_utils) %}
         exclude-patterns: ["*agritheory/test_utils*"]
       test-utils:
         patterns: ["*agritheory/test_utils*"]
 {% endif %}
+{% endfor %}
 {% endif %}
 {% if eco.nix %}
   - package-ecosystem: nix

@@ -1,5 +1,6 @@
 # `frappe-test`: the app's tests the way CI runs them (docs/app-standards/spec.md
-# §5.1). App mode only: it tests the app this repository is. A dev-shell command
+# §5.1). It tests the app this repository is, or a bench's in-tree one (§11), so it is
+# there in app mode and in a bench on the app standards. A dev-shell command
 # for every app-mode user: in an app without [tool.frappe-nix] it reads no
 # configuration and `--ci` runs the recommended profile's stages.
 #
@@ -19,6 +20,7 @@
   base,
   coreRev,
   appMode,
+  optedIn ? false,
   ...
 }:
 let
@@ -43,7 +45,7 @@ let
     '';
   };
 in
-lib.optionalAttrs appMode {
+lib.optionalAttrs (appMode || optedIn) {
   frappe-test = {
     exec = ''exec ${lib.getExe frappeTest} "$@"'';
     description = "Run the app's tests the way CI does: coverage scoped to the app, the testmap, the composition check (--ci: the stages the app's configuration turns on).";

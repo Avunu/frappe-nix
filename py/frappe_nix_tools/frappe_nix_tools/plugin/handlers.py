@@ -58,6 +58,9 @@ def _package(plan: Plan) -> dict | None:
 
 def version(plan: Plan) -> str:
 	"""The version sync writes wherever it writes one (``engine.effective_version``)."""
+	inside = plan.checkout.extra.get("app")
+	if inside is not None:  # a bench's version is its in-tree app's
+		return engine.effective_version(inside, inside.name, engine.load_package(inside))
 	return engine.effective_version(plan.root, plan.checkout.name, _package(plan))
 
 
@@ -70,6 +73,21 @@ class TsconfigHandler(WholeHandler):
 		return None
 
 
+#: At a bench's root, beside its own list: what the standards' tools leave there.
+BENCH_IGNORES = """# The app standards: pinned trees and reports, and tool caches.
+/.dev-dist/
+.ruff_cache/
+"""
+#: In a bench's in-tree app: a bench ignores these names in every app, and here they are source.
+UNIGNORES = """# The bench ignores these in every app; in this one they are source.
+!/{app}/public/*
+!/{app}/**/logs/*
+!/{app}/**/private/*
+!/{app}/**/patches.txt
+
+"""
+
+
 class GitignoreHandler(BlocksHandler):
 	name = "gitignore"
 
@@ -77,6 +95,10 @@ class GitignoreHandler(BlocksHandler):
 		self, plan: Plan, entry: Entry, path: str, current: str | None, templates: Path | None
 	) -> list[Item]:
 		body = data_path("templates/gitignore.block").read_text()
+		if plan.ctx.kind == "bench":
+			body = BENCH_IGNORES
+		elif plan.ctx.kind == "bench-app":
+			body = UNIGNORES.format(app=plan.ctx.app) + body
 		extra = plan.ctx.get("claude_code", {}).get("gitignore", "")
 		if extra:
 			# The core's claude-code lines, after a blank line, at the end of the block.
@@ -181,7 +203,8 @@ class PackageJsonHandler(BaseHandler):
 			raise ConfigError(f"{path} is not a JSON object")
 		if doc is None and not ctx.package_json_live:
 			return []
-		seed_manifest = engine.read(plan.root, ".release-please-manifest.json") is None
+		released = plan.root.parent.parent if ctx.kind == "bench-app" else plan.root
+		seed_manifest = engine.read(released, ".release-please-manifest.json") is None
 		merged = package_json.merge(doc, ctx, version=version(plan) if seed_manifest else None)
 		plan.notices += merged.warnings
 		if merged.doc == doc:

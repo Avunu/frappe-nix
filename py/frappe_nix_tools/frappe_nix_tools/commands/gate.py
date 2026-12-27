@@ -33,6 +33,7 @@ lint
   ci-lint        ``yarn -s ci:lint`` when ``package.json`` has that script
 typecheck
   frappe-path    ``FRAPPE_PATH`` = ``frappe-nix pin-path frappe`` (kept when already set), passed on;
+                 in a bench, its submodule ``apps/frappe``;
                  ``--writable`` with ``frappe-node-modules``, as the store path is read-only
   frappe-node-modules  [typescript, ``frappe-node-modules = true``] ``yarn --cwd $FRAPPE_PATH install``;
                  a read-only ``FRAPPE_PATH`` is first copied to ``.dev-dist/frappe-path/``,
@@ -48,6 +49,9 @@ typecheck
   audit-consumer [typescript] ``frappe-types audit-consumer``: ``--strict`` with
                  ``typescript.audit-consumer``, else advisory when the subcommand exists
   ci-typecheck   ``yarn -s ci:typecheck`` when present
+In a bench (spec §11) the gate runs in the in-tree app, ``apps/<app>``: the first four lint steps
+cover the bench's root as well.
+
 marketplace
   listing        [listing] ``EIO_BACKEND=posix frappe-nix listing check``
 
@@ -74,7 +78,7 @@ from pathlib import Path
 
 import yaml
 
-from frappe_nix_tools.common import data_path, repo, workflow_pins
+from frappe_nix_tools.common import benches, config, data_path, repo, workflow_pins
 from frappe_nix_tools.common.appgates import AppConfig
 from frappe_nix_tools.common.appgates import load as load_app
 from frappe_nix_tools.common.pins import copy_tree, pin_path
@@ -110,6 +114,12 @@ class Gate:
 	@property
 	def root(self) -> Path:
 		return self.app.root
+
+	@property
+	def repo_root(self) -> Path:
+		"""Where ``flake.lock``, ``tools/`` and ``.github/`` are: the app's own root, or its bench's
+		(spec §11)."""
+		return benches.owner(self.root) or self.root
 
 	def run(self, *cmd: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> int:
 		"""Run ``cmd`` with its output passed through; its exit status."""
@@ -300,6 +310,10 @@ def reusable_pins(paths: list[Path], root: Path, release_tag_workflows: list[str
 
 def lint(g: Gate) -> None:
 	root, tracked = g.root, set(repo.ls_files(g.root))
+	# In a bench, .github/ and tools/ are at its root, under its own table.
+	top = g.repo_root
+	shared = tracked if top == root else set(repo.ls_files(top))
+	settings = g.app.resolved if top == root else config.resolve(top / "pyproject.toml")
 
 	def sync_check() -> tuple[str, str]:
 		args = ["sync", "--check", "--format", "github" if g.fmt == "github" else "text"]
@@ -309,23 +323,23 @@ def lint(g: Gate) -> None:
 
 	g.step("sync-check", "ci", sync_check)
 
-	if not g.on("dependabot"):
+	if not settings.modules.get("dependabot"):
 		g.skip("dependabot-cooldown", "dependabot", "module dependabot is off")
-	elif ".github/dependabot.yml" not in tracked:
+	elif ".github/dependabot.yml" not in shared:
 		g.skip("dependabot-cooldown", "dependabot", ".github/dependabot.yml is not tracked")
 	else:
-		g.step("dependabot-cooldown", "dependabot", lambda: cooldowns(root / ".github" / "dependabot.yml"))
+		g.step("dependabot-cooldown", "dependabot", lambda: cooldowns(top / ".github" / "dependabot.yml"))
 
 	workflows = [
-		root / f
-		for f in sorted(tracked)
+		top / f
+		for f in sorted(shared)
 		if f.startswith(".github/workflows/") and f.endswith((".yml", ".yaml"))
 	]
-	tag_workflows = g.cfg("workflow-lint.release-tag-workflows", []) or []
-	g.step("reusable-pins", "ci", lambda: reusable_pins(workflows, root, tag_workflows))
+	tag_workflows = settings.cfg.get("workflow-lint", {}).get("release-tag-workflows") or []
+	g.step("reusable-pins", "ci", lambda: reusable_pins(workflows, top, tag_workflows))
 
-	has_tools = (root / "tools" / "pyproject.toml").is_file()
-	if ".pre-commit-config.yaml" not in tracked:
+	has_tools = (top / "tools" / "pyproject.toml").is_file()
+	if ".pre-commit-config.yaml" not in shared:
 		g.skip("prek", "", ".pre-commit-config.yaml is not live")
 	elif not has_tools:
 		g.skip("prek", "", "tools/pyproject.toml is not live")
@@ -333,7 +347,10 @@ def lint(g: Gate) -> None:
 		g.step(
 			"prek",
 			"",
-			lambda: ok(g.run(*tools_cmd(root, "prek"), "run", "--all-files", "--show-diff-on-failure")),
+			# From a bench's root, prek runs its hooks and then its in-tree app's.
+			lambda: ok(
+				g.run(*tools_cmd(top, "prek"), "run", "--all-files", "--show-diff-on-failure", cwd=top)
+			),
 		)
 
 	hooks = [h for h in CUSTOMIZATION_HOOKS if h in (g.cfg("test-utils.hooks") or [])]
@@ -353,7 +370,7 @@ def lint(g: Gate) -> None:
 				h
 				for h in hooks
 				if g.run(
-					*tools_cmd(root, "prek"),
+					*tools_cmd(top, "prek"),
 					"run",
 					"--hook-stage",
 					"manual",
@@ -374,7 +391,7 @@ def lint(g: Gate) -> None:
 
 		def semgrep() -> tuple[str, str]:
 			app = g.app.app
-			semgrep_cmd = tools_cmd(root, "semgrep") if has_tools else ["semgrep"]
+			semgrep_cmd = tools_cmd(top, "semgrep") if has_tools else ["semgrep"]
 			scan = [*semgrep_cmd, "scan", "--error", "--metrics=off"]
 			failed = []
 			if g.cfg("semgrep.frappe-rules", True):
@@ -446,6 +463,9 @@ def typecheck(g: Gate) -> None:
 		if have and Path(have).is_dir():
 			return "ok", "FRAPPE_PATH from the environment"
 		# The store path is read-only: frappe-node-modules installs into the tree.
+		if g.repo_root != root:
+			g.env["FRAPPE_PATH"] = str(benches.checkout_submodule(g.repo_root, "frappe"))
+			return "ok", "the bench's submodule"
 		lock = repo.find_up("flake.lock", root).resolve()
 		g.env["FRAPPE_PATH"] = str(pin_path("frappe", lock, writable=node_modules))
 		return "ok", ""

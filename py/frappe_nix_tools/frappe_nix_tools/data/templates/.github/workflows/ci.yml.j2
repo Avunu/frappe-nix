@@ -46,6 +46,9 @@ jobs:
     uses: {{ uses("app-" ~ gate ~ ".yml") }}
     with:
       app: {{ app }}
+{% if app_root %}
+      app-root: {{ app_root }}
+{% endif %}
       integration-branch: {{ branches.integration }}
 {% if cfg.ci["runs-on"] is defined %}
       runs-on: {{ cfg.ci["runs-on"] | yaml_json }}
@@ -69,3 +72,34 @@ jobs:
       FETCH_TOKEN: {% raw %}${{ secrets.FRAPPE_NIX_FETCH_TOKEN }}{% endraw %}
 
 {% endfor %}
+{% if kind == "bench" and modules.releases %}
+  # The release is this workflow's last job, not one of its own: a private repository on GitHub
+  # Free has no required checks, so only `needs` keeps a red commit from being released.
+  release:
+    needs: [{{ gates | reject("equalto", "pr-policy") | join(", ") }}]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/{{ branches.integration }}'
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+    uses: {{ uses("app-release.yml") }}
+    with:
+      app: {{ app }}
+      integration-branch: {{ branches.integration }}
+{% if cfg.ci["runs-on"] is defined %}
+      runs-on: {{ cfg.ci["runs-on"] | yaml_json }}
+{% endif %}
+      release-branch: "{{ branches.release or "" }}"
+{% if (frappe_nix.owner ~ "/" ~ frappe_nix.name) | lower != "avunu/frappe-nix" %}
+      frappe-nix-repo: {{ frappe_nix.owner }}/{{ frappe_nix.name }}
+{% endif %}
+    secrets:
+      FETCH_TOKEN: {% raw %}${{ secrets.FRAPPE_NIX_FETCH_TOKEN }}{% endraw %}
+
+{% if cfg.ci["github-app"] is defined %}
+{% set gh_app = cfg.ci["github-app"] %}
+      APP_ID: {{ "${{ vars." ~ gh_app["app-id"] ~ " || secrets." ~ gh_app["app-id"] ~ " }}" }}
+      APP_PRIVATE_KEY: {{ "${{ secrets." ~ gh_app["private-key"] ~ " }}" }}
+{% endif %}
+{% endif %}

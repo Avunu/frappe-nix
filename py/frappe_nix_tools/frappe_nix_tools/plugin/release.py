@@ -8,6 +8,8 @@ release branch takes only ``<tag-prefix><major>.*`` tags (``ci fast-forward``).
 ``develop+version``: pull requests go to ``develop``; release-please tags on it, and
 ``ci fast-forward`` moves ``version-<frappe-major>`` to each tag. ``main+tags``: pull
 requests go to ``main``, release-please tags there, and no branch follows the tags.
+``main+release``, a bench's: as ``main+tags``, and ``ci fast-forward`` moves ``release``, which
+production deploys from, to each tag.
 """
 
 import re
@@ -17,6 +19,9 @@ from typing import Any
 
 from standards_core.common.report import ConfigError
 from standards_core.product import Branching, Facts, Level
+
+from frappe_nix_tools.common import benches
+from frappe_nix_tools.common.appgates import RELEASE
 
 _SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 _BANG = re.compile(r"^[a-z]+(\([^)]*\))?!:")
@@ -98,6 +103,15 @@ BRANCHING = MappingProxyType(
 			release_branch=lambda cfg, facts: "",
 			tags=True,
 		),
+		"main+release": Branching(
+			name="main+release",
+			flow="tags",
+			integration=lambda cfg: "main",
+			release_branch=lambda cfg, facts: RELEASE,
+			release_pattern=f"refs/heads/{RELEASE}",
+			release_label=RELEASE,
+			tags=True,
+		),
 	}
 )
 
@@ -114,7 +128,9 @@ def pr_checks(pr: Any) -> list[str]:
 	old = os.environ.get("GITHUB_HEAD_REF")
 	os.environ["GITHUB_HEAD_REF"] = pr.head_ref
 	try:
-		return [f"compat: {v}" for v in compat.violations(pr.root)]
+		# A bench's version is its in-tree app's, which has the rules (spec §11).
+		root = benches.app_root(pr.root) if benches.is_bench(pr.root) else pr.root
+		return [f"compat: {v}" for v in compat.violations(root)]
 	finally:
 		if old is None:
 			os.environ.pop("GITHUB_HEAD_REF", None)

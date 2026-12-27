@@ -36,7 +36,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from frappe_nix_tools.common import data_path, flakelock, known_apps, repo
+from frappe_nix_tools.common import benches, data_path, flakelock, known_apps, repo
 from frappe_nix_tools.common.report import CLEAN, DRIFT, ConfigError, EnvError
 from frappe_nix_tools.scaffold import blocks, context, discover, engine, globs, hooks, package_json, ranges
 from frappe_nix_tools.scaffold import manifest as packaged
@@ -171,7 +171,9 @@ def violations(root: Path) -> list[str]:
 				out.append(
 					f"C5 {app.name}/__init__.py: only comments may sit outside the version block: {line.strip()}"
 				)
-		manifest_text = engine.read(root, ".release-please-manifest.json")
+		# In a bench the manifest is at its root: the bench's version is this app's (spec §11).
+		bench = benches.owner(root)
+		manifest_text = engine.read(bench or root, ".release-please-manifest.json")
 		manifest = None
 		if manifest_text:
 			doc = json.loads(manifest_text)
@@ -199,6 +201,11 @@ def violations(root: Path) -> list[str]:
 				ref = (found[1].get("original") or {}).get("ref") if found else None
 				if found and ref != want:
 					out.append(f"C3 flake.lock: {name} follows {ref!r}, not {want!r}")
+		if (bench := benches.owner(root)) is not None:
+			subs = benches.submodules(bench)
+			for name, want in [("frappe", branch), *((s["name"], s["branch"]) for s in siblings)]:
+				if name in subs and subs[name].branch and subs[name].branch != want:
+					out.append(f"C3 .gitmodules: apps/{name} follows {subs[name].branch!r}, not {want!r}")
 		# C4
 		out += [
 			f"C4 pyproject.toml: {p}"

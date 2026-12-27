@@ -324,13 +324,19 @@ def release_please_config(ctx: Any) -> dict:
 	sha = releases.get("bootstrap-sha")
 	if sha:
 		out["bootstrap-sha"] = sha
-	extra = [{"type": "generic", "path": f"{ctx.app}/__init__.py"}]
+	extra: list[dict[str, str]] = [{"type": "generic", "path": f"{ctx.app}/__init__.py"}]
+	if ctx.kind == "bench":
+		# One version for the bench: its in-tree app's, in the two files that hold it.
+		extra = [
+			{"type": "generic", "path": f"{ctx.app_root}/{ctx.app}/__init__.py"},
+			{"type": "json", "path": f"{ctx.app_root}/package.json", "jsonpath": "$.version"},
+		]
 	if ctx.modules.get("readme") and releases.get("branching") == "main+tags":
 		# The README installation line names the released tag (§2.19).
 		extra.append({"type": "generic", "path": "README.md"})
 	out["packages"] = {
 		".": {
-			"release-type": "node",
+			"release-type": "simple" if ctx.kind == "bench" else "node",
 			"package-name": ctx.app_hyphen,
 			"changelog-path": "CHANGELOG.md",
 			"extra-files": extra,

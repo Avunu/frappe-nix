@@ -40,7 +40,7 @@
 # The shell and the tools thus never differ silently on whether an app opted in.
 {
   pkgs,
-  # The app's pyproject.toml (a path), or null: not opted in.
+  # The app's pyproject.toml, or a bench's (a path), or null: not opted in.
   pyproject ? null,
   # For frappe-nix-tools' rich (lib/standards/outputs.nix) and frappe-init's
   # first clone of an app (lib/init.nix).

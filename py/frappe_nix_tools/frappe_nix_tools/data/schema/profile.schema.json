@@ -31,6 +31,10 @@
       "minLength": 1,
       "description": "A PEP 440 specifier against frappe_nix_tools.__version__ (\u00a76.4)."
     },
+    "bench": {
+      "type": "object",
+      "description": "Values for a bench and its in-tree app only (§11), over the rest of the profile and under the repository's table: module tables, validated as the profile's own."
+    },
     "org": {
       "$ref": "#/$defs/org"
     },
@@ -1258,6 +1262,7 @@
           "branching": {
             "enum": [
               "develop+version",
+              "main+release",
               "main+tags"
             ],
             "default": "develop+version"

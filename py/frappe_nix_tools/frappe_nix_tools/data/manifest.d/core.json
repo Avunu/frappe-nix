@@ -21,6 +21,7 @@
 		{
 			"path": "flake.nix",
 			"template": "flake.nix.j2",
+			"when": "kind == 'app'",
 			"strategy": "whole",
 			"module": "dev-shell",
 			"uses": [
@@ -36,6 +37,7 @@
 		{
 			"path": ".envrc",
 			"template": "envrc.j2",
+			"when": "kind == 'app'",
 			"strategy": "whole",
 			"module": "dev-shell",
 			"header": "shell",
@@ -85,6 +87,7 @@
 		{
 			"path": "committed.toml",
 			"template": "committed.toml.j2",
+			"when": "kind != 'bench-app'",
 			"strategy": "whole",
 			"module": "commits",
 			"uses": ["commits.allowed-types", "commits.subject-length", "releases.version-scheme"],
@@ -112,7 +115,7 @@
 				"tests",
 				"test-utils"
 			],
-			"when": "tools_deps",
+			"when": "kind != 'bench-app' and tools_deps",
 			"header": "toml"
 		},
 		{
@@ -136,7 +139,7 @@
 				"tests",
 				"test-utils"
 			],
-			"when": "tools_deps",
+			"when": "kind != 'bench-app' and tools_deps",
 			"handler": "tools-uv-lock",
 			"command": "uv lock --project tools",
 			"relock_when": ["tools/pyproject.toml"]
@@ -159,7 +162,13 @@
 			],
 			"handler": "pyproject"
 		},
-		{ "path": "{{ app }}/__init__.py", "strategy": "blocks", "module": "releases", "handler": "init-py" },
+		{
+			"path": "{{ app }}/__init__.py",
+			"strategy": "blocks",
+			"module": "releases",
+			"when": "kind != 'bench'",
+			"handler": "init-py"
+		},
 		{
 			"path": "package.json",
 			"strategy": "json-merge",
@@ -334,6 +343,7 @@
 		{
 			"path": "release-please-config.json",
 			"template": "release-please-config.json.j2",
+			"when": "kind != 'bench-app'",
 			"strategy": "whole",
 			"module": "releases",
 			"uses": ["releases.tool", "releases.tag-prefix", "releases.bootstrap-sha", "releases.branching"],
@@ -341,6 +351,7 @@
 		},
 		{
 			"path": ".release-please-manifest.json",
+			"when": "kind != 'bench-app'",
 			"strategy": "seed",
 			"module": "releases",
 			"handler": "release-please-manifest"
@@ -348,6 +359,7 @@
 		{
 			"path": ".git-blame-ignore-revs",
 			"template": "git-blame-ignore-revs.j2",
+			"when": "kind != 'bench-app'",
 			"strategy": "seed",
 			"module": "hygiene",
 			"handler": "blame-ignore-revs"

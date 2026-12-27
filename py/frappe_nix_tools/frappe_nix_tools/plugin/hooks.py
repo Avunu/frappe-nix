@@ -1,5 +1,6 @@
 """The checkout, context and plan hooks (``Product.hooks``): a Frappe app as the core sees it."""
 
+import dataclasses
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -10,22 +11,44 @@ from standards_core.common.report import ConfigError
 from standards_core.scaffold.context import NS, Checkout
 from standards_core.scaffold.engine import Item, Plan
 
-from frappe_nix_tools.common import pyproject, repo
+from frappe_nix_tools.common import appgates, benches, pyproject, repo
 from frappe_nix_tools.scaffold import configs, context, discover, engine, hooks
+
+
+def load_bench(root: Path) -> Checkout:
+	"""The bench at ``root``: its name, and its tracked files less its in-tree app's, which are
+	that app's own checkout. ``extra["app"]`` is that app's directory."""
+	doc = pyproject.load(root / "pyproject.toml")
+	name = (pyproject.project_name(doc) or root.name).replace("-", "_").lower()
+	inside = benches.app_root(root)
+	prefix = f"apps/{inside.name}/"
+	tracked = [p for p in repo.ls_files(root) if not p.startswith(prefix)]
+	return Checkout(root=root, name=name, config=doc, tracked=tracked, extra={"app": inside})
 
 
 def load_checkout(root: Path) -> Checkout:
 	"""The app at ``root``: its work tree's root, named by ``[project].name`` (which must name a
-	package with ``hooks.py``), with the literal values of that ``hooks.py`` as ``extra``."""
+	package with ``hooks.py``), with the literal values of that ``hooks.py`` as ``extra``.
+
+	A bench's in-tree app comes with the bench's table under its own; a bench is
+	``load_bench``'s (spec §11)."""
 	root = Path(root).resolve()
+	if benches.is_bench(root):
+		return load_bench(root)
 	name = repo.app_name(root)
-	doc = pyproject.load(root / "pyproject.toml")
+	doc = benches.effective(pyproject.load(root / "pyproject.toml"), root)
 	values = hooks.read(root / name / "hooks.py")
 	return Checkout(root=root, name=name, config=doc, tracked=repo.ls_files(root), extra={"hooks": values})
 
 
 def app(checkout: Checkout) -> context.App:
-	"""frappe-nix-tools' ``App`` for a core checkout."""
+	"""frappe-nix-tools' ``App`` for a core checkout: a bench's is its in-tree app, less
+	``required_apps``, as the siblings that resolve them are in that app's own table."""
+	if "app" in checkout.extra:
+		inside = engine.load_app(checkout.extra["app"])
+		return dataclasses.replace(
+			inside, hooks={k: v for k, v in inside.hooks.items() if k != "required_apps"}
+		)
 	values = dict(checkout.extra.get("hooks", {}))
 	return context.App(checkout.root, checkout.name, checkout.config, values, list(checkout.tracked))
 
@@ -35,7 +58,29 @@ CORE_FACTS = ("gitmodules", "github_workflows")
 
 
 def facts(checkout: Checkout, cfg: Mapping[str, Any], modules: Mapping[str, bool]) -> dict[str, Any]:
-	"""``discover.facts`` without the listing, which the context has as ``listing``."""
+	"""``discover.facts`` without the listing, which the context has as ``listing``.
+
+	A bench's are its in-tree app's, with the app's directory as the frontend Dependabot
+	watches, and the app's gates and tools (``bench``), which its CI and ``tools/`` hold."""
+	if "app" in checkout.extra:
+		inside = checkout.extra["app"]
+		found = appgates.load(inside)
+		path = f"apps/{inside.name}"
+		out = facts(load_checkout(inside), found.cfg, found.modules)
+		frontends = [f"{path}/{d}" for d in out["nested_frontends"]]
+		inner = context.app_globals(engine.load_app(inside), found.resolved, out, {})
+		if inner["package_json_live"]:
+			frontends.insert(0, path)
+		out |= {"nested_frontends": frontends, "docs_site": False}
+		test_utils = found.modules["test-utils"] and found.cfg["test-utils"]["hooks"]
+		out["bench"] = {
+			"app_root": path,
+			"gates": found.gates,
+			"tools": context.tools_deps(found.modules, True),
+			"test_utils": bool(test_utils),
+			"remote_hooks": bool(found.modules["hygiene"] or found.modules["ssort"] or test_utils),
+		}
+		return out
 	out = discover.facts(checkout.root, checkout.name, dict(cfg), list(checkout.tracked), dict(modules))
 	for key in ("listing", *CORE_FACTS):
 		out.pop(key, None)
@@ -43,14 +88,16 @@ def facts(checkout: Checkout, cfg: Mapping[str, Any], modules: Mapping[str, bool
 
 
 def gates(modules: Mapping[str, bool], cfg: Mapping[str, Any], found: Mapping[str, Any]) -> list[str]:
+	if "bench" in found:
+		# The app's, less its pull request rules: those are the repository's.
+		own = [g for g in context.gates(dict(modules), dict(cfg), dict(found)) if g == "pr-policy"]
+		return own + [g for g in found["bench"]["gates"] if g != "pr-policy"] if modules.get("ci") else []
 	return context.gates(dict(modules), dict(cfg), dict(found))
 
 
 def release_branch(cfg: Mapping[str, Any], modules: Mapping[str, bool], found: Mapping[str, Any]) -> str:
-	"""``version-<major>`` under develop+version, else none."""
-	if modules.get("releases") and cfg["releases"]["branching"] == "develop+version":
-		return f"version-{int(cfg['frappe-major'])}"
-	return ""
+	"""``version-<major>`` under develop+version, ``release`` under main+release, else none."""
+	return appgates.release_branch(cfg, modules)
 
 
 def check_frappe_version(checkout: Checkout, version: str | None) -> None:
@@ -74,6 +121,18 @@ def template_globals(checkout: Checkout, resolved: Resolved, base: NS) -> dict[s
 	# flags: a --frappe-version the table contradicts is refused here.
 	check_frappe_version(checkout, base["options"].get("frappe_version"))
 	context.python_for(int(resolved.cfg["frappe-major"]))
+	if "app" in checkout.extra:
+		out = context.app_globals(app(checkout), resolved, dict(base["discover"]), {})
+		live = any(resolved.modules.get(m) for m in ("hygiene", "workflow-lint", "shell-lint", "commits"))
+		tools = {*base["discover"]["bench"]["tools"], *context.tools_deps(resolved.modules, live)}
+		return out | {
+			"app_hyphen": checkout.hyphen,
+			"app_root": base["discover"]["bench"]["app_root"],
+			"precommit_live": live,
+			"tools_deps": sorted(tools),
+			# The app's package.json is not at the bench's root.
+			"package_json_live": False,
+		}
 	listing = discover._listing(checkout.root, set(checkout.tracked))
 	return context.app_globals(app(checkout), resolved, dict(base["discover"]), listing)
 
@@ -90,12 +149,22 @@ def url_placeholders(ctx: NS) -> tuple[tuple[str, str], ...]:
 def preflight(checkout: Checkout, resolved: Resolved) -> None:
 	"""The configuration errors no schema catches (exit 2): a ``typescript.exclude`` over
 	source, and the inline preset with what needs frappe-types."""
+	if "app" in checkout.extra:
+		return  # the in-tree app's own checks, when its plan is built
 	a = app(checkout)
 	engine.check_excludes(a, resolved.cfg)
 	engine.check_preset(a, resolved.cfg, resolved.modules)
 
 
 def notices(plan: Plan) -> list[str]:
+	if plan.ctx.kind != "app":
+		# The core reads a checkout's past from its own root; a bench's table and lock are its
+		# in-tree app's past too. This hook runs before any file is planned.
+		from frappe_nix_tools.plugin import bench
+
+		bench.set_history(plan)
+	if "app" in plan.checkout.extra:
+		return []
 	return engine.dependabot_ignore_notices(app(plan.checkout), plan.ctx)
 
 
