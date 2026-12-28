@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.5.0](https://github.com/Avunu/frappe-nix/compare/v3.4.0...v3.5.0) (2026-12-28)
+
+
+### Features
+
+* **standards:** put a bench and its in-tree app on the app standards ([#429](https://github.com/Avunu/frappe-nix/issues/429)) ([c8c005e](https://github.com/Avunu/frappe-nix/commit/c8c005e73a31844d33a0db7135192124c37454fb))
+
+
+### Bug Fixes
+
+* **app-tools:** stop the bench's flow server at the end of a CI job ([#433](https://github.com/Avunu/frappe-nix/issues/433)) ([5a58a8a](https://github.com/Avunu/frappe-nix/commit/5a58a8a0518015df8bfcaab9f662f943cd342c83))
+* **deps:** bump the github-actions group with 2 updates ([#431](https://github.com/Avunu/frappe-nix/issues/431)) ([a13e117](https://github.com/Avunu/frappe-nix/commit/a13e11783e715e875da29827a117e2fa05dac9d3))
+* **tooling:** build frappe-nix-tools with flit_core 4 ([#434](https://github.com/Avunu/frappe-nix/issues/434)) ([3fcd554](https://github.com/Avunu/frappe-nix/commit/3fcd554904a3f93a282df06f2ae16651083cbdc9))
+
 ## [3.4.0](https://github.com/Avunu/frappe-nix/compare/v3.3.1...v3.4.0) (2026-12-26)
 
 
