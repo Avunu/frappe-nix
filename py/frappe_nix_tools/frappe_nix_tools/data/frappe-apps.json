@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-21",
+ "generated": "2026-12-28",
  "sources": [
   "github.com/frappe/marketplace",
   "github.com/frappe"
@@ -134,6 +134,33 @@
    "branches": []
   },
   {
+   "name": "arabybot",
+   "repo": "arabybot/frappe-arabybot",
+   "title": "ArabyBot",
+   "description": "Send WhatsApp templates from any document: invoices with their PDF, orders, payments and reminders",
+   "category": "Integrations",
+   "categories": [
+    "Integrations",
+    "Communication"
+   ],
+   "stars": 0,
+   "website": "https://arabybot.com/integrations/erpnext",
+   "documentation": "https://github.com/arabybot/frappe-arabybot/blob/main/README.md",
+   "logo": "https://arabybot.com/assets/img/play-icon-512.png",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.0.0",
+     "branch": "main",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "main",
+   "branches": []
+  },
+  {
    "name": "atlas",
    "repo": "frappe/atlas",
    "title": "Atlas",
@@ -149,6 +176,27 @@
    "logo": "https://raw.githubusercontent.com/frappe/atlas/develop/.github/assets/logo.svg",
    "listed": true,
    "releases": [
+    {
+     "version": "1.5.0",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.16",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
+    {
+     "version": "1.4.15",
+     "branch": "hotfix",
+     "frappe_core": ">=17.0.0-dev,<18.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    },
     {
      "version": "1.4.14",
      "branch": "hotfix",
@@ -686,6 +734,15 @@
    "listed": true,
    "releases": [
     {
+     "version": "2.0.0-beta.12",
+     "branch": "develop",
+     "frappe_core": ">=16.0.0,<18.0.0",
+     "dependencies": {
+      "bwh_payments": ">=0.0.1,<1.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "2.0.0-beta.4",
      "branch": "develop",
      "frappe_core": ">=16.0.0,<18.0.0",
@@ -962,6 +1019,26 @@
    "logo": "https://raw.githubusercontent.com/bwhtech/commera/develop/commera/public/images/commera.svg",
    "listed": true,
    "releases": [
+    {
+     "version": "16.0.0-rc.5",
+     "branch": "version-16",
+     "frappe_core": ">=16.68.0,<18.0.0",
+     "dependencies": {
+      "erpnext": ">=16.55.0,<18.0.0",
+      "builder": ">=1.0.0-dev,<2.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "16.0.0-rc.4",
+     "branch": "version-16",
+     "frappe_core": ">=16.68.0,<18.0.0",
+     "dependencies": {
+      "erpnext": ">=16.55.0,<18.0.0",
+      "builder": ">=1.0.0.dev0,<2.0.0"
+     },
+     "channel": "stable"
+    },
     {
      "version": "16.0.0-rc.1",
      "branch": "version-16",
@@ -1699,6 +1776,13 @@
      "frappe_core": ">=17.0.0-dev,<18.0.0",
      "dependencies": {},
      "channel": "nightly"
+    },
+    {
+     "version": "16.64.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.60.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
     },
     {
      "version": "16.64.0",
@@ -2447,6 +2531,35 @@
    ]
   },
   {
+   "name": "filemoor",
+   "repo": "UnifyXperts/FileMoor",
+   "title": "FileMoor",
+   "description": "Keep the files of Frappe and ERPNext in your own S3 bucket, with private files kept private",
+   "category": "Integrations",
+   "categories": [
+    "Integrations",
+    "Utilities"
+   ],
+   "stars": 0,
+   "website": "https://github.com/UnifyXperts/FileMoor",
+   "documentation": "https://github.com/UnifyXperts/FileMoor/wiki",
+   "logo": "https://raw.githubusercontent.com/UnifyXperts/FileMoor/version-16/filemoor/public/images/logo.svg",
+   "listed": true,
+   "releases": [
+    {
+     "version": "1.0.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "develop",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "fintheme_and_sounds",
    "repo": "Darwin-DJR-Finstein/Fintheme-and-sounds",
    "title": "Fintheme and Sounds",
@@ -2691,7 +2804,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 2664,
+   "stars": 2672,
    "website": "https://frappe.github.io/frappe_docker/",
    "documentation": "",
    "logo": "",
@@ -3767,6 +3880,15 @@
      "channel": "nightly"
     },
     {
+     "version": "16.4.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.68.0,<17.0.0",
+     "dependencies": {
+      "telephony": ">=0.0.1,<1.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "16.3.0",
      "branch": "version-16",
      "frappe_core": ">=16.0.0,<17.0.0",
@@ -4064,6 +4186,38 @@
    "default_branch": "develop",
    "branches": [
     "version-16"
+   ]
+  },
+  {
+   "name": "indiamart_erpnext_integration",
+   "repo": "ashish-greycube/indiamart_erpnext_integration",
+   "title": "Indiamart ERPNext Integration",
+   "description": "Automatically pull purchase inquires from indiamart and create leads in ERPNext",
+   "category": "Integrations",
+   "categories": [
+    "Integrations"
+   ],
+   "stars": 0,
+   "website": "https://greycube.in",
+   "documentation": "https://greycube.in/frappe-marketplace-indiamart-erpnext-crm-lead-integration",
+   "logo": "https://cloud.frappe.io/files/indiamart_greycube_in.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "0.14.0",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "main",
+   "branches": [
+    "version-16",
+    "version-15",
+    "version-14"
    ]
   },
   {
@@ -4808,7 +4962,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 28,
+   "stars": 29,
    "website": "",
    "documentation": "",
    "logo": "",
@@ -5289,6 +5443,36 @@
    ]
   },
   {
+   "name": "petpooja",
+   "repo": "ashish-greycube/petpooja",
+   "title": "Petpooja",
+   "description": "GreyCube.in app that integrates PetPooja POS with ERPNext, converting PetPooja orders from POS, Zomato, and Swiggy into Sales Invoices",
+   "category": "Integrations",
+   "categories": [
+    "Integrations"
+   ],
+   "stars": 0,
+   "website": "https://greycube.in",
+   "documentation": "https://greycube.in/blog/integration/pos-to-erp-connecting-the-dots-with-pet-pooja-and-erpnext",
+   "logo": "https://cloud.frappe.io/files/petpooja_greycube_in.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "0.0.1",
+     "branch": "version-16",
+     "frappe_core": ">=15.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=15.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16"
+   ]
+  },
+  {
    "name": "pinelabs_fin",
    "repo": "Bharathiraja-V/pinelabs_fin",
    "title": "Pinelabs Fin",
@@ -5396,6 +5580,35 @@
    ],
    "default_branch": "master",
    "branches": []
+  },
+  {
+   "name": "presence",
+   "repo": "iamimmanuelraj/presence",
+   "title": "Presence",
+   "description": "Hide chosen users from the live viewer list and view history, by user, DocType and schedule.",
+   "category": "Utilities",
+   "categories": [
+    "Privacy",
+    "Utility"
+   ],
+   "stars": 0,
+   "website": "https://github.com/iamimmanuelraj/presence",
+   "documentation": "https://github.com/iamimmanuelraj/presence#readme",
+   "logo": "https://raw.githubusercontent.com/iamimmanuelraj/presence/version-16/presence/public/images/presence-logo.png",
+   "listed": true,
+   "releases": [
+    {
+     "version": "16.0.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {},
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "develop",
+   "branches": [
+    "version-16"
+   ]
   },
   {
    "name": "productivity_next",
@@ -5810,6 +6023,33 @@
    "listed": true,
    "releases": [
     {
+     "version": "2.0.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "2.0.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "1.1.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "1.0.5",
      "branch": "version-16",
      "frappe_core": ">=16.0.0,<17.0.0",
@@ -6163,16 +6403,48 @@
    "branches": []
   },
   {
+   "name": "tally_migration",
+   "repo": "ashish-greycube/tally_migration",
+   "title": "Tally Migration",
+   "description": "App helps to migrate from Tally to ERPNext",
+   "category": "Integrations",
+   "categories": [
+    "Integrations",
+    "Extension"
+   ],
+   "stars": 0,
+   "website": "https://greycube.in",
+   "documentation": "https://greycube.in/blog/Upgrade/seamless-migration-from-tally-prime-to-erpnext-with-one-click-automation",
+   "logo": "https://cloud.frappe.io/files/tally_greycube_in.webp",
+   "listed": true,
+   "releases": [
+    {
+     "version": "0.0.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    }
+   ],
+   "default_branch": "version-16",
+   "branches": [
+    "version-16",
+    "version-15"
+   ]
+  },
+  {
    "name": "taxjar_integration",
    "repo": "frappe/taxjar_integration",
    "title": "Taxjar Integration",
-   "description": "",
+   "description": "Manage US sales tax lifecycle from tax computation to return filing.",
    "category": "",
    "categories": [
     "Official"
    ],
-   "stars": 9,
-   "website": "",
+   "stars": 10,
+   "website": "https://regional.frappe.io/usa/sales-tax",
    "documentation": "",
    "logo": "",
    "listed": false,
@@ -6324,6 +6596,33 @@
    "listed": true,
    "releases": [
     {
+     "version": "2.1.1",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "2.1.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
+     "version": "2.0.0",
+     "branch": "version-16",
+     "frappe_core": ">=16.0.0,<17.0.0",
+     "dependencies": {
+      "erpnext": ">=16.0.0,<17.0.0"
+     },
+     "channel": "stable"
+    },
+    {
      "version": "1.0.0",
      "branch": "version-16",
      "frappe_core": ">=16.0.0,<17.0.0",
@@ -6462,7 +6761,7 @@
    "categories": [
     "Official"
    ],
-   "stars": 222,
+   "stars": 225,
    "website": "",
    "documentation": "",
    "logo": "",
