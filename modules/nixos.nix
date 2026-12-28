@@ -128,6 +128,8 @@ let
     pkgs.libffi
     pkgs.file.out
     cfg.database.package.client
+    # WeasyPrint opens libgobject itself, before Pango.
+    pkgs.glib
     pkgs.cairo
     pkgs.pango
     pkgs.gdk-pixbuf

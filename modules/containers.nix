@@ -76,6 +76,8 @@
           pkgs.libffi
           pkgs.file.out
           cfg.mariadb.package.client
+          # WeasyPrint opens libgobject itself, before Pango.
+          pkgs.glib
           pkgs.cairo
           pkgs.pango
           pkgs.gdk-pixbuf
