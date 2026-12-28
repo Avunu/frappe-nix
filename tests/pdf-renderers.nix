@@ -56,7 +56,7 @@ let
   # <siteDir>/probe-<engine>.err with what went wrong.
   probe = pkgs.writeScriptBin "frappe-runtime" ''
     #!${probePython}/bin/python3
-    import asyncio, base64, json, os, signal, subprocess, sys, threading, time, traceback
+    import asyncio, base64, ctypes, json, os, signal, subprocess, sys, threading, time, traceback
 
     import pdfkit
     import websockets
@@ -190,6 +190,17 @@ let
         return pdfkit.from_string(HTML, options=options, verbose=True)
 
 
+    # WeasyPrint, a dependency of Frappe and of print apps, dlopens these by name as it is
+    # imported (weasyprint/text/ffi.py), so the unit's LD_LIBRARY_PATH has to have each.
+    # nixpkgs' own weasyprint names store paths instead, and would pass without it.
+    for name in ("gobject-2.0", "pango-1.0", "harfbuzz", "harfbuzz-subset", "fontconfig", "pangoft2-1.0"):
+        major = 1 if name == "fontconfig" else 0
+        try:
+            ctypes.CDLL(f"lib{name}.so.{major}")
+        except OSError as e:
+            with open(os.path.join(SITE_DIR, "probe-weasyprint.err"), "a") as f:
+                f.write(f"{e}\n")
+
     # Each engine on its own, so one failing does not hide the other.
     for engine, render_pdf in (("chromium", chromium), ("wkhtmltopdf", wkhtmltopdf)):
         out = os.path.join(SITE_DIR, f"probe-{engine}")
@@ -284,6 +295,10 @@ in
           # Arial, through fontconfig's alias for it.
           fonts = machine.succeed(f"pdffonts {base}.pdf")
           assert "LiberationSans" in fonts, f"{engine}: {fonts}"
+
+      # The libraries WeasyPrint opens, looked for before either PDF was made.
+      missing = machine.succeed("cat ${siteDir}/probe-weasyprint.err 2>/dev/null || true")
+      assert missing == "", f"WeasyPrint could not load: {missing}"
 
       journal = machine.succeed("journalctl -u frappe-${siteName}.service -o cat")
       assert "Chromium up in" in journal, journal
