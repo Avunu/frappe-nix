@@ -9,6 +9,9 @@ import io
 import json
 import os
 import shutil
+import signal
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -805,6 +808,55 @@ class TestDevshell(unittest.TestCase):
 		# Still answering after SETTLE: down failed.
 		with mock.patch("time.monotonic", side_effect=[0, 1, 10]):
 			self.assertEqual(run(1, [True])[0], 1)
+
+	def test_stop_flow_server(self) -> None:
+		"""Both ways down stop the bench's flow server on GitHub Actions; not at a
+		desk, and never a process that is not this bench's."""
+		tmp = Path(tempfile.mkdtemp()).resolve()
+		self.addCleanup(shutil.rmtree, tmp)
+		runtime = tmp / "flow-server"
+		runtime.mkdir()
+
+		def server(sock: Path, body: str = "pass") -> subprocess.Popen:
+			code = f"import signal, time; {body}; print('up', flush=True); time.sleep(60)"
+			proc = subprocess.Popen([sys.executable, "-c", code, "--uds", str(sock)], stdout=subprocess.PIPE)
+			self.addCleanup(proc.wait)
+			self.addCleanup(proc.kill)
+			assert proc.stdout is not None
+			self.addCleanup(proc.stdout.close)
+			proc.stdout.readline()
+			(runtime / "daemon.pid").write_text(str(proc.pid))
+			return proc
+
+		env = {"FRAPPE_BENCH_ROOT": str(tmp), "GITHUB_ACTIONS": "true"}
+		with mock.patch.dict(os.environ, env), mock.patch.object(devshell, "call", return_value=0):
+			for down in (devshell.Compose.down, devshell.Compose.stop):
+				proc = server(runtime / "flow.sock")
+				down(devshell.Compose("/run/pc.sock"))
+				self.assertEqual(proc.wait(timeout=5), -signal.SIGTERM)
+
+			# One that ignores SIGTERM is killed.
+			proc = server(runtime / "flow.sock", "signal.signal(signal.SIGTERM, signal.SIG_IGN)")
+			devshell.stop_flow_server(grace=0.3)
+			self.assertEqual(proc.wait(timeout=5), -signal.SIGKILL)
+
+			# A stale pid file, whose pid is another process now.
+			proc = server(tmp / "another-bench" / "flow.sock")
+			devshell.stop_flow_server()
+			self.assertIsNone(proc.poll())
+
+			proc = server(runtime / "flow.sock")
+			with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
+				devshell.stop_flow_server()
+			self.assertIsNone(proc.poll())
+
+			for text in ("", "0", "-1"):
+				(runtime / "daemon.pid").write_text(text)
+				with mock.patch("os.kill") as kill:
+					devshell.stop_flow_server()
+				kill.assert_not_called()
+			(runtime / "daemon.pid").unlink()
+			devshell.stop_flow_server()
 
 
 class TestAdminPassword(unittest.TestCase):

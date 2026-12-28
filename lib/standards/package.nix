@@ -35,6 +35,7 @@
   pyyaml,
   click,
   unittestCheckHook,
+  ps,
   git,
   checkRich ? true,
   coreRev ? null,
@@ -74,6 +75,7 @@ buildPythonPackage {
   nativeCheckInputs = [
     unittestCheckHook
     git
+    ps # test_app_tools: devshell.stop_flow_server
   ];
   unittestFlags = [
     "-s"
