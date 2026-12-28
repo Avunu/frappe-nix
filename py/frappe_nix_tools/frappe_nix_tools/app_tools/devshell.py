@@ -11,6 +11,7 @@ with exit 130 (running the caller's cleanup on the way, as a bash EXIT trap did)
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -213,6 +214,44 @@ def ports_file() -> Path | None:
 	return Path(path) if path else None
 
 
+def stop_flow_server(grace: float = 5) -> None:
+	"""On GitHub Actions, stop the bench's flow server.
+
+	Frappe (from 16.60) starts it when a site is installed or migrated, detached
+	and with an environment of its own. So process-compose does not know it, and
+	the runner, which finds a job's leftovers by a variable in their environment,
+	does not either: on a self-hosted runner each one stayed until a reboot.
+
+	Only there: at a desk nothing but a migrate would start it again. Frappe's own
+	`bench flow-server stop` needs a site and Redis, which are gone by now, so this
+	reads its pid file, and signals that pid only while it is this bench's server."""
+	bench = os.environ.get("FRAPPE_BENCH_ROOT", "")
+	if not bench or not os.environ.get("GITHUB_ACTIONS"):
+		return
+	runtime = Path(bench).resolve() / "flow-server"
+	try:
+		pid = int((runtime / "daemon.pid").read_text())
+	except (OSError, ValueError):
+		return
+	if pid <= 1:
+		return
+
+	def running() -> bool:
+		rc, args = capture_quiet(["ps", "-ww", "-p", str(pid), "-o", "args="])
+		return rc == 0 and str(runtime / "flow.sock") in args
+
+	for sig in (signal.SIGTERM, signal.SIGKILL):
+		if not running():
+			return
+		try:
+			os.kill(pid, sig)
+		except OSError:
+			return
+		deadline = time.monotonic() + grace
+		while running() and time.monotonic() < deadline:
+			time.sleep(0.1)
+
+
 class Compose:
 	"""The dev shell's process-compose, over its socket (which may be unset)."""
 
@@ -232,6 +271,7 @@ class Compose:
 
 	def down(self) -> None:
 		call(self.cmd("down"), quiet=True)
+		stop_flow_server()
 
 	def stop(self, settle: float = 30) -> int:
 		"""`process-compose down`, its exit status, for a caller that reports it.
@@ -244,6 +284,7 @@ class Compose:
 		SETTLE seconds after it is taken as stopped (0)."""
 		was_up = self.up()
 		rc = call(self.cmd("down"))
+		stop_flow_server()
 		if rc == 0 or not was_up:
 			return rc
 		deadline = time.monotonic() + settle
