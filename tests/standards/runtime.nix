@@ -339,6 +339,12 @@ let
       && !(lib.hasInfix "FRAPPE_NIX_PORT_OFFSET=<n>" benchUpPreamble)
       && lib.hasInfix "--hint 'Pick other ports for this bench: change ports.offset (or ports.base) in flake.nix.'" benchUpPreamble
     ) "bench mode accepts ports.strict = false, or its refusal names FRAPPE_NIX_PORT_OFFSET";
+    # CI mode does loosen bench mode, unless the ports are fixed: in TCP mode, or by the option.
+    assert lib.assertMsg (
+      lib.hasInfix "FRAPPE_NIX_CI" benchUpPreamble
+      && lib.hasInfix "FRAPPE_NIX_CI" benchShell.processes.frappe-ports.exec
+      && !(lib.hasInfix "FRAPPE_NIX_CI" tcpShell.process.manager.before)
+    ) "bench mode's ports do not move in CI mode, or TCP mode's do";
     # FRAPPE_NIX_STRICT_PORTS=0 never loosens bench mode; it does app mode's.
     assert lib.assertMsg (
       lib.hasInfix "0 | false | no) : ;;" benchUpPreamble

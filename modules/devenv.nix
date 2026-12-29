@@ -963,8 +963,9 @@ in
                 Unset, it is strict in bench mode, whose web port is written into
                 the committed sites/common_site_config.json, and moves in app
                 mode, whose bench is generated (docs/app-standards/spec.md §5.12).
-                `ports.base` is never moved while this is unset. Bench mode
-                cannot be set false: its committed `webserver_port` and
+                In CI mode (`FRAPPE_NIX_CI=1`) bench mode moves too, because the
+                checkout is thrown away. `ports.base` is never moved while this is
+                unset. Bench mode cannot be set false: its committed `webserver_port` and
                 `socketio_port` have to be the port nginx is on.
 
                 `FRAPPE_NIX_STRICT_PORTS=1` makes any `devenv up` strict, and
@@ -3225,6 +3226,10 @@ in
                       cfg.ports.strict
                     else
                       !appMode;
+                  # Bench mode's own strictness keeps a committed file as it is, which
+                  # a CI job's checkout need not: there it moves, and frappe:config
+                  # writes the port it got.
+                  ciVariable = if sockets && cfg.ports.strict == null then "FRAPPE_NIX_CI" else null;
                   # Read when `devenv up` runs: 1 makes any bench strict; 0 lets
                   # an app-mode bench move (bench mode moves only through the
                   # option, spec §5.12).
@@ -4540,7 +4545,7 @@ in
                   # Compare before writing. The port is derived from `name`, so
                   # after the first run this is a no-op and the committed file stays
                   # clean; a diff later means the lease genuinely had to move
-                  # (app mode; bench mode always writes the preferred port).
+                  # (app mode, or CI; bench mode otherwise writes the preferred port).
                   if cmp -s "$tmp" "$config"; then
                     exit 0
                   fi
