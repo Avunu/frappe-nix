@@ -1,4 +1,4 @@
-"""The lock-manager step (``id: yarn-lock``) of app-lint, app-typecheck and app-deps, run as the
+"""The lock-manager step (``id: yarn-lock``) of app-lint, app-typecheck, app-deps and app-autofix, run as the
 job runs it, against the dev shell's rule (deps/node_modules.py install_command).
 
 The three workflows run one script, which names the manager the shell installs with and refuses
@@ -20,7 +20,7 @@ import yaml
 from frappe_nix_tools.deps import node_modules
 
 WORKFLOWS = Path(__file__).resolve().parents[3] / ".github" / "workflows"
-FILES = ("app-lint.yml", "app-typecheck.yml", "app-deps.yml")
+FILES = ("app-lint.yml", "app-typecheck.yml", "app-deps.yml", "app-autofix.yml")
 
 PNPM = "lockfileVersion: '9.0'\nimporters: {}\n"
 OTHER_PNPM = "lockfileVersion: '9.0'\n# bumped\n"

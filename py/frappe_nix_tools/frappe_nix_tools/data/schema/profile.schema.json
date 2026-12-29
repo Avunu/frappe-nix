@@ -1444,6 +1444,11 @@
             "default": "github",
             "description": "Other values are reserved."
           },
+          "autofix": {
+            "type": "boolean",
+            "default": false,
+            "description": "Push what the prek hooks rewrite to the pull request's branch (.github/workflows/autofix.yml, app-autofix.yml; docs: ci.md)."
+          },
           "nightly": {
             "type": "boolean",
             "default": true
