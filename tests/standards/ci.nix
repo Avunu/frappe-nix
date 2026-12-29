@@ -313,6 +313,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                     assert job["runs-on"] == "ubuntu-latest", (path, name, job["runs-on"])
                     holders.setdefault(os.path.basename(path), set()).add(name)
         assert holders == {
+            # nix-devops's pre-commit-autofix-push: checks a patch and pushes it.
+            "app-autofix.yml": {"push"},
             "app-deps.yml": {"relock-push", "auto-merge", "update-branches", "relock-upgrade-push"},
             "app-nightly.yml": {"shots-push"},
             "app-port.yml": {"port", "status"},
