@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.1](https://github.com/Avunu/frappe-nix/compare/v3.5.0...v3.5.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **nixos:** GLib for WeasyPrint, in the units and the images ([#435](https://github.com/Avunu/frappe-nix/issues/435)) ([24dc3dd](https://github.com/Avunu/frappe-nix/commit/24dc3ddd322dfb66d963e1256bafd1a5e4457490))
+
 ## [3.5.0](https://github.com/Avunu/frappe-nix/compare/v3.4.0...v3.5.0) (2026-12-28)
 
 
