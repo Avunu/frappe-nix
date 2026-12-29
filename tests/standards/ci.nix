@@ -166,6 +166,13 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         assert "^v[0-9]+" in steps[ff[0] - 1].get("run", ""), steps[ff[0] - 1]
         assert not any("ci fast-forward" in s.get("run", "") for s in steps), steps
 
+        # A gate skips a release branch, and never the branch the repo works on: one named
+        # version-16 had every gate, and with them its releases, skipped on each push.
+        for gate in ("lint", "typecheck", "test", "marketplace"):
+            doc, _ = load(f"app-{gate}.yml")
+            cond = doc["jobs"][gate]["if"]
+            assert cond == "''${{ !startsWith(github.ref, 'refs/heads/version-') || github.ref == format('refs/heads/{0}', inputs.integration-branch) }}", (gate, cond)
+
         doc, _ = load("app-deps.yml")
         plan = doc["jobs"]["relock-plan"]
         assert plan["permissions"] == {"contents": "read"}, plan["permissions"]

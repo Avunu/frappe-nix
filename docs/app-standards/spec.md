@@ -2021,7 +2021,7 @@ on:
 permissions: {}
 ```
 
-Every gate job carries `if: ${{ !startsWith(github.ref, 'refs/heads/version-') }}` (a no-op under `main+tags`).
+Every gate job carries `if: ${{ !startsWith(github.ref, 'refs/heads/version-') || github.ref == format('refs/heads/{0}', inputs.integration-branch) }}`: a release branch has no gates of its own, and an integration branch keeps them whatever its name is.
 
 **Package manager.** A script step and each `frappe-types` step run through the app's manager: `yarn -s <name>` for an app with a yarn lock, `pnpm -s run <name>` (`pnpm -s exec frappe-types`) for one whose lock is `pnpm-lock.yaml`. The step rows below give the yarn form. `FRAPPE_PATH` is installed with the manager its own lock names.
 

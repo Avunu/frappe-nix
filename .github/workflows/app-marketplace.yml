@@ -40,7 +40,8 @@ env:
 jobs:
   marketplace:
     name: marketplace
-    if: ${{ !startsWith(github.ref, 'refs/heads/version-') }}
+    # A version-* branch is a release branch, unless the repo works on it.
+    if: ${{ !startsWith(github.ref, 'refs/heads/version-') || github.ref == format('refs/heads/{0}', inputs.integration-branch) }}
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON(inputs.runs-on) }}
     timeout-minutes: 30
     permissions:
