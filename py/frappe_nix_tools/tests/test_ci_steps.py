@@ -240,19 +240,20 @@ class TestVerdict(FakeCase):
 				)
 				self.assertEqual(got, want)
 
-	def test_github_actions_always_review(self):
-		"""A bumped action runs next to the App's key: never merged without a person (§4.5)."""
+	def test_github_actions_review_under_the_table(self):
+		"""The decision table holds a bumped action for a person (§4.5); policy "all" merges it,
+		like every other review row (S44)."""
 		for name in ("actions/create-github-app-token", "astral-sh/setup-uv", "actions/checkout",
 					 "actions/download-artifact", "example/tool/.github/workflows/x.yml"):  # fmt: skip
 			for update in ("version-update:semver-patch", "version-update:semver-minor", ""):
-				for policy in ("decision-table", "all"):
+				for policy, want in (("decision-table", "review"), ("all", "auto")):
 					with self.subTest(name=name, update=update, policy=policy):
 						got = verdict.decide(
 							PRODUCT,
 							"github_actions", update_type=update, group="actions", dependency_names=name,
 							policy=policy,
 						)  # fmt: skip
-						self.assertEqual(got, "review")
+						self.assertEqual(got, want)
 
 	def test_docs_patterns_and_frappe_nix(self):
 		self.assertEqual(
@@ -296,16 +297,16 @@ class TestVerdict(FakeCase):
 
 	def test_other_actions_are_not_closed(self):
 		"""Only frappe-nix itself, or a path under it, is a frappe-nix pin; any other action is
-		review, like every github_actions bump, under either policy."""
+		review under the table, and merges under policy "all" (its checks are the gate)."""
 		for deps in ("actions/checkout, actions/setup-python", "Example/frappe-nix-extras/x.yml"):
-			for policy in ("decision-table", "all"):
+			for policy, want in (("decision-table", "review"), ("all", "auto")):
 				with self.subTest(deps=deps, policy=policy):
 					got = verdict.decide(
 						PRODUCT,
 						"github_actions", group="actions", dependency_names=deps,
 						engine_repo="Example/frappe-nix", policy=policy,
 					)  # fmt: skip
-					self.assertEqual(got, "review")
+					self.assertEqual(got, want)
 
 	def test_cli(self):
 		out = Path(tempfile.mkdtemp()) / "out"
@@ -318,8 +319,8 @@ class TestVerdict(FakeCase):
 		self.assertEqual(out.read_text(), "verdict=auto\n")
 
 	def test_policy_all_merges_every_review(self):
-		"""``dependabot.auto-merge-policy = "all"``: every review row auto-merges but github_actions;
-		relock and close stay."""
+		"""``dependabot.auto-merge-policy = "all"``: every review row auto-merges, github_actions
+		included; relock and close stay."""
 		for meta, table in METADATA:
 			with self.subTest(meta=meta):
 				got = verdict.decide(
@@ -331,8 +332,7 @@ class TestVerdict(FakeCase):
 					directory=meta["directory"],
 					policy="all",
 				)
-				held = meta["package-ecosystem"] == "github_actions"
-				self.assertEqual(got, "auto" if table == "review" and not held else table)
+				self.assertEqual(got, "auto" if table == "review" else table)
 		self.assertEqual(verdict.decide(PRODUCT, "cargo", dependency_names="x", policy="all"), "auto")
 		self.assertEqual(
 			verdict.decide(
@@ -340,7 +340,7 @@ class TestVerdict(FakeCase):
 				"github_actions", dependency_names="example/docs-tool", params={"docs-patterns": ["example/docs-tool*"]},
 				policy="all",
 			),
-			"review",
+			"auto",
 		)  # fmt: skip
 
 	def test_policy_all_never_merges_a_frappe_nix_pin(self):
