@@ -47,6 +47,8 @@ documentation = "https://example-board.docs.example.org/"
 apps_screen = false                        # true needs [apps_screen_entry] route and has_permission
 ```
 
+While `listing` is on, `[project].description` in `pyproject.toml` is the tagline: sync writes it, and `sync --check` reports drift when they differ. The README header, `package.json` and `hooks.py` already take the tagline, so the one-line description has one source.
+
 ## frappe-listing check
 
 `frappe-listing check` (the same as `frappe-nix listing check`) runs the registry's rules on the app in the current directory. CI's `ci / marketplace` job runs it with `--format github`; the JSON report lands in `.dev-dist/marketplace/report.json`.
