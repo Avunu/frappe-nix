@@ -29,12 +29,14 @@ LABELS = MappingProxyType(
 )
 
 # The §4.5 table: a github-actions PR that moves only frappe-nix pins closes (they move
-# through the release rollout), every other github-actions PR is reviewed (some workflow jobs
-# hold the GitHub App's key), and a nix bump waits for its relock unless it moves a rollout
-# input.
+# through the release rollout), a github-actions PR that moves a frappe-nix pin among other
+# actions stays for review under every policy, every other github-actions PR is reviewed under
+# the decision table and merges under policy "all" (its checks are the gate there), and a nix
+# bump waits for its relock unless it moves a rollout input.
 DECISION_TABLE = (
 	DecisionRule("github_actions", "close", names=("$engine",), every_name=True),
-	DecisionRule("github_actions", "review", sticky=True),
+	DecisionRule("github_actions", "review", names=("$engine",), sticky=True),
+	DecisionRule("github_actions", "review"),
 	DecisionRule("npm_and_yarn", "review", directories=("/docs-site",)),
 	DecisionRule("npm_and_yarn", "auto", update="minor-patch"),
 	DecisionRule("uv", "auto", update="minor-patch"),
