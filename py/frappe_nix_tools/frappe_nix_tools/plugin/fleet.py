@@ -63,6 +63,22 @@ def documentation_url(t: Target) -> str:
 	return t.entry.get("documentation", "")
 
 
+def description(t: Target) -> str:
+	"""``{description}``: the listing's tagline when ``listing`` is on, else the fleet entry's
+	``description``, else nothing (the repository's About text is then left as it is)."""
+	if t.modules.get("listing") and t.root is not None:
+		path = t.root / "marketplace" / "listing.toml"
+		if path.is_file():
+			try:
+				doc = tomllib.loads(path.read_text())
+			except (OSError, tomllib.TOMLDecodeError):
+				doc = {}
+			tagline = doc.get("tagline")
+			if isinstance(tagline, str) and tagline:
+				return tagline
+	return t.entry.get("description", "")
+
+
 # --- repo doctor -----------------------------------------------------------------------
 
 

@@ -2663,6 +2663,7 @@ Both need the user (Q2).
     "squash_merge_commit_message": "COMMIT_MESSAGES",
     "has_wiki": false,                                   // these two only with repo-policy.manage-features
     "has_projects": false,
+    "description": "{description}",
     "homepage": "{documentation}",
     "security_and_analysis": {
       "secret_scanning": { "status": "enabled" },
@@ -2681,6 +2682,7 @@ Both need the user (Q2).
 ```
 
 - `{documentation}` is the listing's `documentation` URL when `listing` is on, else the fleet entry's `documentation`, else the field is left unchanged.
+- `{description}` is the listing's `tagline` when `listing` is on, else the fleet entry's `description`, else the About text is left unchanged (`repo apply` sets it, and the A3 audit compares it).
 - `security_and_analysis` follows `repo-policy.secret-scanning` (true in both built-in profiles); `labels` lists only the labels of enabled modules (`screenshots` needs `screenshots`; the other two need `dependabot`).
 - `can_approve_pull_request_reviews: true` is required so `GITHUB_TOKEN` can open PRs (release-please, relock-upgrade, shots). With `ci.github-app` the App opens them instead and this setting is no longer needed for them; the App must be installed on the repository, and its ID and private key readable by Actions (and, for `deps.yml`, by Dependabot).
 - The keys marked in comments are parameters (§8.2), with the values shown as their defaults: `repo-policy.merge-methods`, `repo-policy.delete-branch-on-merge` (true), `repo-policy.manage-default-branch` (true; false leaves `default_branch` alone) and `repo-policy.manage-features` (true; false leaves `has_wiki` and `has_projects` alone). The comments are not part of the JSON file.
@@ -3095,7 +3097,7 @@ It needs `gh` authenticated with `repo` scope, and admin on the target. It never
 A repo whose resolved `repo-policy.enable` is false is skipped with a notice (exit 0 for it), so the tool never applies policy an app or its profile didn't opt into. When `branches.integration` doesn't exist on the remote, the settings step would point `default_branch` at nothing: with `--rename-default-branch` it first runs `POST /repos/{r}/branches/<default>/rename` with `new_name=<integration>` (GitHub retargets open PRs and redirects the old name); without it, that repo fails with the command to run. `--policy-dir <dir>` reads settings and rulesets from a local directory (P applies its own `repo-policy/` this way, §1.3); `--self` is shorthand for frappe-nix's `repo-policy/self/`.
 
 1. Read `repo-policy/repo-settings.json` and `repo-policy/rulesets/*.json`, or the org profile's overrides of them (§8.1), and the fleet entry when `--all`. With `--self`, it reads `repo-policy/self/*` and targets frappe-nix's own repository; with `--policy-dir`, that directory.
-2. `PATCH /repos/{r}` with the settings, after substituting `{integration_branch}` and `{documentation}`.
+2. `PATCH /repos/{r}` with the settings, after substituting `{integration_branch}`, `{documentation}` and `{description}`.
 3. `PUT /repos/{r}/actions/permissions/workflow`.
 4. `PUT vulnerability-alerts`, and `PUT automated-security-fixes`.
 5. Create or update each label.

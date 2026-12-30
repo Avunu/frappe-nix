@@ -35,7 +35,7 @@ jobs:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","nixos"]') }}
     timeout-minutes: 10
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@b4074c9fe327f8cc6024a35f87de6a25e7338e43 # v1.28.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@40ba74e45baae81c4a7ac3de811fe737519527b0 # v1.29.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
