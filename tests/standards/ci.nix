@@ -398,8 +398,9 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # 4b0ed17 (1.25.0) differs from bb1decd in both only by actions/create-github-app-token
         # v3.4.0 to v3.5.0 (acaece7, that tag's commit), read at 4b0ed17. b4074c9 (1.28.0)
         # leaves both byte-identical to 4b0ed17's, and neither uses an action under
-        # .github/actions, read at b4074c9.
-        HOSTED_PINS = {"b4074c9fe327f8cc6024a35f87de6a25e7338e43"}
+        # .github/actions, read at b4074c9. 40ba74e (1.29.0) leaves both byte-identical to
+        # b4074c9's, and no file under .github/actions changed, read at 40ba74e.
+        HOSTED_PINS = {"40ba74e45baae81c4a7ac3de811fe737519527b0"}
 
         # Ports: a fork's merged pull request starts no job that holds the key, and what a
         # port's checks finishing starts reads the default branch, never the port.
