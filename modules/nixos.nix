@@ -587,8 +587,8 @@ let
   # nix-devops's migrate flow (lib.nixos.migrate.script;
   # docs/conventions.md, Migrate on deploy) with this module's steps:
   #
-  #   check      the build marker, then the uninstalled-site guard; exit 100
-  #              (nothing to do) for either
+  #   check      drop the cached asset map, then the build marker and the
+  #              uninstalled-site guard; exit 100 (nothing to do) for either
   #   dump       mysqldump | gzip, into a 0600 file in <siteDir>/snapshots (0700)
   #   verify     gzip's check and mysqldump's closing "-- Dump completed" line:
   #              a dump cut short is removed and stops the deploy before it
@@ -693,6 +693,19 @@ let
           fi
           echo ${say "interrupted rollback finished"}
         fi
+
+        # Every start, migrate or not: get_assets_json() keeps the map from
+        # bundle names to hashed file names in a shared Redis key with no TTL,
+        # and Redis outlives the build that filled it. Only `bench migrate`
+        # drops it, and the marker below says whether the site has migrated to
+        # this build, not whether this Redis has seen it: one started from an
+        # older dump (a host the site ran on weeks ago, a restored backup) has
+        # every page ask for files the build does not have. The next page reads
+        # the map from the build again. Not a reason to stop the site.
+        timeout 20 ${pyEnv}/bin/python -c '
+        import os, redis
+        redis.from_url(os.environ["FRAPPE_REDIS_CACHE"], socket_connect_timeout=5, socket_timeout=5).delete("assets_json")
+        ' || echo "<4>"${say "warning: could not drop the cached asset map; if pages ask for missing files, run bench clear-cache."} >&2
 
         if [ "$(cat "${marker}" 2>/dev/null || true)" = "${pkg}" ]; then
           echo ${say "build unchanged since last successful migrate; skipping."}

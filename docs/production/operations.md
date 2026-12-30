@@ -58,7 +58,7 @@ nix flake update bench
 sudo nixos-rebuild switch --flake .#<HOST_NAME>
 ```
 
-Whenever a new build is deployed, the `frappe-migrate-<SITE>` oneshot runs `bench migrate` for each site. It re-runs only when the build actually changes. The last migrated build's store path is recorded in `<siteDir>/.frappe-migrate-build`, and re-migration is skipped when it is unchanged.
+Whenever a new build is deployed, the `frappe-migrate-<SITE>` oneshot runs `bench migrate` for each site. It re-runs only when the build actually changes. The last migrated build's store path is recorded in `<siteDir>/.frappe-migrate-build`, and re-migration is skipped when it is unchanged. Either way, the unit first drops the cached map of asset file names (`assets_json`) from Redis, so a Redis started from an older dump cannot make pages ask for files this build does not have.
 
 A site whose database holds **no tables** has never been installed. It is a fresh deploy waiting on `bench new-site`, or a host that lost its local database state while the site directory, on shared storage, survived. `bench migrate` cannot run there. It dies on its first query, `Table '<db>.tabDefaultValue' doesn't exist`. Installing or restoring a site is an operational step, so the unit says what is missing and exits 0 rather than failing activation, because one uninstalled site must not block every other site's deploy, on every deploy. No build marker is recorded, so the first deploy after the restore migrates even if the build has not changed.
 

@@ -184,6 +184,8 @@ let
     paths = [
       fakeBench
       fakeGunicorn
+      # The check step drops a cache key with the bench's own redis client.
+      (pkgs.python3.withPackages (ps: [ ps.redis ]))
     ];
   };
   stubNode = pkgs.writeShellScriptBin "node" "exec sleep infinity";
@@ -231,6 +233,7 @@ in
     services.frappe-nix = {
       # Under the module's sandbox: hardening.enable defaults to true.
       enable = true;
+      redis.createLocally = true;
       package = stubBench;
       sites."${siteName}" = {
         enable = true;
@@ -347,6 +350,22 @@ in
     machine.wait_for_unit("${migrateUnit}")
     machine.succeed("test -e ${markerPath}")
     assert machine.succeed("jq -r .maintenance_mode ${cfgPath}").strip() == "0"
+
+    # A Redis that comes up with the asset map of another build (its dump is from
+    # when the site last ran on this host) loses it, though this build has been
+    # migrated to and there is nothing else to do. What else is cached stays.
+    redis = "${pkgs.redis}/bin/redis-cli -p 13000"
+    machine.succeed(f"{redis} set assets_json stale && {redis} set other kept")
+    machine.succeed("systemctl reset-failed ${migrateUnit}")
+    machine.succeed("systemctl restart ${migrateUnit}")
+    machine.succeed("journalctl -u ${migrateUnit} | grep -q 'build unchanged'")
+    assert machine.succeed(f"{redis} exists assets_json").strip() == "0"
+    assert machine.succeed(f"{redis} get other").strip() == "kept"
+    # And with no Redis to ask, it says so and the site still starts.
+    machine.succeed("systemctl stop redis-frappe.service")
+    machine.succeed("systemctl restart ${migrateUnit}")
+    machine.succeed("journalctl -u ${migrateUnit} -p warning | grep -q 'could not drop the cached asset map'")
+    machine.succeed("systemctl start redis-frappe.service")
 
     # A rollback killed partway (a deploy restarting the machine mid-restore)
     # leaves a partial database and its record behind. Stand one up: the
