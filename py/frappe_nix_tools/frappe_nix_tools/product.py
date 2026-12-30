@@ -267,6 +267,7 @@ PRODUCT = Product(
 		write_fixture=fixtures.write,
 		fleet_table=fleet.fleet_table,
 		documentation_url=fleet.documentation_url,
+		description=fleet.description,
 		doctor_rows=fleet.doctor_rows,
 		pr_checks=release.pr_checks,
 	),

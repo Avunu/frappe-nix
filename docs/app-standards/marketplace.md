@@ -47,7 +47,7 @@ documentation = "https://example-board.docs.example.org/"
 apps_screen = false                        # true needs [apps_screen_entry] route and has_permission
 ```
 
-While `listing` is on, `[project].description` in `pyproject.toml` is the tagline: sync writes it, and `sync --check` reports drift when they differ. The README header, `package.json` and `hooks.py` already take the tagline, so the one-line description has one source.
+While `listing` is on, `[project].description` in `pyproject.toml` is the tagline: sync writes it, and `sync --check` reports drift when they differ. The GitHub About text is the same tagline: `repo apply` sets it, and the A3 audit compares it. L2 already holds `hooks.py`'s `app_description` to the tagline, so the one-line description has one source.
 
 ## frappe-listing check
 

@@ -11,6 +11,7 @@
 		"squash_merge_commit_message": "COMMIT_MESSAGES",
 		"has_wiki": false,
 		"has_projects": false,
+		"description": "{description}",
 		"homepage": "{documentation}",
 		"security_and_analysis": {
 			"secret_scanning": { "status": "enabled" },
