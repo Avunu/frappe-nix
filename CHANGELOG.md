@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.6.0](https://github.com/Avunu/frappe-nix/compare/v3.5.1...v3.6.0) (2026-12-30)
+
+
+### Features
+
+* **app-standards:** the listing tagline sets [project].description and the GitHub About text ([#444](https://github.com/Avunu/frappe-nix/issues/444)) ([8365778](https://github.com/Avunu/frappe-nix/commit/8365778e6efe868e260ca7c5a2793b34a4e958fd))
+* **ci:** add an opt-in autofix workflow for apps ([#440](https://github.com/Avunu/frappe-nix/issues/440)) ([f8ec781](https://github.com/Avunu/frappe-nix/commit/f8ec7810de9dd556de7fbce1d7ee78aaca3168ad))
+* **ci:** let GitHub Actions bumps auto-merge under the "all" policy ([#445](https://github.com/Avunu/frappe-nix/issues/445)) ([bca11ae](https://github.com/Avunu/frappe-nix/commit/bca11ae59381d709538452a9606f118af41eaace))
+* **ports:** let a bench's ports move in CI mode ([#441](https://github.com/Avunu/frappe-nix/issues/441)) ([c3b8c3c](https://github.com/Avunu/frappe-nix/commit/c3b8c3cbacf1da59005036dfd4d80e671ba69f4c))
+
+
+### Bug Fixes
+
+* **deps:** bump j178/prek-action ([#437](https://github.com/Avunu/frappe-nix/issues/437)) ([4a989ba](https://github.com/Avunu/frappe-nix/commit/4a989badd9b15b3672336c0dbe15357492baf8ab))
+* **nixos:** drop the cached asset map at every start ([#443](https://github.com/Avunu/frappe-nix/issues/443)) ([9913e7a](https://github.com/Avunu/frappe-nix/commit/9913e7a11061cccbd1ee0f7865f6adf64ffe5077))
+
 ## [3.5.1](https://github.com/Avunu/frappe-nix/compare/v3.5.0...v3.5.1) (2026-12-28)
 
 
