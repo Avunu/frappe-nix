@@ -1,5 +1,5 @@
 # The prek hooks' fixes, pushed to the pull request's branch (docs: ci.md "Autofix"). Its own
-# file: the only workflow here that writes to a pull request's branch.
+# file: the only workflow here that pushes the prek hooks' fixes; deps.yml pushes only to Dependabot's branches.
 {# The locked frappe-nix revision. A lock without one (a path: override, as frappe-nix's own self-tests
    lock it) keeps the file's pin: this workflow's, else the one the file's lint job calls. #}
 {% macro uses(workflow) %}
