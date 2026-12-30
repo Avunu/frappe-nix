@@ -126,6 +126,14 @@ Dependabot opens the PRs; `deps.yml` decides what happens to them.
 
 No workflow ever pushes a change to `.github/workflows/`: GitHub refuses that from `GITHUB_TOKEN`, so every pushing job refuses such a patch first.
 
+### Autofix (`autofix.yml`)
+
+Off by default; `ci.autofix = true` turns it on, in an org profile or the app's table. `app-autofix.yml` runs the prek hooks over each pull request from a branch of the repository, with the tools `gate lint` runs them with, and pushes what they rewrite as a `style:` commit, so a clone without `prek install` doesn't need a second round trip. `ci / lint` stays the gate.
+
+It is two jobs. `fix` runs the hooks on `ci.runs-on` with `contents: read` and uploads their fixes as a patch. `push` runs none of the pull request's code, on `ubuntu-latest`: it checks the patch (changes to file contents only, nothing under `.github/`), pushes it and comments. With `ci.github-app` it pushes with the App's token, so the checks start by themselves; without, it pushes with `GITHUB_TOKEN`, which starts no workflow, and dispatches `ci.yml` and `pr-policy.yml`. It never pushes a fix on top of its own.
+
+A fork's branch isn't the token's to push to, and Dependabot's and release-please's branches are rewritten by their owners: those get the lint gate's diff only. Pull before you push again.
+
 ### Nightly (`nightly.yml`)
 
 | Job | Runs when | What |

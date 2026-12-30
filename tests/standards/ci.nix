@@ -313,6 +313,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                     assert job["runs-on"] == "ubuntu-latest", (path, name, job["runs-on"])
                     holders.setdefault(os.path.basename(path), set()).add(name)
         assert holders == {
+            # nix-devops's pre-commit-autofix-push: checks a patch and pushes it.
+            "app-autofix.yml": {"push"},
             "app-deps.yml": {"relock-push", "auto-merge", "update-branches", "relock-upgrade-push"},
             "app-nightly.yml": {"shots-push"},
             "app-port.yml": {"port", "status"},
@@ -395,7 +397,8 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # at 208acf4. bb1decd (1.24.0) leaves both byte-identical to 208acf4's, read at bb1decd.
         # 4b0ed17 (1.25.0) differs from bb1decd in both only by actions/create-github-app-token
         # v3.4.0 to v3.5.0 (acaece7, that tag's commit), read at 4b0ed17. b4074c9 (1.28.0)
-        # leaves both byte-identical to 4b0ed17's, read at b4074c9.
+        # leaves both byte-identical to 4b0ed17's, and neither uses an action under
+        # .github/actions, read at b4074c9.
         HOSTED_PINS = {"b4074c9fe327f8cc6024a35f87de6a25e7338e43"}
 
         # Ports: a fork's merged pull request starts no job that holds the key, and what a

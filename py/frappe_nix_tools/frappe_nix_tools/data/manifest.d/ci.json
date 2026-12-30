@@ -26,6 +26,19 @@
 			"header": "yaml"
 		},
 		{
+			"path": ".github/workflows/autofix.yml",
+			"template": ".github/workflows/autofix.yml.j2",
+			"strategy": "whole",
+			"module": "ci",
+			"when": "kind != 'bench-app' and cfg.ci.autofix",
+			"uses": [
+				"ci.autofix",
+				"ci.runs-on",
+				"ci.github-app"
+			],
+			"header": "yaml"
+		},
+		{
 			"path": ".github/workflows/release.yml",
 			"template": ".github/workflows/release.yml.j2",
 			"strategy": "whole",

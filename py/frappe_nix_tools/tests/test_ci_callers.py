@@ -149,6 +149,20 @@ class TestGates(CallerCase):
 				}
 				self.assertEqual(full - files, removed)
 
+	def test_autofix_is_off_until_asked_for(self) -> None:
+		self.assertNotIn(f"{WORKFLOWS}/autofix.yml", self.render())
+		files = self.render("[tool.frappe-nix.ci]\nautofix = true\n")
+		job = files[f"{WORKFLOWS}/autofix.yml"]["jobs"]["ci"]
+		self.assertIn("app-autofix.yml@", job["uses"])
+		self.assertEqual(job["permissions"]["contents"], "write")
+		self.assertEqual(job["with"]["dispatch"].split(), ["ci.yml", "pr-policy.yml"])
+		self.assertNotIn("APP_ID", job["secrets"])
+		app = self.render(
+			'[tool.frappe-nix.ci]\nautofix = true\n[tool.frappe-nix.ci.github-app]\napp-id = "ID"\nprivate-key = "KEY"\n'
+		)
+		secrets = app[f"{WORKFLOWS}/autofix.yml"]["jobs"]["ci"]["secrets"]
+		self.assertEqual(secrets["APP_PRIVATE_KEY"], "${{ secrets.KEY }}")
+
 	def test_ci_off_renders_no_caller(self) -> None:
 		files = self.render(
 			"[tool.frappe-nix.ci]\nenable = false\n[tool.frappe-nix.pilot-assets]\nenable = false\n"

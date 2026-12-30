@@ -1,0 +1,52 @@
+# The prek hooks' fixes, pushed to the pull request's branch (docs: ci.md "Autofix"). Its own
+# file: the only workflow here that pushes the prek hooks' fixes; deps.yml pushes only to Dependabot's branches.
+{# The locked frappe-nix revision. A lock without one (a path: override, as frappe-nix's own self-tests
+   lock it) keeps the file's pin: this workflow's, else the one the file's lint job calls. #}
+{% macro uses(workflow) %}
+{% set at = frappe_nix.owner ~ "/" ~ frappe_nix.name ~ "/.github/workflows/" %}
+{% if frappe_nix.rev %}
+{{ at ~ workflow }}@{{ frappe_nix.rev }} # v{{ frappe_nix.version }}
+{%- else %}
+{% set kept = pin(at ~ workflow, "", "v" ~ frappe_nix.version) %}
+{% if "@ #" in kept %}
+{% set kept = pin(at ~ "app-lint.yml", "", "v" ~ frappe_nix.version).replace("app-lint.yml", workflow) %}
+{% endif %}
+{{ kept }}
+{%- endif %}
+{% endmacro %}
+name: autofix
+on:
+  pull_request:
+permissions: {}
+concurrency:
+  group: {% raw %}autofix-${{ github.event.pull_request.number }}{% endraw %}
+
+  cancel-in-progress: true
+jobs:
+  ci:
+    permissions:
+      contents: write # the push
+      actions: write # the dispatch of the checks, when there is no GitHub App
+      pull-requests: write # the comment
+    uses: {{ uses("app-autofix.yml") }}
+    with:
+{% if app_root %}
+      app-root: {{ app_root }}
+{% endif %}
+      dispatch: |
+        ci.yml
+{% if modules.commits %}
+        pr-policy.yml
+{% endif %}
+{% if cfg.ci["runs-on"] is defined %}
+      runs-on: {{ cfg.ci["runs-on"] | yaml_json }}
+{% endif %}
+    secrets:
+      FETCH_TOKEN: {% raw %}${{ secrets.FRAPPE_NIX_FETCH_TOKEN }}{% endraw %}
+
+{% if cfg.ci["github-app"] is defined %}
+{% set gh_app = cfg.ci["github-app"] %}
+      APP_ID: {{ "${{ vars." ~ gh_app["app-id"] ~ " || secrets." ~ gh_app["app-id"] ~ " }}" }}
+      APP_PRIVATE_KEY: {{ "${{ secrets." ~ gh_app["private-key"] ~ " }}" }}
+{% endif %}
+
