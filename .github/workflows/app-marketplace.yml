@@ -51,7 +51,7 @@ jobs:
         shell: bash
         working-directory: ${{ inputs.app-root }}
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@9612af9baa2149a35763d36756124b7ccae63556 # feat/devenv-native-stack
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
 
       - name: Dispatch guard (a dispatched run must be on the PR head)
         if: github.event_name == 'workflow_dispatch'

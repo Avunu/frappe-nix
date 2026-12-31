@@ -35,7 +35,7 @@ dependencies = [
     # standards/DESIGN.md): one commit of nix-devops, the same one flake.lock locks and
     # .github/** uses, moved together by `nix run .#bump-base` and compared by
     # checks.standards-core-pins.
-    "standards-core @ git+https://github.com/Avunu/nix-devops@9612af9baa2149a35763d36756124b7ccae63556#subdirectory=standards",
+    "standards-core @ git+https://github.com/Avunu/nix-devops@53dbf2341482e51f3c7516a9ebf50a6df6c7973c#subdirectory=standards",
 ]
 
 [project.scripts]

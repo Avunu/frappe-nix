@@ -68,7 +68,7 @@ jobs:
         shell: bash
         working-directory: ${{ inputs.app-root }}
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@9612af9baa2149a35763d36756124b7ccae63556 # feat/devenv-native-stack
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -277,7 +277,7 @@ jobs:
       # From the repository's root, as `frappe-nix gate lint` runs prek. LOCK_ROOT is set above.
       - id: fix
         if: steps.files.outputs.tools == 'true'
-        uses: Avunu/nix-devops/.github/actions/pre-commit-autofix@9612af9baa2149a35763d36756124b7ccae63556 # feat/devenv-native-stack
+        uses: Avunu/nix-devops/.github/actions/pre-commit-autofix@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
         with:
           prek: uv run --frozen --project "$LOCK_ROOT/tools" prek
           patch: ${{ runner.temp }}/autofix/fix.patch
@@ -324,7 +324,7 @@ jobs:
           permission-contents: write
 
       # An App's push starts the checks itself; GITHUB_TOKEN's starts none, so they are dispatched.
-      - uses: Avunu/nix-devops/.github/actions/pre-commit-autofix-push@9612af9baa2149a35763d36756124b7ccae63556 # feat/devenv-native-stack
+      - uses: Avunu/nix-devops/.github/actions/pre-commit-autofix-push@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
         with:
           patch: ${{ runner.temp }}/autofix/fix.patch
           push-token: ${{ steps.app-token.outputs.token || github.token }}

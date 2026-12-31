@@ -399,8 +399,10 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # v3.4.0 to v3.5.0 (acaece7, that tag's commit), read at 4b0ed17. b4074c9 (1.28.0)
         # leaves both byte-identical to 4b0ed17's, and neither uses an action under
         # .github/actions, read at b4074c9. 40ba74e (1.29.0) leaves both byte-identical to
-        # b4074c9's, and no file under .github/actions changed, read at 40ba74e.
-        HOSTED_PINS = {"40ba74e45baae81c4a7ac3de811fe737519527b0"}
+        # b4074c9's, and no file under .github/actions changed, read at 40ba74e. 53dbf23
+        # (1.30.0) leaves both byte-identical to 40ba74e's, and no file under .github/actions
+        # changed, read at 53dbf23.
+        HOSTED_PINS = {"53dbf2341482e51f3c7516a9ebf50a6df6c7973c"}
 
         # Ports: a fork's merged pull request starts no job that holds the key, and what a
         # port's checks finishing starts reads the default branch, never the port.
