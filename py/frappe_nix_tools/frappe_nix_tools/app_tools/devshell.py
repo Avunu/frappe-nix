@@ -354,9 +354,9 @@ def report_not_up(compose: Compose, tool: str) -> None:
 
 
 def devenv_up(*, cwd: str | None = None) -> int:
-	"""``devenv up -D``, detached, without the TUI."""
+	"""``devenv up -d``, detached, without the TUI."""
 	env = {**os.environ, "DEVENV_IN_DIRENV_SHELL": "true", "PC_TUI_ENABLED": "0"}
-	return call(["devenv", "up", "-D"], cwd=cwd, env=env)
+	return call(["devenv", "up", "-d"], cwd=cwd, env=env)
 
 
 def db_answers() -> bool:

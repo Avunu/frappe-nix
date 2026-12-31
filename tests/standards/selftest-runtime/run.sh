@@ -373,7 +373,7 @@ cmd_ports() {
   ok "devenv up on a port another bench holds leases the next one, $p3, and answers there as itself"
 
   set +e
-  (cd "$wt" && FRAPPE_NIX_CI=1 FRAPPE_NIX_STRICT_PORTS=1 FRAPPE_NIX_PORT_OFFSET="$((p1 - 8000))" nix develop "${NIXFLAGS[@]}" -c devenv up -D) > "$WORK/ports-strict.log" 2>&1
+  (cd "$wt" && FRAPPE_NIX_CI=1 FRAPPE_NIX_STRICT_PORTS=1 FRAPPE_NIX_PORT_OFFSET="$((p1 - 8000))" nix develop "${NIXFLAGS[@]}" -c devenv up -d) > "$WORK/ports-strict.log" 2>&1
   local rc=$?
   set -e
   if [ "$rc" = 0 ] || ! grep -q "already in use: nginx=127.0.0.1:$p1" "$WORK/ports-strict.log" \
@@ -387,7 +387,7 @@ cmd_ports() {
 
 # Inside a dev shell: bring the bench up, report its ports, take it down.
 cmd_up_and_report() {
-  devenv up -D
+  devenv up -d
   local port="" mail
   for _ in $(seq 150); do
     port="$(jq -r '.webserver_port // empty' "$FRAPPE_BENCH_ROOT/sites/common_site_config.json" 2> /dev/null || true)"
@@ -557,7 +557,7 @@ diagnose_no_bench() {
 
 # Inside the renamed app's dev shell.
 cmd_rename_site() {
-  devenv up -D
+  devenv up -d
   local port=""
   # The rename runs inside the runtime's start, behind the apps reconcile's site lock: on a
   # loaded runner that takes minutes. 600 tries two seconds apart give it 20.
@@ -680,7 +680,7 @@ s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(3600)' "$held" &
     && grep -qx 'IDENTITY=ok' "$WORK/parallel-outside.log" || fail "with $held held outside frappe-nix the bench serves on '$p'"
   ok "a web port held outside frappe-nix ($held) is moved past, to $p"
   set +e
-  (cd "$a" && FRAPPE_NIX_CI=1 FRAPPE_NIX_STRICT_PORTS=1 FRAPPE_NIX_PORT_OFFSET="$off" nix develop "${NIXFLAGS[@]}" -c devenv up -D) > "$WORK/parallel-outside-strict.log" 2>&1
+  (cd "$a" && FRAPPE_NIX_CI=1 FRAPPE_NIX_STRICT_PORTS=1 FRAPPE_NIX_PORT_OFFSET="$off" nix develop "${NIXFLAGS[@]}" -c devenv up -d) > "$WORK/parallel-outside-strict.log" 2>&1
   local rc=$?
   set -e
   if [ "$rc" = 0 ] || ! grep -q "nginx=127.0.0.1:$held is in use by a process outside frappe-nix" "$WORK/parallel-outside-strict.log"; then
