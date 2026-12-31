@@ -163,6 +163,14 @@ class TestGates(CallerCase):
 		secrets = app[f"{WORKFLOWS}/autofix.yml"]["jobs"]["ci"]["secrets"]
 		self.assertEqual(secrets["APP_PRIVATE_KEY"], "${{ secrets.KEY }}")
 
+	def test_autofix_file_ends_on_its_last_line(self) -> None:
+		# prek's oxfmt hook strips a trailing blank line; autofix then pushes that change to .github,
+		# which it refuses, and `ci / lint` fails. The rendered file must already be the formatter's.
+		self.render("[tool.frappe-nix.ci]\nautofix = true\n")
+		text = (self.root / WORKFLOWS / "autofix.yml").read_text()
+		self.assertTrue(text.endswith("\n"), repr(text[-40:]))
+		self.assertFalse(text.endswith("\n\n"), repr(text[-40:]))
+
 	def test_ci_off_renders_no_caller(self) -> None:
 		files = self.render(
 			"[tool.frappe-nix.ci]\nenable = false\n[tool.frappe-nix.pilot-assets]\nenable = false\n"
