@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.6.1](https://github.com/Avunu/frappe-nix/compare/v3.6.0...v3.6.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump https://github.com/astral-sh/uv-pre-commit ([#446](https://github.com/Avunu/frappe-nix/issues/446)) ([d4b271b](https://github.com/Avunu/frappe-nix/commit/d4b271b89b17950fd0e5d4dd001f36818bb9dc29))
+* **deps:** bump the nix group with 4 updates ([#448](https://github.com/Avunu/frappe-nix/issues/448)) ([6237b79](https://github.com/Avunu/frappe-nix/commit/6237b79284e42a8616daa55f96df2f780cd3154a))
+* **devenv:** pin devenv back to e3f2634 ([#451](https://github.com/Avunu/frappe-nix/issues/451)) ([bbc1761](https://github.com/Avunu/frappe-nix/commit/bbc176135695f81397e19d40b5468ab5b004ad2b))
+
 ## [3.6.0](https://github.com/Avunu/frappe-nix/compare/v3.5.1...v3.6.0) (2026-12-30)
 
 
