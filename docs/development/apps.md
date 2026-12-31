@@ -78,5 +78,7 @@ It defaults to `true` whenever `defaultSite` names one site, which is the common
 reconcile-apps <SITE_NAME>
 ```
 
+In production the same thing is opt-in per site: see [Install new apps on deploy](../production/operations.md#install-new-apps-on-deploy).
+
 > [!WARNING]
 > `bench provision` is not a substitute for this. It installs into a site it just created, and running it again to pick up a later-pinned sibling would drop the site's database, because it runs `bench new-site --force`.

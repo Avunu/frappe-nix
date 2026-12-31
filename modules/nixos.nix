@@ -594,7 +594,7 @@ let
   #              a dump cut short is removed and stops the deploy before it
   #              migrates
   #   migrate    maintenance mode on, the app renames and replacements, the
-  #              offline migrate, `bench migrate`
+  #              offline migrate, `bench migrate`, installApps' missing apps
   #   onSuccess  maintenance mode off, the marker
   #   restore    drop every table and view, then load the snapshot
   #   onFailure  say the site is left in maintenance mode
@@ -621,6 +621,9 @@ let
 
       dbName = siteCfg.database.name;
       renamedList = concatStringsSep ", " (mapAttrsToList (o: n: "${o} -> ${n}") siteCfg.renamedApps);
+      # The apps installApps leaves alone: `except`, and those replacedApps
+      # uninstalls, which stay in the package until every site has dropped them.
+      notInstalled = siteCfg.installApps.except ++ lib.attrNames siteCfg.replacedApps;
       # Connection flags shared by the guard, mysqldump (snapshot) and mysql
       # (rollback). Password comes from MYSQL_PWD (exported below) to keep it out
       # of argv. Connect the same way Frappe does: over the unix socket when one
@@ -643,6 +646,14 @@ let
       # Build store path of the last successful migrate; guards against redundant
       # re-runs (e.g. on every reboot) when the app build hasn't changed.
       marker = "${siteCfg.siteDir}/.frappe-migrate-build";
+      # What the marker records: the build, and with installApps on, that and what
+      # it leaves out, so turning it on (or taking an app off `except`) runs on
+      # the build the site already has.
+      migrated =
+        "${pkg}"
+        + optionalString siteCfg.installApps.enable (
+          concatStringsSep " " ([ " installApps" ] ++ siteCfg.installApps.except)
+        );
       # The snapshot a rollback is loading, while it loads (see `restore`).
       restoring = "${siteCfg.siteDir}/.frappe-migrate-restoring";
 
@@ -707,7 +718,7 @@ let
         redis.from_url(os.environ["FRAPPE_REDIS_CACHE"], socket_connect_timeout=5, socket_timeout=5).delete("assets_json")
         ' || echo "<4>"${say "warning: could not drop the cached asset map; if pages ask for missing files, run bench clear-cache."} >&2
 
-        if [ "$(cat "${marker}" 2>/dev/null || true)" = "${pkg}" ]; then
+        if [ "$(cat "${marker}" 2>/dev/null || true)" = "${migrated}" ]; then
           echo ${say "build unchanged since last successful migrate; skipping."}
           exit 100
         fi
@@ -816,12 +827,45 @@ let
           ${benchBin} --site ${name} migrate
           RC=$?
         fi
+        ${optionalString siteCfg.installApps.enable ''
+          # After the migrate: install-app then runs on this build's schema, and
+          # the installed apps list-apps reads are the ones migrate has just
+          # recorded. A failure here is a failed migrate.
+          installed() {
+            ${benchBin} --site ${name} list-apps --format json \
+              | ${jq} -er --arg s ${name} '.[$s][]'
+          }
+          if [ "$RC" -eq 0 ]; then
+            # Not an empty list taken for a site with no apps, which would
+            # install every one of them again.
+            if INSTALLED="$(installed)"; then
+              MISSING="$(${grep} -vxF -f <(printf '%s\n' "" frappe "$INSTALLED" ${lib.escapeShellArgs notInstalled}) \
+                ${runtimeBenchDir}/sites/apps.txt)"
+              [ "$?" -le 1 ] || RC=1
+              for app in $MISSING; do
+                [ "$RC" -eq 0 ] || break
+                echo "frappe-migrate(${name}): installing $app"
+                ${benchBin} --site ${name} install-app "$app" || RC=$?
+              done
+            else
+              echo "<3>"${say "could not read the site's installed apps, so not installing any."} >&2
+              RC=1
+            fi
+          fi
+          # An app's before_install may decline, and install-app still exits 0.
+          if [ "$RC" -eq 0 ] && [ -n "$MISSING" ] && INSTALLED="$(installed)"; then
+            for app in $MISSING; do
+              ${grep} -qxF "$app" <<< "$INSTALLED" \
+                || echo "<4>frappe-migrate(${name}): warning: $app is still not installed; see its output above." >&2
+            done
+          fi
+        ''}
         exit "$RC"
       '';
 
       onSuccess = step "success" ''
         ${setMaintenance "off"}
-        printf '%s' "${pkg}" > "${marker}"
+        printf '%s' "${migrated}" > "${marker}"
       '';
 
       # Failure posture: maintenance mode stays ON (the migrate step turned it
@@ -1836,6 +1880,40 @@ let
           '';
         };
 
+        installApps = {
+          enable = mkOption {
+            type = types.bool;
+            default = false;
+            description = ''
+              Install every app in the package that the site does not have yet,
+              the production counterpart of the dev shell's
+              `appsReconcile.enable`. `bench migrate` only upgrades the apps a
+              site already has, so an app added to the bench is otherwise on
+              disk and not on the site until someone runs `bench install-app`.
+
+              The migrate unit runs `bench install-app` for each, in
+              `sites/apps.txt` order, after `bench migrate` and inside the same
+              snapshot and rollback: an app that fails to install is a failed
+              migration, which leaves the site in maintenance mode. Turning
+              this on takes effect on the next deploy even if the build has not
+              changed. It never uninstalls: an app dropped from the package has
+              to be uninstalled from the site first, by hand. Needs
+              `migrate.enable`.
+            '';
+          };
+
+          except = mkOption {
+            type = types.listOf (types.strMatching "[a-z][a-z0-9_]*");
+            default = [ ];
+            example = [ "insights" ];
+            description = ''
+              Apps in the package that `installApps` leaves uninstalled on this
+              site. One that another app requires is installed with that app
+              all the same.
+            '';
+          };
+        };
+
         nginx = {
           enable = mkEnableOption "an nginx virtualHost for this site";
 
@@ -2300,6 +2378,10 @@ in
             lib.optional (siteCfg.nginx.socketPath != "" && !siteCfg.nginx.enable) {
               assertion = false;
               message = "services.frappe-nix.sites.\"${name}\".nginx.socketPath requires nginx.enable.";
+            }
+            ++ lib.optional (siteCfg.installApps.enable && !cfg.migrate.enable) {
+              assertion = false;
+              message = "services.frappe-nix.sites.\"${name}\".installApps.enable requires migrate.enable: the migrate unit installs the apps.";
             }
           ) enabledSites
         )

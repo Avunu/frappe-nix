@@ -85,6 +85,23 @@ If a migration fails, read the error, fix the problem and deploy again. Recover 
 journalctl -u frappe-migrate-site1.example.com -p err
 ```
 
+### Install new apps on deploy
+
+`bench migrate` upgrades the apps a site already has. An app added to the bench is in the package after the next deploy, but not on the site, until someone runs `bench install-app`. To have the deploy do it:
+
+```nix
+services.frappe-nix.sites."site1.example.com".installApps = {
+  enable = true;
+  except = [ "insights" ];   # in the bench, but not wanted on this site
+};
+```
+
+After `bench migrate`, the unit then runs `bench install-app` for every app in `sites/apps.txt` that the site lacks. This is the production counterpart of the dev shell's [`appsReconcile.enable`](../development/apps.md#installed-app-drift).
+
+- **The first deploy catches up.** It installs everything the site lacks, not only apps added later. Compare `bench list-apps` with `sites/apps.txt` first, and name the ones you do not want in `except`. It runs even if the build has not changed.
+- **A failed install is a failed migration.** The snapshot comes back and the site stays in maintenance mode, as in step 5 above. Try a new app on a copy of the site first.
+- **It never uninstalls.** Uninstalling deletes the app's data, so run `bench uninstall-app` yourself, before the app leaves the bench.
+
 ### Tune or disable migration
 
 | Option                         | Default  | Effect                                                                           |
