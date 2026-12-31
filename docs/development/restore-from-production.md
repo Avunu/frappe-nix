@@ -3,7 +3,7 @@ title: Restore a production backup
 description: Clone production into the dev shell with bench restore, fetching the newest backup from the object store, and understand what the encryption key carries.
 order: 4
 tags: [restore, backups, object-store, devguard]
-updated: 2026-10-16
+updated: 2026-12-31
 ---
 
 With backup access declared, `bench restore` fetches a production backup from the object store and restores it into the dev site. A fresh clone of a bench needs nothing but `direnv allow`, `devenv up` and `bench restore`.
@@ -72,6 +72,8 @@ A restore from the object store is neutralized as a second line of defence below
 
 - the scheduler is switched off in the restored database (System Settings, as `bench disable-scheduler` does), so production's jobs do not run here;
 - every Email Account in it has sending and receiving switched off, so production's queued mail has nothing to go out through.
+
+Neutralizing stops the copy from acting; everybody in it is still there. To hand a copy to someone else, [sanitize](sanitize.md) it.
 
 `bench enable-scheduler` turns the scheduler back on when you want to work on a job. `--no-neutralize`, or `restore.neutralize = false`, leaves the database as production had it.
 

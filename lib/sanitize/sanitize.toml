@@ -1,0 +1,124 @@
+# What `bench sanitize` does with the records of Frappe and its apps
+# (lib/sanitize/frappe_sanitize.py).
+#
+# Text is blanked unless a rule here, or in an installed app's <app>/sanitize.toml,
+# says otherwise, and a record named after anything but a number is renamed. So this
+# file lists what is known to be settings (config, keep), what is replaced with a
+# consistent fake (fake), what goes whatever its type (clear), and whose rows go
+# altogether (empty). What is missing here loses its text; it is never copied out by
+# omission.
+#
+# Record types are DocType names. Patterns are "DocType.fieldname", with * and ?.
+
+# Record types that are settings: their names and their text stay.
+config = [
+  # What a site is made of.
+  "Address Template", "Client Script", "Custom DocPerm", "Custom Field", "Custom Role",
+  "Dashboard", "Dashboard Chart", "Dashboard Chart Source", "Desktop Icon", "DocPerm",
+  "DocType", "DocType Layout", "DocType Settings Map", "Document Naming Rule", "Domain",
+  "Email Template", "Form Tour", "Installed Application", "Kanban Board", "Language",
+  "Letter Head", "List Filter", "Module Def", "Module Onboarding", "Module Profile",
+  "Notification", "Notification Type", "Number Card", "Onboarding Step", "Page",
+  "Patch Log", "Permission Type", "Print Format", "Print Heading", "Print Style",
+  "Property Setter", "Report", "Role", "Role Profile", "Scheduled Job Type",
+  "Server Script", "Sidebar", "Success Action", "Translation", "User Type", "Web Form",
+  "Web Template", "Website Theme", "Workflow", "Workflow Action Master",
+  "Workflow State", "Workspace", "Workspace Sidebar",
+  # Reference data.
+  "Country", "Currency", "Gender", "Incoterm", "Industry Type", "Salutation", "UOM",
+  "UOM Category", "UOM Conversion Factor", "UTM Medium", "UTM Source",
+  # ERPNext and HRMS: how a company is set up, and what it sells.
+  "Account", "Account Category", "Accounting Dimension", "Activity Type",
+  "Bank Account Type", "Brand", "Company", "Cost Center", "Customer Group",
+  "Department", "Designation", "Dock", "Employment Type", "Finance Book",
+  "Financial Report Template", "Fiscal Year", "Holiday List", "Issue Priority",
+  "Item", "Item Attribute", "Item Group", "Item Tax Template", "Leave Type",
+  "Market Segment", "Mode of Payment", "Operation", "Opportunity Type", "Party Type",
+  "Payment Term", "Payment Terms Template", "Price List", "Project Type",
+  "Purchase Taxes and Charges Template", "Sales Partner Type", "Sales Stage",
+  "Sales Taxes and Charges Template", "Share Type", "Stock Entry Type",
+  "Supplier Group", "Supplier Scorecard Standing", "Supplier Scorecard Variable",
+  "Tax Category", "Tax Withholding Category", "Territory", "Warehouse",
+  "Warehouse Type", "Workstation Operating Component",
+]
+
+# Record types that are named by a number or a random id, whatever their naming
+# rule says: ERPNext writes its ledgers under a random name first. Their names
+# stay, which also saves renaming the largest tables of a site.
+numbered = ["GL Entry", "Stock Ledger Entry"]
+
+# Rows that are only history, messages, sessions or credentials. A child table
+# goes with the record types it belongs to.
+empty = [
+  "Access Log", "Activity Log", "Audit Trail", "Automation Trigger Queue", "Call Log",
+  "Changelog Feed", "Comment", "Communication", "Connected App", "Data Import",
+  "Data Import Log", "Deleted Document", "Discussion Reply", "Discussion Topic",
+  "Document Follow", "Document Share Key", "Email Account", "Email Group Member",
+  "Email Queue", "Email Queue Recipient", "Email Unsubscribe", "Energy Point Log",
+  "Error Log", "Error Snapshot", "Integration Request", "Notification Log",
+  "Notification Settings", "OAuth Authorization Code", "OAuth Bearer Token",
+  "OAuth Client", "Permission Log", "Personal Data Deletion Request",
+  "Personal Data Download Request", "Prepared Report", "Route History",
+  "Scheduled Job Log", "SMS Log", "Social Login Key", "Submission Queue",
+  "Token Cache", "Transaction Log", "User Email", "Version", "View Log", "Webhook",
+  "Webhook Request Log",
+]
+
+# Gone whatever the type: they locate or identify a person as well as a name does.
+clear = ["*.*birth*", "*.*geolocation*", "*.*latitude*", "*.*longitude*"]
+
+keep = [
+  "*.account_currency", "*.brand", "*.conversion_*", "*.item_group", "*.item_name",
+  "*.language", "*.letter_head", "*.naming_series", "*.party_account_currency",
+  "*.stock_uom", "*.time_zone", "*.uom",
+]
+
+[fake]
+"*.*_email" = "email"
+"*.address_line1" = "street"
+"*.address_title" = "name"
+"*.cell_number" = "phone"
+"*.city" = "city"
+"*.company_name" = "name"
+"*.contact_display" = "name"
+"*.contact_mobile" = "phone"
+"*.customer_name" = "name"
+"*.email*" = "email"
+"*.employee_name" = "name"
+"*.first_name" = "first"
+"*.full_name" = "name"
+"*.last_name" = "last"
+"*.lead_name" = "name"
+"*.mobile_no" = "phone"
+"*.party_name" = "name"
+"*.phone" = "phone"
+"*.pincode" = "zip"
+"*.supplier_name" = "name"
+"*.title" = "name"
+"User.username" = "code"
+
+# Rows of a settings type that came with an app, as SQL. Nobody's name is in
+# them, so they are not searched, and a phrase found in them is not a leak.
+[shipped]
+"Client Script" = "false"
+"Country" = "true"
+"Currency" = "true"
+"Custom Field" = "is_system_generated = 1"
+"Dashboard Chart" = "is_standard = 1"
+"DocType" = "custom = 0"
+"Industry Type" = "true"
+"Language" = "true"
+"Module Def" = "custom = 0"
+"Notification" = "is_standard = 1"
+"Number Card" = "is_standard = 1"
+"Onboarding Step" = "true"
+"Page" = "standard = 'Yes'"
+"Patch Log" = "true"
+"Print Format" = "standard = 'Yes'"
+"Property Setter" = "is_system_generated = 1"
+"Report" = "is_standard = 'Yes'"
+"Supplier Scorecard Variable" = "is_custom = 0"
+"UOM" = "true"
+"Web Form" = "is_standard = 1"
+"Web Template" = "standard = 1"
+"Workspace" = "public = 1 and coalesce(module, '') <> ''"

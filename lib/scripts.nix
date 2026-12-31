@@ -436,6 +436,7 @@ secretScripts
       remove-app)  shift; exec bench-remove-app "$@" ;;
       rename-app)  shift; exec bench-rename-app "$@" ;;
       restore)     shift; exec bench-restore "$@" ;;
+      sanitize)    shift; exec bench-sanitize "$@" ;;
       # The menu. Ours alone: a bare `bench` stays upstream's help.
       ui)          shift; ${menu} ;;
       # Was the standalone provision-site, until frappe-nix 2.0.0.

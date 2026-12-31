@@ -116,6 +116,7 @@ It always does the full scan, and lists lockfiles that differ from their commit:
 - [Everyday commands](commands.md): the `bench` wrapper and the scripts behind it.
 - [Development guard rails](guard-rails.md): what keeps a restored production database from reaching the outside world.
 - [Secrets](secrets.md) and [Restore a production backup](restore-from-production.md).
+- [Sanitize a copy of production](sanitize.md): take the people out of a restored site before it goes to somebody else.
 - [Memory and disk](memory-and-disk.md): how the stack stays light on a small machine.
 - [Editors and language servers](editors.md): the `.venv` and `pyrightconfig.json` the shell links, so an editor resolves every app's imports.
 - [Dependencies and locks](locks.md), [Apps in a bench](apps.md) and [Asset builds](assets.md).

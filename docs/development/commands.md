@@ -3,7 +3,7 @@ title: Everyday commands
 description: The bench wrapper that redirects the commands needing frappe-nix handling, and the scripts behind it, from bench provision to bench-update.
 order: 1
 tags: [bench, scripts, cli]
-updated: 2026-12-18
+updated: 2026-12-31
 ---
 
 The shell ships an umbrella **`bench` wrapper**. It shadows the virtualenv's `bench` (devenv wraps scripts with `lib.hiPrioSet`, so it wins on `PATH`) and transparently redirects the subcommands that need frappe-nix handling. You run normal `bench` commands and the right thing happens on a read-only Nix store, in a uv workspace, with git submodules. `bench ui` opens the [menu](menu.md).
@@ -20,6 +20,7 @@ The shell ships an umbrella **`bench` wrapper**. It shadows the virtualenv's `be
 | `bench remove-app [--force] [--no-backup]`                             | `bench-remove-app`         | Submodule, `.gitmodules` and uv workspace instead of `apps.txt` and pip.                                                                                                             |
 | `bench rename-app [--no-pull] <OLD> <NEW>`                             | `bench-rename-app`         | Moves the submodule, its clone and the workspace member instead of removing and re-adding them.                                                                                      |
 | `bench restore [<FILE>]`                                               | `bench-restore`            | Injects the MariaDB root credentials. With no file, fetches the latest production backup.                                                                                            |
+| `bench sanitize [--plan]`                                              | `bench-sanitize`           | Takes the people out of a restored copy. Not an upstream command. See [Sanitize a copy of production](sanitize.md).                                                                  |
 | `bench provision [ADMIN_PASSWORD]`                                     | frappe-nix's own           | Creates `$FRAPPE_SITE` and installs every app from `sites/apps.txt`. Not an upstream command. See below.                                                                            |
 | `bench ui`                                                             | the menu                   | Opens the dev shell's [menu](menu.md). Not an upstream command.                                                                                                                      |
 | `bench install-app`, no arguments                                      | the store                  | At a terminal in a bench, opens the menu's [store](menu.md#the-store) alone to pick apps from. With an app it is the real bench's.                                                   |
@@ -52,6 +53,7 @@ These back the wrapper and are also callable directly.
 | `bench-migrate`, `bench-build`, `bench-clear-cache`, `bench-console`            | Thin bench wrappers that honor `$FRAPPE_SITE`. With `offlineMigrate.enable`, `bench-migrate` runs `bench-offline-migrate` first and does not migrate if it fails.               |
 | `bench-offline-migrate [--plan\|--dry-run] [--threshold <ROWS>] [-- <PT_ARGS>]` | Alter the large tables the next migrate would alter, online. `--plan` changes nothing and needs no percona-toolkit. See [Migrate large tables online](online-migrations.md).    |
 | `bench-restore [<FILE>\|--at <STAMP>\|--list]`                                  | Restore from a SQL backup, or from the latest one in the object store. See [Restore a production backup](restore-from-production.md).                                           |
+| `bench-sanitize [--plan]`                                                       | Replace the names, addresses and text in a restored copy, so it can be handed on. See [Sanitize a copy of production](sanitize.md).                                             |
 | `setup-backup-access`                                                           | Prompt for the object-store credentials, test them against the bucket, and write `backup-access.age`.                                                                           |
 | `edit-secret`                                                                   | Decrypt a secret into `$EDITOR` and re-encrypt it to the declared recipients. Reads stdin when it is not a terminal, so a secret can be piped in.                               |
 | `rekey-secrets`                                                                 | Re-encrypt every secret after changing recipients.                                                                                                                              |

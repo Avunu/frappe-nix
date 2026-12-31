@@ -728,6 +728,8 @@
           inherit pkgs checks;
           inherit (inputs) nix-devops;
         }
+        # `bench sanitize`, on a real MariaDB.
+        // import ./tests/sanitize.nix { inherit pkgs checks; }
         # `bench-migrate` and `bench-offline-migrate`: the step in front of the
         # migrate, over stubs.
         // import ./tests/offline-migrate-scripts.nix {
