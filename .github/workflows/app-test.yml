@@ -87,7 +87,7 @@ jobs:
     outputs:
       coverage: ${{ steps.report.outputs.coverage }}
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@40ba74e45baae81c4a7ac3de811fe737519527b0 # v1.29.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@9612af9baa2149a35763d36756124b7ccae63556 # feat/devenv-native-stack
 
       - name: Dispatch guard (a dispatched run must be on the PR head)
         if: github.event_name == 'workflow_dispatch'
@@ -169,7 +169,7 @@ jobs:
       # nixConfig (accept-flake-config). After the step above: it adds to that NIX_CONFIG.
       - if: steps.cache.outputs.kind == 'niks3'
         name: niks3
-        uses: Avunu/nix-devops/.github/actions/nix-cache@40ba74e45baae81c4a7ac3de811fe737519527b0 # v1.29.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@9612af9baa2149a35763d36756124b7ccae63556 # feat/devenv-native-stack
         with:
           substituters: ${{ secrets.NIX_CACHE_URL }}
           public-keys: ${{ inputs.nix-cache-key }}
@@ -297,7 +297,7 @@ jobs:
       # repository's integration branch, on a push or a schedule.
       - if: success() && steps.cache.outputs.kind == 'niks3' && github.ref == format('refs/heads/{0}', inputs.integration-branch) && (github.event_name == 'push' || github.event_name == 'schedule')
         name: Push to the niks3 cache
-        uses: Avunu/nix-devops/.github/actions/nix-cache@40ba74e45baae81c4a7ac3de811fe737519527b0 # v1.29.0
+        uses: Avunu/nix-devops/.github/actions/nix-cache@9612af9baa2149a35763d36756124b7ccae63556 # feat/devenv-native-stack
         with:
           push: ${{ runner.temp }}/nix-cache-push
           url: ${{ secrets.NIX_CACHE_URL }}
@@ -368,7 +368,7 @@ jobs:
             echo "_${SHA:0:7}, from [this run]($RUN_URL)._"
           } > "$RUNNER_TEMP/test-report/comment.md"
 
-      - uses: Avunu/nix-devops/.github/actions/sticky-comment@40ba74e45baae81c4a7ac3de811fe737519527b0 # v1.29.0
+      - uses: Avunu/nix-devops/.github/actions/sticky-comment@9612af9baa2149a35763d36756124b7ccae63556 # feat/devenv-native-stack
         with:
           marker: frappe-test-${{ inputs.app }}
           body-file: ${{ runner.temp }}/test-report/comment.md
