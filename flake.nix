@@ -4,7 +4,6 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    devenv.url = "github:cachix/devenv";
     nix2container = {
       url = "github:nlewo/nix2container";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -41,8 +40,9 @@
     # The pieces frappe-nix shares with odoo-nix, as its lib: the dev shell's
     # tools, the NixOS module's production pieces, the container image parts,
     # the secrets toolkit, the backup fetch layer and the repository checks
-    # (https://github.com/Avunu/nix-devops). Its own inputs are nixpkgs
-    # and flake-parts, both followed, so it adds one node to the lock.
+    # (https://github.com/Avunu/nix-devops). And devenv: nix-devops pins and
+    # tests it, so a new one comes with a nix-devops release and is not an
+    # input here. nixpkgs and flake-parts are followed.
     nix-devops = {
       url = "github:Avunu/nix-devops/release";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -942,7 +942,7 @@
       # frappe-nix's own dev shell: what a bench gets, pointed back at this
       # repository. `.envrc` enters it; see dev/devenv.nix.
       devShells = forAllSystems (pkgs: {
-        default = inputs.devenv.lib.mkShell {
+        default = inputs.nix-devops.inputs.devenv.lib.mkShell {
           inherit inputs pkgs;
           modules = [ ./dev/devenv.nix ];
         };

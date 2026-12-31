@@ -9,7 +9,7 @@
 
 let
   # A mariadbd orphaned by a previous `devenv up` — one that outlived
-  # its process-compose and wedged — owns $MYSQL_UNIX_PORT and, in TCP
+  # its process manager and wedged — owns $MYSQL_UNIX_PORT and, in TCP
   # mode, the allocated port, so the next run can bind neither.
   # No port allocator rescues this. Under the flake integration devenv's
   # is the identity, and under the devenv CLI, on an eval-cache replay, it
@@ -74,7 +74,7 @@ let
   # and gives us a store path we cannot append to without
   # re-implementing its first-run logic (mariadb-install-db, the
   # timezone import), so the hook goes on the binary itself. That also
-  # puts it on the one path process-compose re-runs on *restart* — the
+  # puts it on the one path the process manager re-runs on *restart* — the
   # same reason socketio's `rm -f` lives in `exec` and not in a task.
   #
   # symlinkJoin rather than an override because devenv passes

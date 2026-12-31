@@ -3,7 +3,7 @@ title: Interface spec
 description: "The contract the app standards are built to: managed files, profiles, CI gates, tools, versioning and acceptance tests."
 order: 12
 tags: [app-standards, spec]
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
 # App Standards and Quality Gates: Interface Spec
@@ -2741,7 +2741,7 @@ frappe-test [--app APP] [--site SITE] [--reuse-site] [--keep-up | --down] [--ci]
             [--junit PATH] [--out DIR]
 ```
 
-**Environment.** The dev shell provides `FRAPPE_BENCH_ROOT`, `FRAPPE_SITE`, `DEVENV_ROOT` (the repo root) and `PC_SOCKET_PATH`. The script also reads:
+**Environment.** The dev shell provides `FRAPPE_BENCH_ROOT`, `FRAPPE_SITE` and `DEVENV_ROOT` (the repo root). The script also reads:
 
 - `FRAPPE_NIX_CI`;
 - `GITHUB_STEP_SUMMARY`;
@@ -2760,7 +2760,7 @@ frappe-test [--app APP] [--site SITE] [--reuse-site] [--keep-up | --down] [--ci]
 **Stages.** frappe-test runs these in order. Every stage after 3 runs even when an earlier one failed.
 
 1. **Up.**
-   - If no process-compose is listening on `$PC_SOCKET_PATH`: `DEVENV_IN_DIRENV_SHELL=true PC_TUI_ENABLED=0 devenv up -D`, with a trap that runs `process-compose -U -u "$PC_SOCKET_PATH" down` unless `--keep-up` is given.
+   - If the bench is not up (`devenv processes list` fails): `DEVENV_IN_DIRENV_SHELL=true devenv up -d`, and `devenv down` at the end unless `--keep-up` is given.
    - Wait at most 300 s (`FRAPPE_NIX_UP_TIMEOUT` seconds when set) for `mariadb-admin --socket "$FRAPPE_DB_SOCKET" ping`, then for an HTTP answer on `127.0.0.1:$(jq .webserver_port sites/common_site_config.json)`.
    - Failure → exit 10.
 2. **Site.**
@@ -3371,8 +3371,8 @@ Bench mode keeps the name-derived offset. Its `common_site_config.json` is commi
 - It renders `$DEVENV_RUNTIME/frappe-nix/nginx.conf` and writes `$DEVENV_RUNTIME/frappe-nix/ports.json` (`bench_id`, `name`, `root`, `pid`, the leased ports, `preferred`, `moved`). nginx, Mailpit and the `frappe:config` task run after it and read their ports there; `frappe:config` writes `webserver_port` (app mode) and `devguard-runtime.json` from it. `frappe-nix-ports` prints it.
 - Before it claims anything it takes an exclusive `flock` on `$DEVENV_RUNTIME/frappe-nix/ports.lock`, holds it until it exits, and removes a `ports.json` a killed holder left; a second holder on the same runtime is refused. The lease is up when `ports.json` is there and that lock is held. The `frappe-ports` readiness probe, `frappe:config`'s wait and the check before `devenv up` test exactly that with `frappe-nix-lease-ready` (`lib/port-lease-ready.sh`: a file test and a non-blocking `flock`, no Python), and `frappe-nix-port-lease ready` decides the same way. `frappe:config` waits for it up to `FRAPPE_NIX_UP_TIMEOUT` (300 when unset) less 30 seconds, at least 30, then fails, naming what is missing in the process's log as it happens. The holder logs `frappe-nix: frappe-ports: leased nginx=127.0.0.1:<port> …` once `ports.json` is written. `frappe-nix-port-lease` runs its interpreter isolated (`python3 -I`), so no import searches `PYTHONPATH` or the directory its script is in, `/nix/store`.
 - nginx answers `GET /__frappe_nix/bench` with the bench's identity, `<name>/<basename of $DEVENV_RUNTIME>`, and adds `X-Frappe-Nix-Bench` to every response. `frappe-test`, `frappe-demo` and `frappe-shots` wait for the web port to answer with their own bench's identity, so a neighbour's nginx on the same port never passes their readiness check.
-- **Strictness** (`frappe-nix.ports.strict`, null by default). Unset, app mode moves and bench mode refuses, because bench mode's web port is committed; `ports.base` is never moved while it is unset. Strict, only the preferred port is tried, and `devenv up` stops before anything starts with `frappe-nix: cannot start <name>: already in use: nginx=127.0.0.1:<port> …`, the holder's bench, directory and pid (or "a process outside frappe-nix"), and a hint: in app mode `FRAPPE_NIX_PORT_OFFSET`, in bench mode, which ignores that variable, `ports.offset` or `ports.base` in `flake.nix`. A port lost after that check, to a bench starting at the same time, ends `devenv up` with the same message (`frappe-ports` exits on failure). `FRAPPE_NIX_STRICT_PORTS=1` makes any `devenv up` strict and `=0` lets an app-mode one move. In CI mode (`FRAPPE_NIX_CI=1`) an unset `ports.strict` lets bench mode move too, because the checkout is thrown away and `frappe:config` writes the leased port. Otherwise bench mode never moves: its committed `webserver_port` and `socketio_port` have to be nginx's port, so `ports.strict = false` there is an evaluation error. With `sockets.enable = false` the ports are always strict: the processes take them from their command lines.
-- **A bench already up.** The check is skipped while the bench's own `frappe-ports` holds its lease, so a second `devenv up` attaches to the running process manager as before. It runs only under process-compose (devenv's native manager has no `before` hook); `frappe-ports` takes the leases under either.
+- **Strictness** (`frappe-nix.ports.strict`, null by default). Unset, app mode moves and bench mode refuses, because bench mode's web port is committed; `ports.base` is never moved while it is unset. Strict, only the preferred port is tried, and `devenv up` stops before anything starts with `frappe-nix: cannot start <name>: already in use: nginx=127.0.0.1:<port> …`, the holder's bench, directory and pid (or "a process outside frappe-nix"), and a hint: in app mode `FRAPPE_NIX_PORT_OFFSET`, in bench mode, which ignores that variable, `ports.offset` or `ports.base` in `flake.nix`. A port lost after that check, to a bench starting at the same time, ends `devenv up` with the same message (`frappe-ports` is in `nix-devops.stack.essential`). `FRAPPE_NIX_STRICT_PORTS=1` makes any `devenv up` strict and `=0` lets an app-mode one move. In CI mode (`FRAPPE_NIX_CI=1`) an unset `ports.strict` lets bench mode move too, because the checkout is thrown away and `frappe:config` writes the leased port. Otherwise bench mode never moves: its committed `webserver_port` and `socketio_port` have to be nginx's port, so `ports.strict = false` there is an evaluation error. With `sockets.enable = false` the ports are always strict: the processes take them from their command lines.
+- **A bench already up.** A second `devenv up` joins the running process manager, and the check does not run: it is `nix-devops.stack.before`, for a cold start only. A cold start that finds this bench's own lease held stops and says so, because that stack has no manager to join: an older frappe-nix started it under process-compose, or its manager was killed.
 - **Identity in TCP mode.** With `sockets.enable = false` there is no nginx to answer `/__frappe_nix/bench`, so `ports.json` records `"identity": false` and the three tools accept any answer on the port, as before.
 
 ### 5.13 `frappe-nix profile` (N3)
@@ -3475,7 +3475,7 @@ Each PR's own CI MUST prove these. A "nix check" is under `tests/standards/` and
   - The default setup works with erpnext as a sibling (`module:erpnext.tests.bootstrap_test_data`), in a variant with the erpnext sibling.
   - The fixture's `after_request` hook (T6) is a target and is reported tested; a variant whose module calls `frappe.get_all` at import time is probed without crashing, and a variant whose module raises on import reports that target untested with the error.
   - A variant with `shell-checks = ["touch stray.txt"]` exits 7 and names the untracked file.
-  - **Module switches:** a variant with `[tool.frappe-nix.tests] enable = false` runs `frappe-test --ci` without starting the bench (no process-compose socket appears) and reports stages 1–6 as `skipped`; a variant with `python-types` off reports stage 7 `skipped`; a variant with `tests.coverage.target = 60` and `fail_under = 55` passes the upward ratchet when the total is 59, and fails it at 57 with `raise-margin = 2` turned to the message naming 60 as the cap.
+  - **Module switches:** a variant with `[tool.frappe-nix.tests] enable = false` runs `frappe-test --ci` without starting the bench (no process manager answers) and reports stages 1–6 as `skipped`; a variant with `python-types` off reports stage 7 `skipped`; a variant with `tests.coverage.target = 60` and `fail_under = 55` passes the upward ratchet when the total is 59, and fails it at 57 with `raise-margin = 2` turned to the message naming 60 as the cap.
 - **`frappe-rename-app`:**
   - On a scratch site, the fixture renamed to `standards_fixture2` migrates cleanly. Data, the Patch Log and the Scheduled Job Type `name` and `stopped` values are kept.
   - A second run prints `nothing to do`.

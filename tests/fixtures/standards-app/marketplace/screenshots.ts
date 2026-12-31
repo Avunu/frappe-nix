@@ -10,7 +10,8 @@ export default {
 			name: "fixture-note-list",
 			route: "/app/fixture-note",
 			alt: "The Fixture Note list with the demo notes",
-			waitFor: ".frappe-list",
+			// A loaded row: .frappe-list is there from the start, with a placeholder row in it.
+			waitFor: ".frappe-list .list-row-checkbox[data-name]",
 			readme: "hero",
 			featured: true,
 		},

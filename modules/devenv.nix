@@ -724,9 +724,7 @@ in
               its own, and the editor is left alone.
 
               Linux with a running systemd user manager only; anywhere else
-              `devenv up` runs exactly as before. Needs the process-compose
-              process manager — devenv's native manager has no hook to start
-              under.
+              `devenv up` runs without one.
             '';
           };
 
@@ -3343,46 +3341,7 @@ in
             # own empty.cnf does for the probes it owns.
             emptyCnf = pkgs.writeText "empty.cnf" "";
 
-            # Readiness that stays passed: once a process's probe has succeeded,
-            # it keeps succeeding until that process starts again.
-            #
-            # process-compose (`depends_on: process_healthy`, which devenv's
-            # `after` means by default) reads a dependency's health once, when
-            # the dependent has finished waiting on everything else. If the
-            # dependency was ready earlier but its latest probe failed, it counts
-            # as "terminated", and the dependent is Skipped for good: no
-            # restart, no retry (src/app/process.go, waitUntilReady). A
-            # dependency that was ready early (frappe-ports, mysql, redis,
-            # Mailpit) is read late (nginx waits on the runtime, the runtime on
-            # the tasks), so a single probe that timed out on a busy host was
-            # enough. On a CI host running eight benches at once, it was: nginx
-            # "Skipped", frappe-ports "Running, Not Ready, exit 1", nothing on
-            # the web port, and frappe-test and frappe-demo waiting 300 s for it.
-            #
-            # The latch is keyed on KEY's inode and mtime: a start stamp that
-            # the process's own exec touches (`startStamp`), or the socket a
-            # server makes afresh at each start (mysql, redis). A restart means
-            # a new key, so it is probed again for real. No key (nothing there
-            # yet) means a plain probe. `devenv up` clears the latches.
-            latchDir = "${runtime}/frappe-nix/ready";
-            startStamp = name: ''
-              ${pkgs.coreutils}/bin/mkdir -p "${latchDir}" && ${pkgs.coreutils}/bin/touch "${latchDir}/${name}.start"
-            '';
-            # A subshell, so `exit` ends the probe whatever devenv wraps it in.
-            latchedOn = key: name: probe: ''
-              (
-                _k="$(${pkgs.coreutils}/bin/stat -c %i.%.9Y "${key}" 2>/dev/null)" || _k=""
-                if [ -n "$_k" ] && [ -e "${latchDir}/${name}.$_k" ]; then exit 0; fi
-                { ${probe}
-                } || exit 1
-                if [ -n "$_k" ]; then ${pkgs.coreutils}/bin/mkdir -p "${latchDir}" && : > "${latchDir}/${name}.$_k"; fi
-                exit 0
-              )
-            '';
-            latched = name: latchedOn "${latchDir}/${name}.start" name;
-
-            # Readiness for a process listening on a unix socket, latched
-            # (`latched`; its exec has to begin with `startStamp NAME`).
+            # Readiness for a process listening on a unix socket.
             #
             # devenv infers a TCP connectivity probe from a process's allocated
             # ports; a socket-only process has none, so `after = [ "…web" ]` —
@@ -3393,14 +3352,11 @@ in
             # accepting connections, which is all a dependent needs to know. On a
             # bench whose site has not been created yet Frappe answers 500, and
             # requiring 2xx would keep nginx down until after `bench provision`.
-            socketReady = name: socket: path: {
-              exec = latched name ''${pkgs.curl}/bin/curl -s -o /dev/null --max-time 4 --unix-socket "${socket}" http://localhost${path}'';
+            socketReady = socket: path: {
+              exec = ''${pkgs.curl}/bin/curl -s -o /dev/null --max-time 4 --unix-socket "${socket}" http://localhost${path}'';
               initial_delay = 2;
               period = 5;
               probe_timeout = 5;
-              # Generous: `bench serve` on a bench with a dozen apps spends a
-              # while importing before it binds anything at all.
-              failure_threshold = 60;
             };
           in
           {
@@ -3990,6 +3946,13 @@ in
             # send both to the bench that holds the preferred one.
             assertions = [
               {
+                assertion = config.process.manager.implementation == "native";
+                message = ''
+                  frappe-nix (${cfg.name}): the bench runs under devenv's native process
+                  manager. Remove process.manager.implementation = "${config.process.manager.implementation}".
+                '';
+              }
+              {
                 assertion = appMode || !sockets || cfg.ports.strict != false;
                 message = ''
                   frappe-nix (${cfg.name}): ports.strict = false is app mode's only. A
@@ -3999,60 +3962,53 @@ in
               }
             ];
 
-            # The top of the `devenv up` script: re-run it inside a systemd scope
-            # of its own. See the processScope option for why.
-            #
-            # systemd-run from PATH, not pkgs.systemd: it has to talk to the user
-            # manager that is actually running. --scope keeps the terminal, the
-            # environment and the foreground process group, and execs the command
-            # itself, so Ctrl-C reaches process-compose exactly as before.
-            # FRAPPE_NIX_SCOPED stops the re-run from scoping itself again. The
-            # show-environment probe makes a machine with no user manager (a bare
-            # SSH login, a container) run unscoped instead of failing to start.
-            #
-            # Then, inside the scope, the lease's own check (portLease): a strict
-            # bench whose port is taken stops here, before anything starts, with
-            # the port and its holder named, as the old bound-port check did. It
-            # holds nothing; frappe-ports, the first process, takes the leases.
-            process.manager.before = lib.mkMerge [
-              (
-                let
-                  ps = cfg.processScope;
-                  unitName = lib.concatMapStrings (c: if builtins.match "[A-Za-z0-9_.-]" c != null then c else "-") (
-                    lib.stringToCharacters cfg.name
-                  );
-                in
-                lib.mkIf (ps.enable && config.process.manager.implementation != "native") ''
-                  if [ -z "''${FRAPPE_NIX_SCOPED:-}" ] \
-                    && command -v systemd-run >/dev/null 2>&1 \
-                    && systemctl --user show-environment >/dev/null 2>&1; then
-                    export FRAPPE_NIX_SCOPED=1
-                    exec systemd-run --user --scope --quiet --collect \
-                      --unit="frappe-nix-${unitName}-$$" \
-                      --description=${lib.escapeShellArg "frappe-nix dev processes (${cfg.name})"} \
-                      -p MemoryHigh=${lib.escapeShellArg ps.memoryHigh} \
-                      ${lib.optionalString (ps.memoryMax != null) "-p MemoryMax=${lib.escapeShellArg ps.memoryMax}"} \
-                      -- "$0" "$@"
-                  fi
-                ''
-              )
-              # Not when this bench's own frappe-ports is running: that holds
-              # these very ports, and devenv attaches to the running manager
-              # after this. Not under the native manager, which has no `before`.
-              (lib.mkIf (config.process.manager.implementation != "native") ''
-                if ! ${portLease.ready}; then
-                  ${portLease.hold { dryRun = true; }} || exit 1
-                  # A fresh start: the last run's readiness latches go (`latched`).
-                  ${pkgs.coreutils}/bin/rm -rf ${lib.escapeShellArg latchDir}
-                fi
-              '')
-            ];
+            # The process manager in a systemd scope of its own; see the
+            # processScope option for why.
+            nix-devops.stack.scope = lib.mkIf cfg.processScope.enable {
+              name = "frappe-nix-${
+                lib.concatMapStrings (c: if builtins.match "[A-Za-z0-9_.-]" c != null then c else "-") (
+                  lib.stringToCharacters cfg.name
+                )
+              }";
+              description = "frappe-nix dev processes (${cfg.name})";
+              properties = {
+                MemoryHigh = cfg.processScope.memoryHigh;
+              }
+              // lib.optionalAttrs (cfg.processScope.memoryMax != null) {
+                MemoryMax = cfg.processScope.memoryMax;
+              };
+            };
 
-            # Ordering uses devenv's own `after`, not the raw process-compose
-            # `depends_on` this replaces: `after` is honoured by whichever manager
-            # is in play (the process-compose backend derives depends_on from it),
-            # and it defaults to @ready rather than @started, so these now wait for
-            # mysql's and redis's actual readiness probes instead of racing them.
+            # The lease's own check (portLease), before anything starts: a strict
+            # bench whose port is taken stops here, with the port and its holder
+            # named. It holds nothing; frappe-ports, the first process, takes the
+            # leases. Only a cold start runs this, so a lease this bench already
+            # has is a stack no manager answers for: one that an older frappe-nix
+            # started under process-compose, or whose manager was killed.
+            nix-devops.stack.before = ''
+              if ${portLease.ready}; then
+                echo "frappe-nix: this bench's processes are running, but not under a manager devenv can reach." >&2
+                if [ -S ${lib.escapeShellArg "${runtime}/pc.sock"} ]; then
+                  echo "frappe-nix: process-compose started them. Stop them with: nix run nixpkgs#process-compose -- -U -u ${runtime}/pc.sock down" >&2
+                else
+                  echo "frappe-nix: \`frappe-nix-ports --json\` has the PID that holds the ports." >&2
+                fi
+                exit 1
+              fi
+              ${portLease.hold { dryRun = true; }}
+            '';
+
+            # Without its ports the bench serves nothing: `devenv up -d` waits for
+            # the lease, and a refusal stops the rest and names the holder. A bench
+            # that passed the check above can still lose a port to one starting
+            # with it.
+            nix-devops.stack.essential = [ "frappe-ports" ];
+
+            # devenv's `after` means @ready by default, so what follows mysql and
+            # redis waits for their readiness probes instead of racing them. The
+            # manager probes a process until it is ready and then no more, and it
+            # reads no failure_threshold: one that never gets there stays
+            # "starting", and what follows it waits (`ready.timeout` unset).
             processes =
               let
                 # Anything that can send mail waits for the catcher, so the first
@@ -4085,8 +4041,7 @@ in
                     # leave EADDRINUSE behind. This belongs in exec, not a task: the
                     # manager re-runs exec on restart, not the task graph.
                     exec =
-                      startStamp "runtime"
-                      + lib.optionalString sockets ''
+                      lib.optionalString sockets ''
                         rm -f "${webSocket}"
                       ''
                       + ''
@@ -4111,20 +4066,15 @@ in
                   # protocols" on every probe. ping is cheap, side-effect free, and
                   # proves the WSGI half is wired through a2wsgi; the realtime half
                   # announces itself with the redis bridge line at startup.
-                  // lib.optionalAttrs sockets { ready = socketReady "runtime" "${webSocket}" "/api/method/ping"; }
+                  // lib.optionalAttrs sockets { ready = socketReady "${webSocket}" "/api/method/ping"; }
                   // lib.optionalAttrs (!sockets) {
                     ports.main.allocate = webBase;
-                    # A process that allocates a port and has no probe falls back
-                    # to `native` supervision, and anything declaring `after` on it
-                    # then fails to load with "no health check exists" — see the
-                    # long comment on nginx below for what that mode does. So the
-                    # TCP path needs a probe just as much as the socket one.
+                    # An answer, as on the socket: devenv would only try the port.
                     ready = {
-                      exec = latched "runtime" "${pkgs.curl}/bin/curl -s -o /dev/null --max-time 4 http://127.0.0.1:${toString webPort}/api/method/ping";
+                      exec = "${pkgs.curl}/bin/curl -s -o /dev/null --max-time 4 http://127.0.0.1:${toString webPort}/api/method/ping";
                       initial_delay = 2;
                       period = 5;
                       probe_timeout = 5;
-                      failure_threshold = 60;
                     };
                   };
                 };
@@ -4145,7 +4095,7 @@ in
                     # (frappe_unixsock rewrites the bind address), but still passed:
                     # it is the port the site is actually reachable on, and it is
                     # what `bench serve` logs.
-                    exec = startStamp "web" + ''
+                    exec = ''
                       exec ${pythonEnvs.devPythonEnv}/bin/bench serve --port ${toString webPort}${
                         lib.optionalString (!cfg.watch.python) " --noreload"
                       }
@@ -4160,7 +4110,7 @@ in
                   }
                   # Without nginx out front, the web server owns the public port.
                   // lib.optionalAttrs (!sockets) { ports.main.allocate = webBase; }
-                  // lib.optionalAttrs sockets { ready = socketReady "web" "$FRAPPE_NIX_WEB_SOCKET" "/"; };
+                  // lib.optionalAttrs sockets { ready = socketReady "$FRAPPE_NIX_WEB_SOCKET" "/"; };
 
                   scheduler = {
                     # bench resolves its bench by walking *up* from cwd
@@ -4209,8 +4159,7 @@ in
                     # equivalent — it unlinks its own, and the reloader child
                     # inherits the fd instead of rebinding.)
                     exec =
-                      startStamp "socketio"
-                      + lib.optionalString sockets ''
+                      lib.optionalString sockets ''
                         rm -f "$FRAPPE_SOCKETIO_UDS"
                       ''
                       + ''
@@ -4223,7 +4172,7 @@ in
                     env.FRAPPE_SOCKETIO_PORT = toString config.processes.socketio.ports.main.value;
                   }
                   // lib.optionalAttrs sockets {
-                    ready = socketReady "socketio" "$FRAPPE_SOCKETIO_UDS" "/socket.io/";
+                    ready = socketReady "$FRAPPE_SOCKETIO_UDS" "/socket.io/";
                   };
                 };
               in
@@ -4232,74 +4181,37 @@ in
                 # held until it stops (portLease, nix-devops's lib.portLease). Nothing to
                 # wait for: it is the first thing that runs.
                 frappe-ports = {
-                  exec = startStamp "frappe-ports" + portLease.hold { exec = true; };
+                  exec = portLease.hold { exec = true; };
                   # Not the file alone: one a killed holder left behind would
-                  # pass before this holder has written its own. Latched
-                  # (`latched`): nginx and Mailpit read it long after it passed.
-                  # Cheap (portLease.ready), so failures come a second apart,
-                  # and failing it many times over is no failure: the holder
-                  # ends `devenv up` itself when it cannot lease, so the
-                  # threshold only has to outlast a slow start on a loaded host
-                  # (process-compose stops a process whose readiness fails that
-                  # many times in a row; at 30 that was half a minute).
+                  # pass before this holder has written its own.
                   ready = {
-                    exec = latched "frappe-ports" portLease.ready;
+                    exec = portLease.ready;
                     period = 1;
                     probe_timeout = 5;
-                    failure_threshold = 600;
                   };
                   # A second run would lease afresh, perhaps other ports, under
                   # an nginx and a Mailpit already bound to the first's.
                   restart.on = "never";
-                  # And a refusal ends `devenv up` with the holder named: by
-                  # default process-compose only skips the processes after it
-                  # and keeps the rest running. A bench that passed the check
-                  # above can still lose a port to one starting with it.
-                  # devenv's restart.on has no such value; its process-compose
-                  # attributes win over the ones derived from it.
-                  process-compose.availability.restart = "exit_on_failure";
                 };
 
                 # devenv's own probe is `mariadb-admin ping` with no timeout at
                 # either layer. Against a server that accepts the connection and
                 # then never answers — exactly what a wedged orphan does — every
                 # probe blocks forever, and they pile up unbounded until the
-                # readiness deadline kills the process. `timeout` is the hard
-                # guarantee (--connect-timeout only covers the connect, not the
-                # read that actually hangs); probe_timeout lets process-compose
-                # reap it too.
-                #
-                # Latched on the server's socket (`latchedOn`): the runtime
-                # reads it after the tasks, and again at each restart.
+                # server is gone. `timeout` is the hard guarantee
+                # (--connect-timeout only covers the connect, not the read that
+                # actually hangs, and devenv gives up on a probe past
+                # probe_timeout without killing it).
                 mysql.ready = {
-                  exec = lib.mkForce (
-                    latchedOn mysqlSocket "mysql"
-                      ''MYSQL_PWD="" ${pkgs.coreutils}/bin/timeout 5 ${cfg.mariadb.package}/bin/mariadb-admin --defaults-file=${emptyCnf} --connect-timeout=3 ping -u root --silent''
-                  );
+                  exec = lib.mkForce ''MYSQL_PWD="" ${pkgs.coreutils}/bin/timeout 5 ${cfg.mariadb.package}/bin/mariadb-admin --defaults-file=${emptyCnf} --connect-timeout=3 ping -u root --silent'';
                   probe_timeout = 10;
                   period = 5;
-                  failure_threshold = 60;
                 };
 
-                # devenv's own `redis-cli -s … ping`, latched on its socket as
-                # mysql's is. Over TCP (sockets off) devenv's probe stands.
-                #
-                # The threshold is not devenv's: process-compose stops a process
-                # whose readiness fails that many times in a row and starts it
-                # again, however long it has been up, and on a stalled host even a
-                # latched probe times out. devenv's five allow redis under a
-                # minute, and a redis restarted under a running `install-app`
-                # fails it: Frappe's cache then answers None for System Settings.
+                # devenv's own probe, with time for a loaded host.
                 redis.ready = {
-                  exec = lib.mkIf sockets (
-                    lib.mkForce (
-                      latchedOn redisSocket "redis"
-                        "${config.services.redis.package}/bin/redis-cli -s ${lib.escapeShellArg redisSocket} ping"
-                    )
-                  );
                   period = 5;
                   probe_timeout = lib.mkForce 5;
-                  failure_threshold = lib.mkForce 60;
                 };
 
                 watch = {
@@ -4340,44 +4252,15 @@ in
                         "devenv:processes:socketio"
                       ]
                   );
-                  # Load-bearing, and not for the health reporting.
-                  #
-                  # devenv picks a supervisor per process
-                  # (src/modules/processes.nix, `supervisionMode`):
-                  # process-compose keeps the lifecycle only when it can also
-                  # run the readiness check, which for a `ready = null` process
-                  # means it must have no allocated ports and no tcp `listen`.
-                  # nginx has a port and had no probe, so it — alone of our
-                  # processes — fell back to `native`, meaning the wrapper
-                  # process-compose execs supervises nginx itself.
-                  #
-                  # That flips one more switch in devenv-tasks: `native` clears
-                  # `ignore_process_deps` (devenv-tasks/src/tasks.rs), so the
-                  # wrapper stops trusting process-compose's `depends_on` and
-                  # walks nginx's own dependency graph — web, socketio,
-                  # frappe:config, and through them redis, mysql, mailpit —
-                  # trying to *start* each one. Those are already running under
-                  # their own wrappers, which hold the flocks in
-                  # $DEVENV_RUNTIME/processes/guardians, so every claim comes
-                  # back "process redis is already managed" and the failures
-                  # cascade back up to nginx as `Dependency failed`. Result: the
-                  # one process that owns the public port is the one that never
-                  # starts.
-                  #
-                  # A probe of any kind puts nginx back on the `external` path
-                  # with everything else. Deliberately not `curl -f`, for the
-                  # reason socketReady spells out — and here it also keeps the
-                  # probe about *nginx*: a 502 from a still-warming upstream is
-                  # an answer, so this reports on the listener we own rather
-                  # than re-testing the dependencies we already waited for. And
-                  # the listener must be ours: the identity it answers is this
-                  # bench's, not a neighbour's that holds the same port.
+                  # Not devenv's TCP probe, which any listener on the port passes:
+                  # the identity it answers is this bench's, not a neighbour's
+                  # that holds the same port. And nginx's own answer rather than
+                  # an upstream's, whose processes `after` already waited for.
                   ready = {
                     exec = ''[ "$(${pkgs.curl}/bin/curl -s --max-time 4 "http://127.0.0.1:${portLease.read "web"}/__frappe_nix/bench")" = ${lib.escapeShellArg portLease.benchId} ]'';
                     initial_delay = 1;
                     period = 5;
                     probe_timeout = 5;
-                    failure_threshold = 60;
                   };
                 };
               }
@@ -4419,8 +4302,7 @@ in
                   # nix-devops's lib.mailpit, on the ports frappe-ports leased:
                   # devenv's own command takes its ports at evaluation.
                   exec = lib.mkForce (
-                    startStamp "mailpit"
-                    + inputs.nix-devops.lib.mailpit.command {
+                    inputs.nix-devops.lib.mailpit.command {
                       inherit pkgs;
                       inherit (config.services.mailpit) package;
                       database = "$DEVENV_STATE/mailpit/db.sqlite3";
@@ -4442,15 +4324,10 @@ in
                   # "wait" means @ready — devenv's default — so it needs a probe
                   # of its own. The UI port is a real check: Mailpit only serves
                   # it once its listeners are up.
-                  # Latched (`latched`): the runtime reads it after the tasks.
-                  # Patient, as redis's is: devenv's defaults (1 s, three times)
-                  # restart it on a busy host, and each start of a process runs
-                  # its tasks again, frappe:apps-reconcile among them.
                   ready = {
-                    exec = latched "mailpit" "${pkgs.curl}/bin/curl -sf -o /dev/null --max-time 4 \"http://${mp.host}:${portLease.read "mailpit_ui"}/\"";
+                    exec = "${pkgs.curl}/bin/curl -sf -o /dev/null --max-time 4 \"http://${mp.host}:${portLease.read "mailpit_ui"}/\"";
                     period = 5;
                     probe_timeout = 5;
-                    failure_threshold = 60;
                   };
                 }
                 // lib.optionalAttrs mp.pop3.enable {
@@ -4476,11 +4353,8 @@ in
                   config="$FRAPPE_BENCH_ROOT/sites/common_site_config.json"
                   ports=${lib.escapeShellArg portLease.file}
                   # Wait for the lease rather than read a ports.json not yet
-                  # written. Under process-compose each process runs in its own
-                  # devenv-tasks wrapper (`--mode all`), which runs this task too
-                  # but leaves the ordering on frappe-ports to process-compose:
-                  # in frappe-ports' own wrapper and in redis's it starts before
-                  # the holder has written the file. Up to a deadline, not a
+                  # written: `after` has seen to it on `devenv up`, but not when
+                  # the task is run by itself. Up to a deadline, not a
                   # count of tries (the tries' cost grows with the host's load),
                   # and past it the task fails, saying so, rather than going on
                   # to a ports.json that is not there or not this holder's.

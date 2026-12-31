@@ -112,13 +112,13 @@ expect() {
   fi
 }
 
-# Inside a dev shell: its process-compose answers, not merely left a socket file.
-pc_up() { [ -S "$PC_SOCKET_PATH" ] && timeout 10 process-compose -U -u "$PC_SOCKET_PATH" process list > /dev/null 2>&1; }
+# Inside a dev shell: its process manager answers.
+stack_up() { timeout 20 devenv processes list > /dev/null 2>&1; }
 
 # A self-hosted runner reuses its work directory, so a bench a previous job on
-# it left running (or a socket it left behind) sits at the same paths: stop it.
+# it left running sits at the same paths: stop it.
 stop_leftover() {
-  dev "$1" bash -c 'if [ -S "$PC_SOCKET_PATH" ]; then timeout 60 process-compose -U -u "$PC_SOCKET_PATH" down > /dev/null 2>&1 || true; rm -f "$PC_SOCKET_PATH"; fi'
+  dev "$1" bash -c 'timeout 120 devenv down > /dev/null 2>&1 || true'
 }
 
 # An offset for a step that needs exact ports of its own, SHIFT along: by hand
@@ -216,9 +216,9 @@ cmd_main() {
 # Inside the fixture's dev shell, with nothing started and the tests module off.
 cmd_tests_off() {
   local out="$DEVENV_ROOT/.dev-dist/test" name
-  ! pc_up || fail "the bench is already up before the tests-off run"
+  ! stack_up || fail "the bench is already up before the tests-off run"
   frappe-test --ci || fail "frappe-test --ci with tests off exited $?"
-  ! pc_up || fail "frappe-test --ci with tests off started process-compose ($PC_SOCKET_PATH)"
+  ! stack_up || fail "frappe-test --ci with tests off started the bench"
   for name in up site tests coverage testmap composition; do
     [ "$(json "$out/frappe-test-report.json" "d['stages']['$name']")" = skipped ] || fail "tests off: stage $name was not skipped"
   done
@@ -373,7 +373,7 @@ cmd_ports() {
   ok "devenv up on a port another bench holds leases the next one, $p3, and answers there as itself"
 
   set +e
-  (cd "$wt" && FRAPPE_NIX_CI=1 FRAPPE_NIX_STRICT_PORTS=1 FRAPPE_NIX_PORT_OFFSET="$((p1 - 8000))" nix develop "${NIXFLAGS[@]}" -c devenv up -D) > "$WORK/ports-strict.log" 2>&1
+  (cd "$wt" && FRAPPE_NIX_CI=1 FRAPPE_NIX_STRICT_PORTS=1 FRAPPE_NIX_PORT_OFFSET="$((p1 - 8000))" nix develop "${NIXFLAGS[@]}" -c devenv up -d) > "$WORK/ports-strict.log" 2>&1
   local rc=$?
   set -e
   if [ "$rc" = 0 ] || ! grep -q "already in use: nginx=127.0.0.1:$p1" "$WORK/ports-strict.log" \
@@ -387,7 +387,7 @@ cmd_ports() {
 
 # Inside a dev shell: bring the bench up, report its ports, take it down.
 cmd_up_and_report() {
-  devenv up -D
+  devenv up -d
   local port="" mail
   for _ in $(seq 150); do
     port="$(jq -r '.webserver_port // empty' "$FRAPPE_BENCH_ROOT/sites/common_site_config.json" 2> /dev/null || true)"
@@ -404,7 +404,7 @@ cmd_up_and_report() {
       echo "IDENTITY=ok"
     fi
   fi
-  process-compose -U -u "$PC_SOCKET_PATH" down > /dev/null 2>&1 || true
+  devenv down > /dev/null 2>&1 || true
   [ -n "$port" ] || fail "the bench did not answer"
   echo "PORT=$port"
 }
@@ -481,10 +481,10 @@ lock_holders() {
 # Never fails: it reports, for the run that follows to be read against.
 cmd_down_check() {
   group "down-check: is the bench still up after frappe-test --down"
-  if pc_up; then
-    echo "process-compose still answers on $PC_SOCKET_PATH"
+  if stack_up; then
+    echo "the process manager still answers"
   else
-    echo "process-compose is down"
+    echo "the process manager is down"
   fi
   echo "processes under $DEVENV_ROOT:"
   procs_in_root
@@ -530,7 +530,7 @@ db_state() {
 }
 
 # Inside a dev shell, after a bench did not come up: what its reconcile-apps was
-# waiting on, what process-compose has, what else runs in this directory, and what
+# waiting on, what the process manager has, what else runs in this directory, and what
 # the database is doing.
 diagnose_no_bench() {
   local lock="$FRAPPE_BENCH_ROOT/sites/$SITE/locks/reconcile-apps.lock"
@@ -545,8 +545,8 @@ diagnose_no_bench() {
   rename_procs
   echo "database:"
   db_state
-  echo "process-compose:"
-  timeout 10 process-compose -U -u "$PC_SOCKET_PATH" process list -o wide 2>&1 || echo "  no process-compose answers on $PC_SOCKET_PATH"
+  echo "devenv processes list:"
+  timeout 20 devenv processes list 2>&1 || true
   echo "processes under $DEVENV_ROOT:"
   procs_in_root
   echo "common_site_config.json:"
@@ -557,7 +557,7 @@ diagnose_no_bench() {
 
 # Inside the renamed app's dev shell.
 cmd_rename_site() {
-  devenv up -D
+  devenv up -d
   local port=""
   # The rename runs inside the runtime's start, behind the apps reconcile's site lock: on a
   # loaded runner that takes minutes. 600 tries two seconds apart give it 20.
@@ -620,14 +620,14 @@ cmd_parallel() {
   wait "$pb" || rb=$?
   endgroup
   if [ "$ra" != 0 ] || [ "$rb" != 0 ]; then
-    dev "$a" bash "$HERE/run.sh" pc-state > "$WORK/parallel-pc-a.log" 2>&1 || true
-    dev "$b" bash "$HERE/run.sh" pc-state > "$WORK/parallel-pc-b.log" 2>&1 || true
+    dev "$a" bash "$HERE/run.sh" stack-state > "$WORK/parallel-stack-a.log" 2>&1 || true
+    dev "$b" bash "$HERE/run.sh" stack-state > "$WORK/parallel-stack-b.log" 2>&1 || true
     tail -n 80 "$WORK/parallel-a.log" "$WORK/parallel-b.log"
     fail "two same-name benches at once: frappe-test --ci exited $ra and $rb"
   fi
   ok "two copies of one app, one name, frappe-test --ci at once: both exit 0"
-  dev "$a" bash "$HERE/run.sh" pc-state > "$WORK/parallel-pc-a.log" 2>&1 || true
-  dev "$b" bash "$HERE/run.sh" pc-state > "$WORK/parallel-pc-b.log" 2>&1 || true
+  dev "$a" bash "$HERE/run.sh" stack-state > "$WORK/parallel-stack-a.log" 2>&1 || true
+  dev "$b" bash "$HERE/run.sh" stack-state > "$WORK/parallel-stack-b.log" 2>&1 || true
 
   expect 0 "$WORK/parallel-ports-a.log" dev "$a" bash "$HERE/run.sh" report-ports
   expect 0 "$WORK/parallel-ports-b.log" dev "$b" bash "$HERE/run.sh" report-ports
@@ -680,7 +680,7 @@ s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(3600)' "$held" &
     && grep -qx 'IDENTITY=ok' "$WORK/parallel-outside.log" || fail "with $held held outside frappe-nix the bench serves on '$p'"
   ok "a web port held outside frappe-nix ($held) is moved past, to $p"
   set +e
-  (cd "$a" && FRAPPE_NIX_CI=1 FRAPPE_NIX_STRICT_PORTS=1 FRAPPE_NIX_PORT_OFFSET="$off" nix develop "${NIXFLAGS[@]}" -c devenv up -D) > "$WORK/parallel-outside-strict.log" 2>&1
+  (cd "$a" && FRAPPE_NIX_CI=1 FRAPPE_NIX_STRICT_PORTS=1 FRAPPE_NIX_PORT_OFFSET="$off" nix develop "${NIXFLAGS[@]}" -c devenv up -d) > "$WORK/parallel-outside-strict.log" 2>&1
   local rc=$?
   set -e
   if [ "$rc" = 0 ] || ! grep -q "nginx=127.0.0.1:$held is in use by a process outside frappe-nix" "$WORK/parallel-outside-strict.log"; then
@@ -692,14 +692,14 @@ s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(3600)' "$held" &
   ok "FRAPPE_NIX_STRICT_PORTS=1: refused, naming a process outside frappe-nix"
 }
 
-# Inside a dev shell: what its process-compose runs, and the tail of the logs of
+# Inside a dev shell: what its process manager runs, and the tail of the logs of
 # the processes that hold or bind the leased ports.
-cmd_pc_state() {
+cmd_stack_state() {
   local p
-  timeout 10 process-compose -U -u "$PC_SOCKET_PATH" process list -o wide || true
+  timeout 20 devenv processes list || true
   for p in frappe-ports nginx mailpit redis; do
     echo "── $p"
-    timeout 10 process-compose -U -u "$PC_SOCKET_PATH" process logs "$p" --tail 40 || true
+    timeout 20 devenv processes logs "$p" -n 40 || true
   done
 }
 
@@ -707,7 +707,7 @@ cmd_pc_state() {
 # answers on them and what devguard and the site config were handed.
 cmd_report_ports() {
   local f="$FRAPPE_NIX_PORTS_FILE" web id
-  frappe-nix-ports > /dev/null || { cmd_pc_state; fail "frappe-nix-ports: the bench is not up"; }
+  frappe-nix-ports > /dev/null || { cmd_stack_state; fail "frappe-nix-ports: the bench is not up"; }
   web="$(jq -r .web "$f")"
   id="$(jq -r .bench_id "$f")"
   [ "$(curl -s --max-time 5 "http://127.0.0.1:$web/__frappe_nix/bench")" = "$id" ] || fail "port $web does not answer as $id"
@@ -819,7 +819,7 @@ case "${1:-}" in
     ;;
   parallel) cmd_parallel ;;
   report-ports) cmd_report_ports ;;
-  pc-state) cmd_pc_state ;;
+  stack-state) cmd_stack_state ;;
   collect-ports) cmd_collect_ports ;;
   *)
     echo "usage: $0 main|erpnext|parallel|collect-ports" >&2

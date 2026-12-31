@@ -4,12 +4,23 @@ description: What devenv up runs, how several benches share one machine over uni
 nav_title: Development
 order: 4
 tags: [devenv, development, ports, sockets]
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
-`devenv up` runs the full stack through process-compose. **Several benches can run at once**: everything that can be is on a unix socket under `$DEVENV_RUNTIME`, which devenv gives each project uniquely, and the ports that remain are per bench.
+`devenv up` runs the full stack under devenv's own process manager. **Several benches can run at once**: everything that can be is on a unix socket under `$DEVENV_RUNTIME`, which devenv gives each project uniquely, and the ports that remain are per bench.
 
 You enter the shell with `direnv allow` (or `nix develop --no-pure-eval`) and start the stack with `devenv up`. [Getting started](../getting-started.md) shows the first run.
+
+`devenv up` prints every process's log until Ctrl-C, which stops the stack. A second `devenv up` follows the stack that is running, and its Ctrl-C leaves that alone. From any other terminal in the shell:
+
+| Command                                                  | What it does                                                    |
+| -------------------------------------------------------- | --------------------------------------------------------------- |
+| `devenv up -d`                                           | Starts the stack in the background, and returns once its ports are leased. |
+| `devenv down`                                            | Stops it.                                                       |
+| `devenv processes list`                                  | Every process and its state.                                    |
+| `devenv processes logs NAME`                             | The end of one process's log.                                   |
+| `devenv processes restart NAME`, `stop NAME`, `start NAME` | One process.                                                  |
+| `bench ui`                                               | The same, interactively.                                        |
 
 ## What runs
 

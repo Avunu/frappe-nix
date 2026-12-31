@@ -112,8 +112,9 @@ let
       // extra;
     })).devenv.shells.default;
   benchShell = shellOf { };
-  # What `devenv up` runs before process-compose, in bench mode.
-  benchUpPreamble = benchShell.process.manager.before;
+  # What `devenv up` runs before the process manager, on a cold start.
+  before = shell: shell.nix-devops.stack.before;
+  benchUpPreamble = before benchShell;
   # The same with ports.strict = false, ports.base set, and sockets off.
   looseShell = shellOf { ports.strict = false; };
   baseShell = shellOf { ports.base = 8111; };
@@ -122,15 +123,15 @@ let
     ports.strict = false;
   };
   set123 = portsOf { ports.offset = 123; };
-  # Under devenv's native manager, which refuses a process.manager.before.
-  nativeShell =
+  # On a manager the bench does not run under.
+  composeShell =
     (benchFlake (_: {
       frappe-nix = {
         enable = true;
         name = "example-bench";
         workspaceRoot = ../fixtures/lock-audit;
       };
-      devenv.shells.default.process.manager.implementation = "native";
+      devenv.shells.default.process.manager.implementation = "process-compose";
     })).devenv.shells.default;
   # A shell's failed assertions that name MATCH: pure evaluation fails devenv's
   # own "current directory" one in every shell.
@@ -211,15 +212,14 @@ let
       && lib.hasInfix "frappe-nix-lease-ready" benchShell.processes.frappe-ports.ready.exec
       && benchShell.processes.frappe-ports.after == [ ]
       && benchShell.processes.frappe-ports.restart.on == "never"
-      && benchShell.processes.frappe-ports.process-compose.availability.restart == "exit_on_failure"
+      && benchShell.nix-devops.stack.essential == [ "frappe-ports" ]
     ) "no frappe-ports process holding the leases, or one whose refusal does not end devenv up";
     # What polls the lease while a bench starts (the frappe-ports probe, every
-    # second, and frappe:config's wait, in each process's wrapper) is the shell
+    # second, and frappe:config's wait) is the shell
     # check, not a Python start-up: on a loaded CI host that outlasted the
     # probe's timeout, and the bench never came up. The wait has a deadline,
-    # FRAPPE_NIX_UP_TIMEOUT's less 30 s, and fails saying so, in the wrapper's
-    # log as it happens (showOutput); the probe's threshold outlasts a slow
-    # start.
+    # FRAPPE_NIX_UP_TIMEOUT's less 30 s, and fails saying so as it happens
+    # (showOutput).
     assert lib.assertMsg
       (
         let
@@ -228,7 +228,6 @@ let
           wait = task.exec;
         in
         !(lib.hasInfix "frappe-nix-port-lease" probe.exec)
-        && probe.failure_threshold * probe.period >= 300
         && lib.hasInfix "frappe-nix-lease-ready" wait
         && !(lib.hasInfix "frappe-nix-port-lease" wait)
         && lib.hasInfix "frappe-ports has not leased this bench's ports" wait
@@ -237,60 +236,28 @@ let
         && lib.hasInfix "exit 1" wait
         && task.showOutput
       )
-      "the lease is polled through Python, without a deadline (FRAPPE_NIX_UP_TIMEOUT's), with its failure hidden until the wrapper exits, or with a probe threshold a slow start exhausts";
+      "the lease is polled through Python, without a deadline (FRAPPE_NIX_UP_TIMEOUT's), or with its failure hidden";
     # The holder, and every other run of the tool, is nix-devops's
     # lib.portLease.tool, isolated (python3 -I, lib.python.command), which
     # nix-devops's lib-port-lease checks hold it to.
-    # process-compose reads a dependency's health once, late: one failed probe
-    # of a process that was ready skips its dependents for good (nginx, on a
-    # loaded CI host). So whatever something waits on is latched once ready,
-    # per start of that process (devenv.nix, `latched`).
+    # What something waits on @ready says when it is: a process with neither a
+    # probe nor a port is ready as soon as it starts.
+    assert lib.assertMsg (lib.all (p: (benchShell.processes.${p}.ready.exec or null) != null) [
+      "frappe-ports"
+      "mailpit"
+      "mysql"
+      "nginx"
+      "redis"
+      # The runtime, or `web` on a bench that runs the split processes.
+      (if benchShell.processes ? runtime then "runtime" else "web")
+    ]) "a process something waits on @ready has no readiness probe";
+    # devenv gives up on a probe past probe_timeout without killing it, so one
+    # that can hang against a server that accepts and never answers piles up.
     assert lib.assertMsg (
-      let
-        # The runtime, or `web` on a bench that runs the split processes.
-        server = if benchShell.processes ? runtime then "runtime" else "web";
-      in
-      lib.all
-        (
-          p:
-          lib.hasInfix "${benchShell.env.DEVENV_RUNTIME}/frappe-nix/ready" (
-            benchShell.processes.${p}.ready.exec or ""
-          )
-        )
-        [
-          "frappe-ports"
-          "mailpit"
-          "mysql"
-          "redis"
-          server
-        ]
-      # (Not the server's exec: it names the bench's Python env, which this
-      # fixture cannot build. devenvSource has it.)
-      && lib.all (p: lib.hasInfix "frappe-nix/ready/${p}.start" benchShell.processes.${p}.exec) [
-        "frappe-ports"
-        "mailpit"
-      ]
-      && contains "startStamp \"runtime\"" devenvSource
-      && contains "exec = startStamp \"web\" + ''" devenvSource
-    ) "a process something waits on @ready has a readiness probe that can flap after it passed";
-    # process-compose stops, and restarts, a process whose readiness fails
-    # failure_threshold times in a row, also long after it was ready. On a
-    # stalled CI host that was redis, in the middle of an install-app. So every
-    # probe gives a process five minutes, with sockets off too.
-    assert lib.assertMsg
-      (lib.all
-        (
-          shell:
-          lib.all (p: p.ready == null || p.ready.failure_threshold * p.ready.period >= 300) (
-            lib.attrValues shell.processes
-          )
-        )
-        [
-          benchShell
-          tcpShell
-        ]
-      )
-      "a readiness probe gives up within five minutes, which restarts a healthy process on a stalled host";
+      lib.hasInfix "timeout 5" benchShell.processes.mysql.ready.exec
+      && lib.hasInfix "--max-time" benchShell.processes.mailpit.ready.exec
+      && lib.hasInfix "--max-time" benchShell.processes.nginx.ready.exec
+    ) "a readiness probe has no timeout of its own";
     assert lib.assertMsg (
       lib.all (p: lib.elem "devenv:processes:frappe-ports" benchShell.processes.${p}.after) [
         "nginx"
@@ -321,15 +288,24 @@ let
 " benchShell.processes.frappe-ports.exec
       && !(contains "portsFreeCheck" devenvSource)
     ) "bench mode's devenv up is not strict, or the old bound-port check is still there";
-    # A second `devenv up` on a running bench attaches: the check is skipped
-    # while this bench's own lease is up. None under the native manager.
+    # On a cold start this bench's own lease is a stack no manager answers for:
+    # refused, before the dry run would report a neighbour.
     assert lib.assertMsg (
-      lib.hasInfix "if ! " benchUpPreamble
-      && lib.hasInfix "frappe-nix-lease-ready ${benchShell.env.DEVENV_RUNTIME}" benchUpPreamble
-      && !(lib.hasInfix "frappe-nix-port-lease" nativeShell.process.manager.before)
-      && !(lib.hasInfix "frappe-nix-lease-ready" nativeShell.process.manager.before)
-      && failed "process.manager.before" nativeShell == [ ]
-    ) "the lease check runs on a bench already up, or under the native manager";
+      lib.hasInfix "frappe-nix-lease-ready ${benchShell.env.DEVENV_RUNTIME}" benchUpPreamble
+      && lib.hasInfix "not under a manager devenv can reach" benchUpPreamble
+    ) "devenv up starts a second stack over one it cannot reach";
+    # The native manager, and its scope and limits (processScope).
+    assert lib.assertMsg (
+      benchShell.process.manager.implementation == "native"
+      && benchShell.process.manager.before == ""
+      && failed "native process" benchShell == [ ]
+      && failed "native process" composeShell != [ ]
+      && benchShell.nix-devops.stack.scope.name == "frappe-nix-example-bench"
+      && benchShell.nix-devops.stack.scope.properties == { MemoryHigh = "40%"; }
+      && (shellOf { processScope.enable = false; }).nix-devops.stack.scope == null
+      &&
+        (shellOf { processScope.memoryMax = "60%"; }).nix-devops.stack.scope.properties.MemoryMax == "60%"
+    ) "the bench is not under devenv's native manager, or processScope does not reach it";
     # Bench mode cannot move (its webserver_port is committed); TCP mode is
     # strict whatever the option says. Bench mode's hint is not the variable.
     assert lib.assertMsg (
@@ -343,7 +319,7 @@ let
     assert lib.assertMsg (
       lib.hasInfix "FRAPPE_NIX_CI" benchUpPreamble
       && lib.hasInfix "FRAPPE_NIX_CI" benchShell.processes.frappe-ports.exec
-      && !(lib.hasInfix "FRAPPE_NIX_CI" tcpShell.process.manager.before)
+      && !(lib.hasInfix "FRAPPE_NIX_CI" (before tcpShell))
     ) "bench mode's ports do not move in CI mode, or TCP mode's do";
     # FRAPPE_NIX_STRICT_PORTS=0 never loosens bench mode; it does app mode's.
     assert lib.assertMsg (
@@ -353,11 +329,13 @@ let
     ) "FRAPPE_NIX_STRICT_PORTS=0 loosens bench mode, or app mode is not loose by default";
     assert lib.assertMsg (
       lib.hasInfix "_port_lease_strict=
-" looseShell.process.manager.before
-      && lib.hasInfix "--pin web" baseShell.process.manager.before
-      && lib.hasInfix "--pin-hint 'The web port is frappe-nix.ports.base (8111), which FRAPPE_NIX_PORT_OFFSET'" baseShell.process.manager.before
+" (before looseShell)
+      && lib.hasInfix "--pin web" (before baseShell)
+      && lib.hasInfix "--pin-hint 'The web port is frappe-nix.ports.base (8111), which FRAPPE_NIX_PORT_OFFSET'" (
+        before baseShell
+      )
       && lib.hasInfix "_port_lease_strict=--strict
-" tcpShell.process.manager.before
+" (before tcpShell)
       && lib.hasInfix "'web/web=127.0.0.1:" tcpShell.processes.frappe-ports.exec
     ) "ports.strict = false, ports.base's pin or TCP mode's strictness is not what the lease runs";
     # The values every bench had before this change.
@@ -876,15 +854,18 @@ in
           chmod +x "$1"
         }
         # devenv fails as a taken port does, unless STUB_DEVENV_OK, when it brings the bench
-        # up ($STATE/pc-up, which `process list` then answers for and `down` removes).
-        stub stubs/devenv '[ -n "''${STUB_DEVENV_OK:-}" ] && touch "$STATE/pc-up" && exit 0
+        # up ($STATE/up, which `processes list` then answers for and `down` removes). The
+        # bench is up already unless STUB_DOWN, with the processes $STATE/procs names.
+        stub stubs/devenv 'case "$*" in
+          "processes list"*) { [ -z "$STUB_DOWN" ] || [ -e "$STATE/up" ]; } || exit 1
+            list=""
+            while read -r p; do list="$list''${list:+,}{\"name\":\"$p\",\"state\":\"up\"}"; done < <(cat "$STATE/procs" 2> /dev/null)
+            echo "[$list]"; exit 0 ;;
+          down) rm -f "$STATE/up"; exit 0 ;;
+        esac
+        [ -n "''${STUB_DEVENV_OK:-}" ] && touch "$STATE/up" && exit 0
         echo "frappe-nix: cannot start fixture: already in use: nginx=127.0.0.1:8000" >&2
         echo "    FRAPPE_NIX_PORT_OFFSET=<n> nix develop --no-pure-eval   (or direnv reload)" >&2; exit 1'
-        stub stubs/process-compose 'case "$*" in
-          *" process list") [ -z "$STUB_PC_DOWN" ] || [ -e "$STATE/pc-up" ] ;;
-          *" process get "*) grep -qx "''${@: -1}" "$STATE/procs" 2> /dev/null ;;
-          *" down") rm -f "$STATE/pc-up" ;;
-        esac'
         stub stubs/mariadb-admin 'exit 0'
         # The dev shell's bench, for `bench provision` (frappe-test calls nothing else on it).
         stub stubs/bench '[ "$1" = provision ] || exit 0
@@ -924,8 +905,8 @@ in
         ln -s "$PWD/repo" bench/apps/fixture
 
         export PATH="$PWD/stubs:$PATH" FRAPPE_BENCH_ROOT="$PWD/bench" DEVENV_ROOT="$PWD/repo" \
-          FRAPPE_SITE=dev.localhost PC_SOCKET_PATH="$PWD/pc.sock" FRAPPE_DB_SOCKET=/nowhere \
-          STUB_PC_DOWN=""
+          FRAPPE_SITE=dev.localhost FRAPPE_DB_SOCKET=/nowhere \
+          STUB_DOWN=""
         run() { # <expected exit> <label> <args…>
           local want="$1" label="$2" rc=0
           shift 2
@@ -944,12 +925,12 @@ in
         stage() { jq -r ".stages[\"$1\"]" out/frappe-test-report.json; }
 
         began="$SECONDS"
-        STUB_PC_DOWN=1 run 10 "devenv up fails" --no-coverage --no-composition --reuse-site
+        STUB_DOWN=1 run 10 "devenv up fails" --no-coverage --no-composition --reuse-site
         [ $((SECONDS - began)) -lt 60 ] || fail "a failed devenv up waited"
-        grep -q 'FRAPPE_NIX_PORT_OFFSET' run.log && grep -q 'devenv up -D failed' run.log || fail "devenv up's message is lost: $(cat run.log)"
+        grep -q 'FRAPPE_NIX_PORT_OFFSET' run.log && grep -q 'devenv up -d failed' run.log || fail "devenv up's message is lost: $(cat run.log)"
         [ "$(stage up)" = error ] || fail "no report with up=error: $(cat out/frappe-test-report.json)"
         ! grep -q 'mariadb-admin' "$STATE/log" || fail "it waited for the database after devenv up failed"
-        echo "ok   a failed devenv up -D exits 10 at once, with devenv's message"
+        echo "ok   a failed devenv up -d exits 10 at once, with devenv's message"
 
         run 0 "--site other.localhost" --no-coverage --no-composition --site other.localhost
         grep -qx 'bench provision created other.localhost' "$STATE/log" || fail "--site: provisioned $(grep created "$STATE/log")"
@@ -1033,8 +1014,7 @@ in
         # --ci runs the stages the configuration turns on. tests off: no bench.
         pyproject "" $'enable = false\n\n[tool.frappe-nix.python-types]\nenable = false'
         run 0 "--ci with the tests and python-types modules off" --ci
-        ! grep -q 'devenv\|process-compose\|bench ' "$STATE/log" || fail "tests off started the bench: $(cat "$STATE/log")"
-        [ ! -e pc.sock ] || fail "a process-compose socket appeared"
+        ! grep -q 'devenv\|bench ' "$STATE/log" || fail "tests off started the bench: $(cat "$STATE/log")"
         for name in up site tests coverage testmap composition ty; do
           [ "$(stage "$name")" = skipped ] || fail "tests off: stage $name is $(stage "$name"), not skipped"
         done
@@ -1097,26 +1077,26 @@ in
         echo "ok   on a terminal an existing site is recreated on a yes and kept (exit 64) on a no"
 
         # The bench: brought up and stopped again, unless --keep-up; --down stops it.
-        export STUB_PC_DOWN=1 STUB_DEVENV_OK=1
+        export STUB_DOWN=1 STUB_DEVENV_OK=1
         run 0 "the bench this run started" --reuse-site --no-coverage --no-composition
-        grep -q 'starting the bench' run.log && grep -q 'process-compose .* down' "$STATE/log" || fail "not stopped: $(cat "$STATE/log")"
+        grep -q 'starting the bench' run.log && grep -qx 'devenv down' "$STATE/log" || fail "not stopped: $(cat "$STATE/log")"
         run 0 "--keep-up" --reuse-site --no-coverage --no-composition --keep-up
-        ! grep -q 'process-compose .* down' "$STATE/log" || fail "--keep-up stopped the bench: $(cat "$STATE/log")"
+        ! grep -qx 'devenv down' "$STATE/log" || fail "--keep-up stopped the bench: $(cat "$STATE/log")"
         run 0 "--down" --down
-        grep -qx "process-compose -U -u $PC_SOCKET_PATH down" "$STATE/log" || fail "--down: $(cat "$STATE/log")"
-        [ ! -e "$STATE/pc-up" ] || fail "--down left the bench up"
+        grep -qx 'devenv down' "$STATE/log" || fail "--down: $(cat "$STATE/log")"
+        [ ! -e "$STATE/up" ] || fail "--down left the bench up"
         unset STUB_DEVENV_OK
-        STUB_PC_DOWN=""
+        STUB_DOWN=""
         echo "ok   a bench frappe-test started is stopped at the end, not with --keep-up; --down stops it"
 
         # Provisioning: the app processes stopped and started again; a failure is exit 10.
         printf 'web\nworker\n' > "$STATE/procs"
         run 0 "provision with app processes" --recreate-site --no-coverage --no-composition
-        grep -q 'process stop web' "$STATE/log" && grep -q 'process start worker' "$STATE/log" \
-          && ! grep -q 'process stop scheduler' "$STATE/log" || fail "processes: $(cat "$STATE/log")"
+        grep -q 'processes stop web' "$STATE/log" && grep -q 'processes start worker' "$STATE/log" \
+          && ! grep -q 'processes stop scheduler' "$STATE/log" || fail "processes: $(cat "$STATE/log")"
         STUB_PROVISION_FAILS=1 run 10 "bench provision fails" --recreate-site --no-coverage --no-composition
         grep -q 'could not prepare dev.localhost' run.log && [ "$(stage site)" = error ] || fail "provision fails: $(cat run.log)"
-        grep -q 'process start web' "$STATE/log" || fail "not restarted after a failed provision: $(cat "$STATE/log")"
+        grep -q 'processes start web' "$STATE/log" || fail "not restarted after a failed provision: $(cat "$STATE/log")"
         rm "$STATE/procs"
         mkdir -p bench/sites/dev.localhost
         echo "ok   provisioning stops the app processes present and starts them again; a failure is exit 10, stage site error"

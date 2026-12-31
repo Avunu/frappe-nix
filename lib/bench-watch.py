@@ -114,7 +114,7 @@ def main(argv=None):
 			flush=True,
 		)
 	if not watched:
-		# Stay up: process-compose would read an exit as a crash and restart us.
+		# Stay up: nothing to watch is no reason for the process to end.
 		print("watch: no apps to watch.", flush=True)
 		signal.pause()
 		return

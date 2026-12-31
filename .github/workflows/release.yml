@@ -124,7 +124,7 @@ jobs:
       # flit_core; a pinned and checked uv without its cache or configuration, under an empty
       # environment, on the CPython it installs itself. Before the App's token is minted.
       - if: steps.pr.outputs.head != ''
-        uses: Avunu/nix-devops/.github/actions/standards-install@40ba74e45baae81c4a7ac3de811fe737519527b0 # v1.29.0
+        uses: Avunu/nix-devops/.github/actions/standards-install@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -200,7 +200,7 @@ jobs:
       checks: read # which checks already ran on the release PR head
       pull-requests: read # the open release PR
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@40ba74e45baae81c4a7ac3de811fe737519527b0 # v1.29.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -242,7 +242,7 @@ jobs:
       # protected default branch has it; only those two built, offline, against a hashed
       # flit_core; a pinned and checked uv without its cache or configuration, under an empty
       # environment, on the CPython it installs itself. Before the App's token is minted.
-      - uses: Avunu/nix-devops/.github/actions/standards-install@40ba74e45baae81c4a7ac3de811fe737519527b0 # v1.29.0
+      - uses: Avunu/nix-devops/.github/actions/standards-install@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
         with:
           cli: frappe-nix
           engine-input: frappe-nix
@@ -290,7 +290,7 @@ jobs:
       # an opted-in checkout: frappe-nix has no [tool.frappe-nix], so the scheme and the prefix
       # are named.
       - name: Fast-forward release to the new tag, and check it
-        uses: Avunu/nix-devops/.github/actions/standards-release-ff@40ba74e45baae81c4a7ac3de811fe737519527b0 # v1.29.0
+        uses: Avunu/nix-devops/.github/actions/standards-release-ff@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
         with:
           cli: frappe-nix
           release-branch: release

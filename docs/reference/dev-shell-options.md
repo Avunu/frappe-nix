@@ -3,7 +3,7 @@ title: Dev shell options
 description: Every perSystem.frappe-nix option that configures the development shell, the production package and the container images, with types and defaults.
 order: 1
 tags: [options, reference, devenv]
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
 These options sit under `perSystem.frappe-nix` in your flake. The types and defaults were checked against the module by evaluating it. The prose describes what each option does. For a guided tour of the options you will touch most, see [Write the flake by hand](../scaffolding/write-the-flake.md). The options under `frappe-nix.secrets` sit at the top level and have [their own page](secrets-options.md), and the production module's options are under [`services.frappe-nix`](nixos-options.md).
@@ -70,7 +70,7 @@ Runs `devenv up` in a systemd scope of its own. See [Memory and disk](../develop
 
 | Option                    | Type        | Default | Notes                                                                                                                                                                                                                         |
 | ------------------------- | ----------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `processScope.enable`     | bool        | `true`  | Run `devenv up` in a systemd scope of its own, so the dev stack is not accounted to, and killed along with, the editor that started it. Linux with a systemd user manager and the process-compose manager; a no-op elsewhere. |
+| `processScope.enable`     | bool        | `true`  | Run `devenv up` in a systemd scope of its own, so the dev stack is not accounted to, and killed along with, the editor that started it. Linux with a systemd user manager; a no-op elsewhere. |
 | `processScope.memoryHigh` | str         | `"40%"` | The scope's `MemoryHigh=`: past it the dev stack is throttled and reclaimed from first. A percentage is of physical RAM.                                                                                                      |
 | `processScope.memoryMax`  | str or null | `null`  | The scope's `MemoryMax=`, or none.                                                                                                                                                                                            |
 

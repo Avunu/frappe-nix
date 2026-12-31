@@ -3,7 +3,7 @@ title: Memory and disk
 description: How the dev shell keeps a small machine usable, with a memory-limited scope, a selective asset watcher, native Sass and a MariaDB tuned for speed over durability.
 order: 5
 tags: [performance, watch, mariadb, btrfs]
-updated: 2026-10-06
+updated: 2026-12-31
 ---
 
 A development bench runs MariaDB, Redis, the runtime and asset watchers on one machine, usually next to an editor. The shell makes four choices to keep that workable. Each can be changed with an option.
@@ -19,7 +19,7 @@ So the `devenv up` script re-runs itself under `systemd-run --user --scope` with
 
 | Option                    | Default | Meaning                                                                                                                                                                                               |
 | ------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `processScope.enable`     | `true`  | Use the scope. Linux with a systemd user manager and the process-compose manager; a no-op elsewhere.                                                                                                  |
+| `processScope.enable`     | `true`  | Use the scope. Linux with a systemd user manager; a no-op elsewhere.                                                                                                                                  |
 | `processScope.memoryHigh` | `"40%"` | The scope's `MemoryHigh=`: past it the stack is slowed and made to give memory back. A percentage is of physical RAM. It is not a kill threshold.                                                     |
 | `processScope.memoryMax`  | `null`  | The scope's `MemoryMax=`, or none. Past it the kernel's OOM killer picks off one process inside the scope, often `mariadbd` as the largest, so most machines are better served by `memoryHigh` alone. |
 

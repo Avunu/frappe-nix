@@ -3,7 +3,7 @@ title: Getting started
 description: Scaffold a new Frappe bench with frappe-nix, start the development shell and create your first site.
 order: 2
 tags: [quick-start, devenv, bench]
-updated: 2026-12-18
+updated: 2026-12-31
 ---
 
 This page takes you from an empty directory to a running Frappe site. It uses the new-bench path. If you already have a bench or a single app, pick the matching mode in [Choose a mode](scaffolding/README.md) and come back for the shell steps.
@@ -55,7 +55,7 @@ Without direnv, run `nix develop --no-pure-eval` instead. The first entry builds
 devenv up
 ```
 
-`devenv up` runs the whole stack through process-compose: MariaDB, Redis, nginx, the Frappe runtime, the asset watcher and Mailpit. Leave it running in this terminal. Everything that can be is on a unix socket, and the ports that remain are derived from the bench name, so you can run several benches at once. [The development shell](development/README.md) lists every process and port.
+`devenv up` runs the whole stack: MariaDB, Redis, nginx, the Frappe runtime, the asset watcher and Mailpit. Leave it running in this terminal, or start it with `devenv up -d` and stop it with `devenv down`. Everything that can be is on a unix socket, and the ports that remain are derived from the bench name, so you can run several benches at once. [The development shell](development/README.md) lists every process and port.
 
 ## 4. Create the site
 

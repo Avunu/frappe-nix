@@ -48,7 +48,7 @@
       "inputs": {
         "crate2nix": "crate2nix",
         "flake-compat": "flake-compat_2",
-        "flake-parts": "flake-parts",
+        "flake-parts": "flake-parts_2",
         "ghostty": "ghostty",
         "git-hooks": "git-hooks",
         "nix": "nix",
@@ -57,15 +57,16 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1797333141,
-        "narHash": "sha256-0UJgt45sTL4YtV1fVtX/91pT3+3LE3G5ZGzx4BvfAK0=",
+        "lastModified": 1798493709,
+        "narHash": "sha256-DBUJVMF2qBcitrZZO4AU3cu5JPm0LXY2V9eKRdQc5ns=",
         "owner": "cachix",
         "repo": "devenv",
-        "rev": "e3f2634a300e0a638d8968863d83aa17b8b0d97a",
+        "rev": "7eea846eea54dd2e2c5dcc03739ee8c1dc90283e",
         "type": "github"
       },
       "original": {
         "owner": "cachix",
+        "ref": "latest",
         "repo": "devenv",
         "type": "github"
       }
@@ -104,17 +105,14 @@
     },
     "flake-parts": {
       "inputs": {
-        "nixpkgs-lib": [
-          "devenv",
-          "nixpkgs"
-        ]
+        "nixpkgs-lib": "nixpkgs-lib"
       },
       "locked": {
-        "lastModified": 1790898470,
-        "narHash": "sha256-zTwuwezD0w3hpga6a6P8emidzAZFyWqlNeRBlpWOOl8=",
+        "lastModified": 1796169493,
+        "narHash": "sha256-Ljl9I/IJyDOIfWQtXod8f81JnDgc4HoveQrobekrtX4=",
         "owner": "hercules-ci",
         "repo": "flake-parts",
-        "rev": "024633cd702b10285db5cb19b40ad48d2399ba60",
+        "rev": "63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc",
         "type": "github"
       },
       "original": {
@@ -125,14 +123,18 @@
     },
     "flake-parts_2": {
       "inputs": {
-        "nixpkgs-lib": "nixpkgs-lib"
+        "nixpkgs-lib": [
+          "nix-devops",
+          "devenv",
+          "nixpkgs"
+        ]
       },
       "locked": {
-        "lastModified": 1796169493,
-        "narHash": "sha256-Ljl9I/IJyDOIfWQtXod8f81JnDgc4HoveQrobekrtX4=",
+        "lastModified": 1790898470,
+        "narHash": "sha256-zTwuwezD0w3hpga6a6P8emidzAZFyWqlNeRBlpWOOl8=",
         "owner": "hercules-ci",
         "repo": "flake-parts",
-        "rev": "63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc",
+        "rev": "024633cd702b10285db5cb19b40ad48d2399ba60",
         "type": "github"
       },
       "original": {
@@ -192,10 +194,12 @@
     "git-hooks": {
       "inputs": {
         "flake-compat": [
+          "nix-devops",
           "devenv",
           "flake-compat"
         ],
         "nixpkgs": [
+          "nix-devops",
           "devenv",
           "nixpkgs"
         ]
@@ -278,34 +282,40 @@
     "nix": {
       "inputs": {
         "flake-compat": [
+          "nix-devops",
           "devenv",
           "flake-compat"
         ],
         "flake-parts": [
+          "nix-devops",
           "devenv",
           "flake-parts"
         ],
         "git-hooks-nix": [
+          "nix-devops",
           "devenv",
           "git-hooks"
         ],
         "nixpkgs": [
+          "nix-devops",
           "devenv",
           "nixpkgs"
         ],
         "nixpkgs-23-11": [
+          "nix-devops",
           "devenv"
         ],
         "nixpkgs-regression": [
+          "nix-devops",
           "devenv"
         ]
       },
       "locked": {
-        "lastModified": 1797287713,
-        "narHash": "sha256-aZrDUihGjGSriT9CkLF6pOE+trZno/7cBBHZQMQmL7c=",
+        "lastModified": 1798274299,
+        "narHash": "sha256-SeLAGbf9GkWqAEiXW0nEvtlhRIjqtQXuLZLfJk+n+zU=",
         "owner": "cachix",
         "repo": "nix",
-        "rev": "fcefd04f43e655f3bb52a18ee15febb940c218ea",
+        "rev": "5c2e35ac82dcc8ca0b5bf70b7b53a881840efc23",
         "type": "github"
       },
       "original": {
@@ -317,6 +327,7 @@
     },
     "nix-devops": {
       "inputs": {
+        "devenv": "devenv",
         "flake-parts": [
           "flake-parts"
         ],
@@ -325,11 +336,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798656402,
-        "narHash": "sha256-sZiVQ7d8cFvQi35f7peVDxyhjTyL1G8LTPcpxqPDSXc=",
+        "lastModified": 1798738305,
+        "narHash": "sha256-tOAxXCpW06S6TSZps4WGAGgRY/LQOmpZ43LUfVDSUMw=",
         "owner": "Avunu",
         "repo": "nix-devops",
-        "rev": "40ba74e45baae81c4a7ac3de811fe737519527b0",
+        "rev": "53dbf2341482e51f3c7516a9ebf50a6df6c7973c",
         "type": "github"
       },
       "original": {
@@ -383,10 +394,12 @@
     "nixd": {
       "inputs": {
         "flake-parts": [
+          "nix-devops",
           "devenv",
           "flake-parts"
         ],
         "nixpkgs": [
+          "nix-devops",
           "devenv",
           "nixpkgs"
         ],
@@ -555,8 +568,7 @@
     "root": {
       "inputs": {
         "agenix-shell": "agenix-shell",
-        "devenv": "devenv",
-        "flake-parts": "flake-parts_2",
+        "flake-parts": "flake-parts",
         "frappe-semgrep-rules": "frappe-semgrep-rules",
         "marketplace": "marketplace",
         "nix-devops": "nix-devops",
@@ -572,6 +584,7 @@
     "rust-overlay": {
       "inputs": {
         "nixpkgs": [
+          "nix-devops",
           "devenv",
           "nixpkgs"
         ]
@@ -614,6 +627,7 @@
     "treefmt-nix_2": {
       "inputs": {
         "nixpkgs": [
+          "nix-devops",
           "devenv",
           "nixd",
           "nixpkgs"
