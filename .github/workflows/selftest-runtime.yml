@@ -90,9 +90,11 @@ jobs:
       - name: Reports and bench logs
         if: always()
         run: |
-          # process-compose.log: every process's output, and why one was Skipped.
+          # .devenv/run is the shell's runtime directory: every process's output, the manager's
+          # own in daemon.log.
           for f in "$RUNNER_TEMP"/standards-n1/*.log "$RUNNER_TEMP"/standards-n1/*/.frappe-nix/bench/logs/*.log \
-            "$RUNNER_TEMP"/standards-n1/*/.devenv/state/process-compose/process-compose.log; do
+            "$RUNNER_TEMP"/standards-n1/*/.devenv/run/processes/daemon.log \
+            "$RUNNER_TEMP"/standards-n1/*/.devenv/run/processes/logs/*.log; do
             [ -f "$f" ] || continue
             echo "::group::$f"
             tail -n 200 "$f"
@@ -107,6 +109,7 @@ jobs:
             ${{ runner.temp }}/standards-n1/*.log
             ${{ runner.temp }}/standards-n1/*/.dev-dist/test/
             ${{ runner.temp }}/standards-n1/ports/
-            ${{ runner.temp }}/standards-n1/*/.devenv/state/process-compose/process-compose.log
+            ${{ runner.temp }}/standards-n1/*/.devenv/run/processes/daemon.log
+            ${{ runner.temp }}/standards-n1/*/.devenv/run/processes/logs/
           if-no-files-found: ignore
           include-hidden-files: true

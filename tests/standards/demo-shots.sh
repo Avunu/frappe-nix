@@ -7,9 +7,9 @@
 #   DEMO=<frappe-demo> SHOTS=<frappe-shots> FIXTURE=<tests/fixtures/standards-app> \
 #     REAL_PY=<python3> bash tests/standards/demo-shots.sh
 #
-# The stubs log every call to $STATE/log: devenv (up; STUB_DEVENV_RC), process-compose
-# (`process list` answers while $STATE/pc-up exists; `process get` answers for the names
-# in $STATE/procs), mariadb-admin, `bench` on PATH (`bench provision`: STUB_PROVISION_RC)
+# The stubs log every call to $STATE/log: devenv (`up`: STUB_DEVENV_RC; `processes list`
+# answers while $STATE/up or $STATE/procs exists, with the names in the latter),
+# mariadb-admin, `bench` on PATH (`bench provision`: STUB_PROVISION_RC)
 # (`bench build`; STUB_BUILD_RC) and the bench's python, which runs `-c` with the real
 # interpreter and logs anything else (the demo script; STUB_DEMO_RC). The web server is a
 # real one on loopback. frappe-shots' runner is the real one: `--only` with a name the
@@ -45,11 +45,14 @@ stub() { # <path> <body>
   printf '#!%s\necho "%s $*" >> "$STATE/log"\n%s\n' "$BASH" "$(basename "$1")" "$2" > "$1"
   chmod +x "$1"
 }
-stub stubs/devenv 'rc="${STUB_DEVENV_RC:-0}"; [ "$rc" != 0 ] || touch "$STATE/pc-up"; exit "$rc"'
-stub stubs/process-compose 'case "$*" in
-  *" process list") [ -e "$STATE/pc-up" ] ;;
-  *" process get "*) grep -qx "${@: -1}" "$STATE/procs" 2> /dev/null ;;
-  *" down") rm -f "$STATE/pc-up" ;;
+# The processes $STATE/procs names, one a line, are up.
+stub stubs/devenv 'case "$*" in
+  "up "*) rc="${STUB_DEVENV_RC:-0}"; [ "$rc" != 0 ] || touch "$STATE/up"; exit "$rc" ;;
+  "processes list"*) [ -e "$STATE/up" ] || [ -e "$STATE/procs" ] || exit 1
+    list=""
+    while read -r p; do list="$list${list:+,}{\"name\":\"$p\",\"state\":\"up\"}"; done < <(cat "$STATE/procs" 2> /dev/null)
+    echo "[$list]" ;;
+  down) rm -f "$STATE/up" ;;
 esac'
 stub stubs/mariadb-admin 'exit 0'
 stub stubs/bench 'if [ "$1" = provision ]; then
@@ -80,10 +83,10 @@ pyproject() { # <tables>
 ON=$'[tool.frappe-nix.demo]\nenable = true\n\n[tool.frappe-nix.screenshots]\nenable = true'
 
 export PATH="$root/stubs:$PATH" FRAPPE_BENCH_ROOT="$root/bench" DEVENV_ROOT="$root/repo" \
-  FRAPPE_SITE=dev.localhost PC_SOCKET_PATH="$root/pc.sock" FRAPPE_DB_SOCKET=/nowhere
+  FRAPPE_SITE=dev.localhost FRAPPE_DB_SOCKET=/nowhere
 
 reset() { # a clean slate: bench down, no site, no processes, an empty log
-  rm -rf bench/sites/dev.localhost bench/sites/other.localhost "$STATE/pc-up" "$STATE/procs"
+  rm -rf bench/sites/dev.localhost bench/sites/other.localhost "$STATE/up" "$STATE/procs"
   : > "$STATE/log"
 }
 run() { # <expected exit> <label> <command…>
@@ -153,25 +156,25 @@ ok "frappe-demo: a malformed --date or --seed is 10"
 # Up, provision, run: the bench is down and the site does not exist.
 reset
 run 0 "frappe-demo on a bench that is down" "$DEMO"
-has 'starting the bench (devenv up -D)' "bench down"
+has 'starting the bench (devenv up -d)' "bench down"
 has 'dev.localhost, date 2026-01-15, seed 1, erpnext demo off' "the summary line"
-logged '^devenv up -D' "bench down"
+logged '^devenv up -d' "bench down"
 logged '^bench provision created dev.localhost' "no site"
 logged "^python [^ ]*frappe_demo.py --site dev.localhost --sites-path $root/bench/sites --app standards_fixture --date 2026-01-15 --seed 1 --demo {.*} --password admin FAKETIME= " "the demo script"
-not_logged ' down' "the bench is left up"
+not_logged 'devenv down' "the bench is left up"
 not_logged 'erpnext-demo FAKETIME' "erpnext off"
 ok "frappe-demo: brings the bench up, provisions a missing site, runs the demo script with the spec's date and seed, leaves the bench up"
 
 # Up already, the site exists: neither started nor provisioned again.
 run 0 "frappe-demo again" "$DEMO"
 has 'the bench is already up' "bench up"
-not_logged '^devenv' "bench up"
+not_logged '^devenv up' "bench up"
 not_logged '^bench provision' "the site exists"
 logged '^python ' "the site exists"
 ok "frappe-demo: a bench that is up is not started; an existing site is not provisioned without --fresh"
 
 # --fresh on an existing site: refused outside CI without a terminal, nothing started.
-rm -f "$STATE/pc-up"
+rm -f "$STATE/up"
 run 64 "--fresh on an existing site, no terminal" "$DEMO" --fresh
 has 'pass --recreate-site' "--fresh refusal"
 [ ! -s "$STATE/log" ] || fail "a refused --fresh started something: $(cat "$STATE/log")"
@@ -190,8 +193,7 @@ ok "frappe-demo: --fresh on an existing site is 64 without a terminal and on a n
 # --no-up, --site, the date, seed and erpnext sources.
 reset
 run 0 "--no-up --site other.localhost" "$DEMO" --no-up --site other.localhost --date 2025-02-03 --seed 9
-not_logged '^devenv' "--no-up"
-not_logged 'process list' "--no-up"
+not_logged '^devenv up' "--no-up"
 logged '^bench provision created other.localhost' "--site"
 logged '^python .* --site other.localhost .* --date 2025-02-03 --seed 9 ' "flags win"
 mv repo/marketplace/screenshots.ts screenshots.ts.away
@@ -221,15 +223,15 @@ ok "frappe-demo: --no-up starts nothing; --site, --date, --seed and --[no-]erpne
 # The bench does not start; the site cannot be provisioned; the demo hook raises.
 reset
 STUB_DEVENV_RC=1 run 10 "devenv up fails" env STUB_DEVENV_RC=1 "$DEMO"
-has 'devenv up -D failed' "devenv up fails"
+has 'devenv up -d failed' "devenv up fails"
 reset
 printf 'web\nworker\n' > "$STATE/procs"
 run 10 "bench provision fails" env STUB_PROVISION_RC=1 "$DEMO" --no-up
 has 'bench provision dev.localhost failed' "bench provision fails"
-logged 'process stop web' "processes stopped"
-logged 'process stop worker' "processes stopped"
-logged 'process start web' "processes started again"
-not_logged 'process stop scheduler' "only present processes"
+logged 'processes stop web' "processes stopped"
+logged 'processes stop worker' "processes stopped"
+logged 'processes start web' "processes started again"
+not_logged 'processes stop scheduler' "only present processes"
 not_logged '^python ' "no demo after a failed provision"
 reset
 mkdir -p bench/sites/dev.localhost
@@ -296,23 +298,23 @@ ok "frappe-shots: outside CI an existing site is 64 without a terminal and on a 
 reset
 run 2 "a fresh run" "$SHOTS" --only nosuch
 has 'the demo data is made from 2026-01-15 09:00 America/New_York (2026-01-15 14:00:00 UTC, libfaketime)' "the demo clock"
-logged '^devenv up -D' "a fresh run"
+logged '^devenv up -d' "a fresh run"
 logged '^bench provision created dev.localhost' "a fresh run"
 logged "^python .* --site dev.localhost .* --date 2026-01-15 --seed 1 --demo .* --password admin FAKETIME=@2026-01-15 14:00:00 TZ=UTC PRELOAD=.*/libfaketime.so.1" "the demo on the fake clock"
 logged '^bench build' "bench build"
 has '--only names no shot: nosuch' "the runner's --only"
-logged ' down$' "the bench this run started is stopped"
-[ ! -e "$STATE/pc-up" ] || fail "the bench is still up"
+logged '^devenv down$' "the bench this run started is stopped"
+[ ! -e "$STATE/up" ] || fail "the bench is still up"
 ok "frappe-shots: on a bench that is down, frappe-demo --fresh on the fake clock, bench build, the runner's exit, the bench stopped"
 
 # Answered yes; the bench already up stays up; the spec's and the module's erpnext choice.
 reset
 mkdir -p bench/sites/dev.localhost
-touch "$STATE/pc-up"
+touch "$STATE/up"
 run_tty 2 "answered yes" y "$SHOTS" --theme purple
 logged '^bench provision created dev.localhost' "answered yes"
 has '--theme is light or dark, not purple' "--theme reaches the runner"
-not_logged ' down$' "a bench that was up is left up"
+not_logged '^devenv down$' "a bench that was up is left up"
 not_logged 'erpnext-demo FAKETIME' "erpnext off"
 pyproject $'[tool.frappe-nix.demo]\nenable = true\nerpnext-demo = true\n\n[tool.frappe-nix.screenshots]\nenable = true\ntimezone = "Asia/Tokyo"'
 run 2 "in CI, erpnext and Tokyo" env CI=true "$SHOTS" --only nosuch
@@ -329,9 +331,9 @@ reset
 mkdir -p bench/sites/dev.localhost
 run 3 "--reuse-site, bench down" "$SHOTS" --reuse-site
 has 'the bench is not up' "--reuse-site, bench down"
-touch "$STATE/pc-up"
+touch "$STATE/up"
 run 2 "--reuse-site" "$SHOTS" --reuse-site --only nosuch
-not_logged '^bench provision\|^python \|^bench build\|^devenv' "--reuse-site"
+not_logged '^bench provision\|^python \|^bench build\|^devenv up' "--reuse-site"
 pyproject $'[tool.frappe-nix.demo]\nenable = true\n\n[tool.frappe-nix.screenshots]\nenable = true\nchange-threshold = 0.2'
 run 2 "--reuse-site, a change threshold of 0.2" "$SHOTS" --reuse-site --only nosuch
 has '--only names no shot: nosuch' "the runner takes the change threshold"
@@ -346,9 +348,9 @@ ok "frappe-shots: --reuse-site makes no demo and needs the bench up (3); no webs
 reset
 run 3 "frappe-demo fails" env STUB_DEMO_RC=1 "$SHOTS"
 has 'frappe-demo failed' "frappe-demo fails"
-logged ' down$' "stopped after frappe-demo failed"
+logged '^devenv down$' "stopped after frappe-demo failed"
 reset
 run 3 "bench build fails" env STUB_BUILD_RC=1 "$SHOTS"
 has 'bench build failed' "bench build fails"
-logged ' down$' "stopped after bench build failed"
+logged '^devenv down$' "stopped after bench build failed"
 ok "frappe-shots: frappe-demo or bench build failing is 3, and the bench it started is stopped"

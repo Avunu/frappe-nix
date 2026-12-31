@@ -3,7 +3,7 @@ title: Repository layout
 description: Where things live in the frappe-nix repository, the flake checks that CI runs, and how to build these documentation pages locally.
 order: 5
 tags: [reference, contributing, layout, tests]
-updated: 2026-12-01
+updated: 2026-12-31
 ---
 
 This page is for people who read or change frappe-nix itself.
@@ -54,7 +54,7 @@ frappe-nix/
 │   ├── bench/                # what a new bench is laid down from
 │   └── app/                  # what an app repository is laid down from
 ├── modules/
-│   ├── flake-module.nix      # imports devenv.flakeModule, secrets.nix, devenv.nix and containers.nix
+│   ├── flake-module.nix      # imports nix-devops's devenv module, secrets.nix, devenv.nix and containers.nix
 │   ├── devenv.nix            # perSystem.frappe-nix options, the dev shell and the packages
 │   ├── secrets.nix           # top-level frappe-nix.secrets
 │   ├── containers.nix        # OCI image builds, on nix-devops's lib.containers

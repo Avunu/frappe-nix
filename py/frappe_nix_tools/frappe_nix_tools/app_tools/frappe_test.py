@@ -2,12 +2,11 @@
 
 Run by lib/scripts.d/frappe-test.nix, with git, frappe-nix, nixfmt, statix and
 deadnix on PATH, from an app-mode dev shell, which provides FRAPPE_BENCH_ROOT,
-FRAPPE_SITE, DEVENV_ROOT, PC_SOCKET_PATH, `devenv`, `process-compose`,
-`bench` (its `bench provision`) and `uv`.
+FRAPPE_SITE, DEVENV_ROOT, `devenv`, `bench` (its `bench provision`) and `uv`.
 
 Stages, in order; every stage after 3 runs even when an earlier one failed:
 
-  1 up            devenv up -D unless process-compose is already listening   (exit 10)
+  1 up            devenv up -d unless the bench is already up               (exit 10)
   2 site          the assets if sites/assets/assets.json is missing (in CI mode the
                   pinned apps' from Nix and `bench build --app A`, else bench-build),
                   bench provision, allow_tests, the [tool.frappe-nix.tests] setup (exit 10)
@@ -53,7 +52,7 @@ from pathlib import Path
 from typing import Any
 
 from frappe_nix_tools.app_tools import devshell, no_sudo
-from frappe_nix_tools.app_tools.devshell import Compose, Stop, call, capture, ok, say, warn
+from frappe_nix_tools.app_tools.devshell import Stack, Stop, call, capture, ok, say, warn
 from frappe_nix_tools.common import benches, config
 from frappe_nix_tools.common.report import FrappeNixError
 
@@ -433,7 +432,7 @@ class Run:
 		self.pyproject = str(repo / "pyproject.toml")
 		# Where tools/ and the flake are: the app's own root, or its bench's (spec §11).
 		self.top = benches.owner(repo) or repo
-		self.compose = Compose.from_env()
+		self.stack = Stack()
 		self.stages: dict[str, str] = {}
 		self.env_failed = False
 		self.ty_diagnostics: int | None = None
@@ -569,20 +568,20 @@ class Run:
 	# ── 1. up ───────────────────────────────────────────────────────────────
 	def up(self) -> None:
 		self.group("up")
-		if self.compose.up():
+		if self.stack.up():
 			say("frappe-test: the bench is already up")
 		else:
-			say("frappe-test: starting the bench (devenv up -D)")
+			say("frappe-test: starting the bench (devenv up -d)")
 			rc = devshell.devenv_up()
 			if rc != 0:
 				# Its own message (a taken port and the FRAPPE_NIX_PORT_OFFSET
 				# hint) is just above; nothing of this bench's is up to wait for.
 				# Whatever it did start before failing is ours to stop.
-				if self.compose.up():
-					self.compose.down()
+				if self.stack.up():
+					self.stack.down()
 				self.endgroup()
 				raise self.environment_failure(
-					f"::error::frappe-test: devenv up -D failed (exit {rc}); see its output above", "up"
+					f"::error::frappe-test: devenv up -d failed (exit {rc}); see its output above", "up"
 				)
 			self.stop_bench = not self.args.keep_up
 
@@ -605,7 +604,7 @@ class Run:
 		self.keep_ports()
 		if not (db_up and web_up):
 			holder = devshell.who(port)
-			devshell.report_not_up(self.compose, "frappe-test")
+			devshell.report_not_up(self.stack, "frappe-test")
 			raise self.environment_failure(
 				f"::error::frappe-test: the bench did not come up within {timeout} s "
 				f"(database: {int(db_up)}, web on port {port or '?'}: {int(web_up)})"
@@ -634,7 +633,7 @@ class Run:
 		if site_ok and self.args.reuse and (self.bench / "sites" / self.site).is_dir():
 			say(f"frappe-test: reusing {self.site}")
 		elif site_ok:
-			site_ok = devshell.provision(self.site, self.compose)
+			site_ok = devshell.provision(self.site, self.stack)
 		if site_ok:
 			site_ok = self.bench_cmd("--site", self.site, "set-config", "allow_tests", "true") == 0
 
@@ -1084,11 +1083,7 @@ def main(argv: list[str]) -> int:
 	of_bench = benches.is_bench(repo)
 
 	if args.down:
-		compose = Compose.from_env()
-		if not compose.socket:
-			warn("frappe-test: PC_SOCKET_PATH is not set: run it inside the app dev shell (nix develop)")
-			return ENVIRONMENT
-		return compose.stop()
+		return Stack().stop()
 
 	test_site = os.environ.get("FRAPPE_SITE", "")
 	if of_bench:
@@ -1159,7 +1154,7 @@ def main(argv: list[str]) -> int:
 		return 130
 	finally:
 		if run.stop_bench:
-			run.compose.down()
+			run.stack.down()
 
 
 if __name__ == "__main__":

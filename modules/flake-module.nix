@@ -3,7 +3,9 @@
 { inputs, ... }:
 {
   imports = [
-    inputs.devenv.flakeModule
+    # devenv, at the revision nix-devops pins and tests, with its native process
+    # manager (nix-devops docs/conventions.md, Process manager).
+    inputs.nix-devops.flakeModules.devenv
     # Declares frappe-nix.secrets through nix-devops's secrets module,
     # which imports agenix-shell's flake module itself.
     ./secrets.nix

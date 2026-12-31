@@ -3,12 +3,12 @@ title: Write the flake by hand
 description: The shape of a frappe-nix bench flake, the inputs it needs, and the handful of options you will change most often.
 order: 4
 tags: [flake, flake-parts, configuration, options]
-updated: 2026-10-21
+updated: 2026-12-31
 ---
 
 A complete consuming flake is just a configured module. The scaffolder writes one for you, and this page explains what is in it so you can edit it or write your own.
 
-Because `frappe-nix.lib.mkFlake` merges frappe-nix's own inputs (nixpkgs, devenv, uv2nix and the rest) into yours, you do not re-declare them. You declare `frappe-nix`, and a `nixpkgs` that follows it.
+Because `frappe-nix.lib.mkFlake` merges frappe-nix's own inputs (nixpkgs, uv2nix and the rest) into yours, you do not re-declare them. You declare `frappe-nix`, and a `nixpkgs` that follows it.
 
 ## A bench flake
 

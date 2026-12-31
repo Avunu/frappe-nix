@@ -4,7 +4,7 @@ description: The flake outputs, library functions and option references of frapp
 nav_title: Reference
 order: 6
 tags: [reference, flake, outputs, library]
-updated: 2026-12-18
+updated: 2026-12-31
 ---
 
 This section lists what frappe-nix exposes. For guides, start from the [overview](../README.md).
@@ -68,7 +68,7 @@ See [Build production images](../production/images.md).
 frappe-nix.lib.mkFlake { inherit inputs; } flakeConfig
 ```
 
-`lib.mkFlake` calls `flake-parts.lib.mkFlake` with `inputs = frappe-nix.inputs // yourInputs`, so the modules resolve `nixpkgs`, `devenv`, `pyproject-nix`, `uv2nix`, `pyproject-build-systems` and `nix2container` from frappe-nix's pins. Your wrapper only needs to declare `frappe-nix`, and `nixpkgs.follows` for the `perSystem` `pkgs`.
+`lib.mkFlake` calls `flake-parts.lib.mkFlake` with `inputs = frappe-nix.inputs // yourInputs`, so the modules resolve `nixpkgs`, `nix-devops`, `pyproject-nix`, `uv2nix`, `pyproject-build-systems` and `nix2container` from frappe-nix's pins. devenv comes with `nix-devops`, which pins and tests it. Your wrapper only needs to declare `frappe-nix`, and `nixpkgs.follows` for the `perSystem` `pkgs`.
 
 ### `lib.overrides`
 

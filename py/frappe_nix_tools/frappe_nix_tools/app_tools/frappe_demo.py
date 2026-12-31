@@ -4,7 +4,7 @@
               [--date YYYY-MM-DD] [--seed N] [--no-up]
 
 Run by lib/standards/tools/frappe-demo.nix inside an opted-in app's dev shell,
-which supplies devenv, process-compose, bench (and its `bench provision`) and mariadb-admin.
+which supplies devenv, process-stack, bench (and its `bench provision`) and mariadb-admin.
 The defaults are the `demo` block of marketplace/screenshots.ts when the app has
 one, else the demo module's parameters.
 
@@ -16,7 +16,7 @@ one, else the demo module's parameters.
      fixed arguments, erpnext's demo data (when asked for and installed), the
      app's <app>.demo.setup(ctx), one commit, sites/<site>/demo.json.
 
-The bench is left up (frappe-test --down, or process-compose down, stops it).
+The bench is left up (frappe-test --down, or devenv down, stops it).
 Under frappe-shots (§5.5), FRAPPE_NIX_SHOTS_PRELOAD and FRAPPE_NIX_SHOTS_FAKETIME
 (a UTC time; the script runs with TZ=UTC) put the demo script on libfaketime's
 clock, so what it makes is dated on the demo day.
@@ -37,7 +37,7 @@ from typing import Any
 
 from frappe_nix_tools.app_tools import devshell
 from frappe_nix_tools.app_tools.config import ENV, ConfigError, load_demo
-from frappe_nix_tools.app_tools.devshell import Compose, Stop, capture, say, warn
+from frappe_nix_tools.app_tools.devshell import Stack, Stop, capture, say, warn
 
 USAGE = """\
 usage: frappe-demo [--site S] [--fresh] [--recreate-site] [--erpnext-demo | --no-erpnext-demo]
@@ -151,23 +151,23 @@ def project_name(pyproject: Path) -> str:
 	return name
 
 
-def bring_up(repo: str, bench: Path, compose: Compose) -> None:
+def bring_up(repo: str, bench: Path, stack: Stack) -> None:
 	"""The bench up, as frappe-test's stage 1 brings it: the database, then the
 	web server (a process stopped while it is still pending, as provisioning
 	stops them, is not started again)."""
-	if compose.up():
+	if stack.up():
 		say("frappe-demo: the bench is already up")
 	else:
-		say("frappe-demo: starting the bench (devenv up -D)")
+		say("frappe-demo: starting the bench (devenv up -d)")
 		if devshell.devenv_up(cwd=repo) != 0:
-			raise Fail("devenv up -D failed")
+			raise Fail("devenv up -d failed")
 	# Counted, not timed, as frappe-shots waits for the web server; one count
 	# for both.
 	tries = devshell.up_tries()
 	while not devshell.db_answers():
 		tries -= 1
 		if tries <= 0:
-			devshell.report_not_up(compose, "frappe-demo")
+			devshell.report_not_up(stack, "frappe-demo")
 			raise Fail(f"the database did not come up within {devshell.up_timeout()} s")
 		time.sleep(2)
 	while True:
@@ -177,7 +177,7 @@ def bring_up(repo: str, bench: Path, compose: Compose) -> None:
 		tries -= 1
 		if tries <= 0:
 			holder = devshell.who(port)
-			devshell.report_not_up(compose, "frappe-demo")
+			devshell.report_not_up(stack, "frappe-demo")
 			raise Fail(
 				f"the web server did not answer within {devshell.up_timeout()} s"
 				+ (f" (port {port}: {holder})" if holder else "")
@@ -260,15 +260,15 @@ def demo(argv: list[str]) -> int:
 	)
 
 	# ── 1. up, and the site ─────────────────────────────────────────────────
-	compose = Compose.from_env()
+	stack = Stack()
 	if args.up:
-		bring_up(repo, bench, compose)
+		bring_up(repo, bench, stack)
 	if args.fresh or not site_dir.is_dir():
 		say(f"frappe-demo: provisioning {site}")
 		# As frappe-test does: with the app processes stopped, so the
 		# apps-reconcile task the runtime runs on start does not race
 		# bench provision's installs.
-		if not devshell.provision(site, compose):
+		if not devshell.provision(site, stack):
 			raise Fail(f"bench provision {site} failed")
 
 	# ── 2-5. the wizard, the demo data, the app's hook, demo.json ───────────

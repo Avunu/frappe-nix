@@ -15,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from frappe_nix_tools.app_tools import config, devshell, frappe_demo, frappe_shots, frappe_test
@@ -377,14 +378,11 @@ class TestFrappeTestBench(unittest.TestCase):
 	def test_outside_the_dev_shell_and_down(self) -> None:
 		with mock.patch.dict(os.environ, {"FRAPPE_BENCH_ROOT": "", "DEVENV_ROOT": ""}), quiet():
 			self.assertEqual(frappe_test.main([]), 10)
-		env = {"FRAPPE_BENCH_ROOT": str(self.bench), "DEVENV_ROOT": str(self.repo), "PC_SOCKET_PATH": ""}
+		env = {"FRAPPE_BENCH_ROOT": str(self.bench), "DEVENV_ROOT": str(self.repo)}
 		with mock.patch.dict(os.environ, env), quiet():
-			self.assertEqual(frappe_test.main(["--down"]), 10)
-			with mock.patch.object(devshell.Compose, "stop", autospec=True, return_value=3) as stop:
-				os.environ["PC_SOCKET_PATH"] = "/run/pc.sock"
+			with mock.patch.object(devshell.Stack, "stop", autospec=True, return_value=3) as stop:
 				self.assertEqual(frappe_test.main(["--down"]), 3)
 			stop.assert_called_once()
-			self.assertEqual(stop.call_args.args[0].socket, "/run/pc.sock")
 
 	def test_usage_errors_before_anything_starts(self) -> None:
 		env = {"FRAPPE_BENCH_ROOT": str(self.bench), "DEVENV_ROOT": str(self.repo), "FRAPPE_SITE": "s"}
@@ -747,12 +745,13 @@ class TestDevshell(unittest.TestCase):
 		"""A bench that did not come up is reported with its process list, the
 		logs of the processes that exist, and its lease."""
 		calls: list[list[str]] = []
+		running = True
 
 		def fake(cmd: list[str], timeout: float = 15) -> tuple[int, str]:
 			calls.append(cmd)
-			if cmd[4:] == ["process", "list", "-o", "wide"]:
-				return 0, "nginx  Skipped  1"
-			if cmd[4:6] == ["process", "logs"] and cmd[6] == "frappe-ports":
+			if cmd == ["devenv", "processes", "list"] and running:
+				return 0, "nginx  starting  waiting  1"
+			if cmd[:4] == ["devenv", "processes", "logs", "frappe-ports"]:
 				return 0, "frappe-nix: nginx moved to 127.0.0.1:8235"
 			return 1, "no such process"
 
@@ -763,51 +762,48 @@ class TestDevshell(unittest.TestCase):
 				mock.patch.dict(os.environ, {"FRAPPE_NIX_PORTS_FILE": str(ports)}),
 				mock.patch.object(devshell, "capture_quiet", fake),
 			):
-				text = devshell.Compose("/run/pc.sock").diagnose()
-				self.assertIn("nginx  Skipped  1", text)
+				text = devshell.Stack().diagnose()
+				self.assertIn("nginx  starting  waiting  1", text)
 				self.assertIn("── frappe-ports (last 40 lines)\nfrappe-nix: nginx moved", text)
 				self.assertNotIn("── nginx (last", text)
 				self.assertIn('{"web": 8235}', text)
-				self.assertEqual(calls[0][:4], ["process-compose", "-U", "-u", "/run/pc.sock"])
-				# No manager to ask: the lease alone.
+				# Nothing running to ask: the lease alone.
 				calls.clear()
-				self.assertEqual(devshell.Compose("").diagnose(), f'── {ports}\n{{"web": 8235}}')
-				self.assertEqual(calls, [])
-		with mock.patch.dict(os.environ, {"FRAPPE_NIX_PORTS_FILE": ""}):
-			self.assertEqual(devshell.Compose("").diagnose(), "")
+				running = False
+				self.assertEqual(devshell.Stack().diagnose(), f'── {ports}\n{{"web": 8235}}')
+				self.assertEqual(calls, [["devenv", "processes", "list"]])
+				with mock.patch.dict(os.environ, {"FRAPPE_NIX_PORTS_FILE": ""}):
+					self.assertEqual(devshell.Stack().diagnose(), "")
+
+	def test_processes(self) -> None:
+		"""The bench is up when `devenv processes list` says so, and only the app
+		processes that run are stopped, and started again."""
+
+		def answers(rc: int, out: str) -> Any:
+			done = subprocess.CompletedProcess([], rc, stdout=out, stderr="warning: a shell's\n")
+			return mock.patch.object(devshell.subprocess, "run", return_value=done)
+
+		stack = devshell.Stack()
+		for rc, out in ((1, ""), (0, "not json"), (0, "{}")):
+			with self.subTest(out=out), answers(rc, out):
+				self.assertFalse(stack.up())
+		with mock.patch.object(devshell.subprocess, "run", side_effect=FileNotFoundError):
+			self.assertFalse(stack.up())
+		listed = [{"name": "mysql", "state": "up"}, {"name": "web", "state": "failed"}]
+		listed += [{"name": "worker", "state": "up"}, {"name": "scheduler", "state": "off"}]
+		with answers(0, json.dumps(listed)), mock.patch.object(devshell, "call") as call:
+			self.assertTrue(stack.up())
+			self.assertEqual(stack.stop_app_processes(), ["web", "worker"])
+			stack.start(["web"])
+		self.assertEqual(
+			[" ".join(c.args[0]) for c in call.call_args_list],
+			["devenv processes stop web", "devenv processes stop worker", "devenv processes start web"],
+		)
 
 	def test_stop(self) -> None:
-		"""A down whose server exits before it replies (the client's "EOF") is a
-		stop; one whose server still answers, or never did, is not."""
-
-		def run(down_rc: int, answers: list[bool]) -> tuple[int, list[str]]:
-			"""stop() with `down` exiting DOWN_RC and `process list` answering
-			ANSWERS in turn (the last one from then on); its status and the
-			subcommands it ran."""
-			ran: list[str] = []
-			left = list(answers)
-
-			def fake(cmd: list[str], **_: object) -> int:
-				sub = " ".join(cmd[4:])
-				ran.append(sub)
-				if sub == "down":
-					return down_rc
-				answer = left.pop(0) if len(left) > 1 else left[0]
-				return 0 if answer else 1
-
-			with mock.patch.object(devshell, "call", fake), mock.patch("time.sleep"), quiet():
-				return devshell.Compose("/run/pc.sock").stop(settle=5), ran
-
-		self.assertEqual(run(0, [True]), (0, ["process list", "down"]))
-		# The reply lost to the server's exit: it stops answering.
-		self.assertEqual(
-			run(1, [True, True, False]), (0, ["process list", "down", "process list", "process list"])
-		)
-		# Nothing was up to stop: down's own failure.
-		self.assertEqual(run(1, [False]), (1, ["process list", "down"]))
-		# Still answering after SETTLE: down failed.
-		with mock.patch("time.monotonic", side_effect=[0, 1, 10]):
-			self.assertEqual(run(1, [True])[0], 1)
+		with mock.patch.object(devshell, "call", return_value=1) as call:
+			self.assertEqual(devshell.Stack().stop(), 1)
+		call.assert_called_once_with(["devenv", "down"])
 
 	def test_stop_flow_server(self) -> None:
 		"""Both ways down stop the bench's flow server on GitHub Actions; not at a
@@ -830,9 +826,9 @@ class TestDevshell(unittest.TestCase):
 
 		env = {"FRAPPE_BENCH_ROOT": str(tmp), "GITHUB_ACTIONS": "true"}
 		with mock.patch.dict(os.environ, env), mock.patch.object(devshell, "call", return_value=0):
-			for down in (devshell.Compose.down, devshell.Compose.stop):
+			for down in (devshell.Stack.down, devshell.Stack.stop):
 				proc = server(runtime / "flow.sock")
-				down(devshell.Compose("/run/pc.sock"))
+				down(devshell.Stack())
 				self.assertEqual(proc.wait(timeout=5), -signal.SIGTERM)
 
 			# One that ignores SIGTERM is killed.

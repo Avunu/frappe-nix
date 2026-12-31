@@ -38,7 +38,7 @@ from typing import Any
 
 from frappe_nix_tools.app_tools import devshell
 from frappe_nix_tools.app_tools.config import ENV, ConfigError, load_shots
-from frappe_nix_tools.app_tools.devshell import Compose, Stop, call, capture, say, warn
+from frappe_nix_tools.app_tools.devshell import Stack, Stop, call, capture, say, warn
 
 USAGE = """\
 usage: frappe-shots [--spec marketplace/screenshots.ts] [--only a,b] [--theme light|dark]
@@ -185,7 +185,7 @@ def config_json(*key: str) -> dict[str, Any] | None:
 
 class Shots:
 	def __init__(self) -> None:
-		self.compose = Compose.from_env()
+		self.stack = Stack()
 		# A bench this run started, to stop again at the end.
 		self.started = False
 
@@ -248,7 +248,7 @@ class Shots:
 
 		if not args.reuse:
 			self.make_demo(args, config.shots_dir, config.faketime_lib, bench, site, demo)
-		elif not self.compose.up():
+		elif not self.stack.up():
 			raise Fail(ENVIRONMENT, "--reuse-site, but the bench is not up (frappe-demo brings it up)")
 
 		config_file = bench / "sites" / "common_site_config.json"
@@ -266,7 +266,7 @@ class Shots:
 			tries -= 1
 			if tries <= 0:
 				holder = devshell.who(port)
-				devshell.report_not_up(self.compose, "frappe-shots")
+				devshell.report_not_up(self.stack, "frappe-shots")
 				raise Fail(
 					ENVIRONMENT,
 					f"the web server did not answer on port {port} within {devshell.up_timeout()} s"
@@ -316,15 +316,15 @@ class Shots:
 			"FRAPPE_NIX_SHOTS_PRELOAD": faketime_lib,
 			"FRAPPE_NIX_SHOTS_FAKETIME": f"@{start}",
 		}
-		self.started = not self.compose.up()
+		self.started = not self.stack.up()
 		if call(["frappe-demo", *demo_flags(site, demo)], env=faked) != 0:
 			raise Fail(ENVIRONMENT, "frappe-demo failed")
 		if call(["bench", "build"], cwd=bench) != 0:
 			raise Fail(ENVIRONMENT, "bench build failed")
 
 	def stop(self) -> None:
-		if self.started and self.compose.up():
-			self.compose.down()
+		if self.started and self.stack.up():
+			self.stack.down()
 
 
 def main(argv: list[str]) -> int:

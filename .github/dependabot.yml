@@ -23,7 +23,7 @@ version: 2
 # ever cover it, it must ignore standards-core, which moves with every other nix-devops pin
 # (`nix run .#bump-base`), never on its own.
 updates:
-  # Nix flake inputs — nixpkgs, flake-parts, devenv, nix2container, pyproject-nix,
+  # Nix flake inputs — nixpkgs, flake-parts, nix2container, pyproject-nix,
   # uv2nix, pyproject-build-systems. This is the real dependency set for this
   # repo. Dependabot reads flake.lock directly (schema v7).
   #

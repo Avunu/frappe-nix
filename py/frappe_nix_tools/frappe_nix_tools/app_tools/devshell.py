@@ -218,7 +218,7 @@ def stop_flow_server(grace: float = 5) -> None:
 	"""On GitHub Actions, stop the bench's flow server.
 
 	Frappe (from 16.60) starts it when a site is installed or migrated, detached
-	and with an environment of its own. So process-compose does not know it, and
+	and with an environment of its own. So the process manager does not know it, and
 	the runner, which finds a job's leftovers by a variable in their environment,
 	does not either: on a self-hosted runner each one stayed until a reboot.
 
@@ -252,80 +252,61 @@ def stop_flow_server(grace: float = 5) -> None:
 			time.sleep(0.1)
 
 
-class Compose:
-	"""The dev shell's process-compose, over its socket (which may be unset)."""
+class Stack:
+	"""The dev shell's processes, through its `devenv`: the command nix-devops's
+	flakeModules.devenv gives every shell (its docs/conventions.md, Process
+	manager)."""
 
-	def __init__(self, socket: str) -> None:
-		self.socket = socket
-
-	@classmethod
-	def from_env(cls) -> "Compose":
-		return cls(os.environ.get("PC_SOCKET_PATH", ""))
-
-	def cmd(self, *args: str) -> list[str]:
-		return ["process-compose", "-U", "-u", self.socket, *args]
+	def processes(self) -> list[dict[str, Any]] | None:
+		"""Each process as `devenv processes list --json` has it (name, state);
+		None when the bench is not up."""
+		cmd = ["devenv", "processes", "list", "--json"]
+		try:
+			# Its stdout alone: the shell's own warnings are not JSON.
+			done = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
+			data = json.loads(done.stdout) if done.returncode == 0 else None
+		except (OSError, ValueError, subprocess.TimeoutExpired):
+			return None
+		return data if isinstance(data, list) else None
 
 	def up(self) -> bool:
-		"""The bench is up: process-compose answers on its socket."""
-		return bool(self.socket) and ok(self.cmd("process", "list"))
+		return self.processes() is not None
 
 	def down(self) -> None:
-		call(self.cmd("down"), quiet=True)
+		call(["devenv", "down"], quiet=True)
 		stop_flow_server()
 
-	def stop(self, settle: float = 30) -> int:
-		"""`process-compose down`, its exit status, for a caller that reports it.
-
-		process-compose answers /project/stop only once every process has
-		stopped, and its main loop exits on that same event, so the server can
-		be gone before the reply is flushed: the client then fails with
-		``Post "http://unix/project/stop": EOF`` although the bench did stop.
-		A server that answered before the down and stops answering within
-		SETTLE seconds after it is taken as stopped (0)."""
-		was_up = self.up()
-		rc = call(self.cmd("down"))
+	def stop(self) -> int:
+		"""`devenv down`, its exit status, for a caller that reports it."""
+		rc = call(["devenv", "down"])
 		stop_flow_server()
-		if rc == 0 or not was_up:
-			return rc
-		deadline = time.monotonic() + settle
-		while self.up():
-			if time.monotonic() >= deadline:
-				return rc
-			time.sleep(0.5)
-		warn("frappe-nix: process-compose exited before it answered the down; the bench is stopped")
-		return 0
+		return rc
 
 	def stop_app_processes(self) -> list[str]:
-		"""Stop those of APP_PROCESSES that exist (one between restarts is
-		present, but `stop` refuses it); the names it stopped."""
-		stopped: list[str] = []
-		if not self.socket:
-			return stopped
-		for proc in APP_PROCESSES:
-			if ok(self.cmd("process", "get", proc)):
-				call(self.cmd("process", "stop", proc), quiet=True)
-				stopped.append(proc)
+		"""Stop those of APP_PROCESSES that run; the names it stopped."""
+		present = {p.get("name") for p in self.processes() or () if p.get("state") != "off"}
+		stopped = [proc for proc in APP_PROCESSES if proc in present]
+		for proc in stopped:
+			call(["devenv", "processes", "stop", proc], quiet=True)
 		return stopped
 
 	def start(self, procs: Sequence[str]) -> None:
 		for proc in procs:
-			call(self.cmd("process", "start", proc), quiet=True)
+			call(["devenv", "processes", "start", proc], quiet=True)
 
 	def diagnose(self, procs: Sequence[str] = DIAGNOSED_PROCESSES, lines: int = 40) -> str:
 		"""What a bench that did not come up was doing, for the failure's
-		message: process-compose's process list (status, health, exit code;
-		"Skipped" names a process that will never start), the last LINES of
-		each of PROCS' logs, and the lease ($FRAPPE_NIX_PORTS_FILE). "" when
-		there is nothing to ask."""
+		message: the process list ("starting" names one that is not ready, or
+		waits for one that is not), the last LINES of each of PROCS' logs, and
+		the lease ($FRAPPE_NIX_PORTS_FILE). "" when there is nothing to ask."""
 		parts: list[str] = []
-		if self.socket:
-			rc, out = capture_quiet([*self.cmd("process", "list", "-o", "wide")])
-			if rc == 0 and out:
-				parts.append(f"── process-compose process list\n{out}")
-				for proc in procs:
-					rc, out = capture_quiet([*self.cmd("process", "logs", proc, "--tail", str(lines))])
-					if rc == 0 and out:
-						parts.append(f"── {proc} (last {lines} lines)\n{out}")
+		rc, out = capture_quiet(["devenv", "processes", "list"])
+		if rc == 0 and out:
+			parts.append(f"── devenv processes list\n{out}")
+			for proc in procs:
+				rc, out = capture_quiet(["devenv", "processes", "logs", proc, "-n", str(lines)])
+				if rc == 0 and out:
+					parts.append(f"── {proc} (last {lines} lines)\n{out}")
 		path = ports_file()
 		if path is not None:
 			try:
@@ -335,10 +316,10 @@ class Compose:
 		return "\n".join(parts)
 
 
-def report_not_up(compose: Compose, tool: str) -> None:
+def report_not_up(stack: Stack, tool: str) -> None:
 	"""Before a bench-did-not-come-up failure: what its processes were doing, on
 	stderr, folded in a group on GitHub Actions."""
-	text = compose.diagnose()
+	text = stack.diagnose()
 	if not text:
 		return
 	sys.stdout.flush()
@@ -354,9 +335,9 @@ def report_not_up(compose: Compose, tool: str) -> None:
 
 
 def devenv_up(*, cwd: str | None = None) -> int:
-	"""``devenv up -D``, detached, without the TUI."""
-	env = {**os.environ, "DEVENV_IN_DIRENV_SHELL": "true", "PC_TUI_ENABLED": "0"}
-	return call(["devenv", "up", "-D"], cwd=cwd, env=env)
+	"""``devenv up -d``: detached, once the ports are leased."""
+	env = {**os.environ, "DEVENV_IN_DIRENV_SHELL": "true"}
+	return call(["devenv", "up", "-d"], cwd=cwd, env=env)
 
 
 def db_answers() -> bool:
@@ -450,14 +431,14 @@ def who(port: str) -> str:
 	return out if rc == 0 else ""
 
 
-def provision(site: str, compose: Compose) -> bool:
+def provision(site: str, stack: Stack) -> bool:
 	"""``bench provision`` for SITE, with the app processes stopped meanwhile.
 
 	bench new-site asks for the MariaDB root password through getpass, which
 	reads a line from stdin without a tty; the dev bench's root has none.
 	bench provision creates $FRAPPE_SITE: it is pointed at SITE.
 	"""
-	stopped = compose.stop_app_processes()
+	stopped = stack.stop_app_processes()
 	rc = call(
 		["bench", "provision", admin_password()],
 		env=no_sudo.env_with_sudo({**os.environ, "FRAPPE_SITE": site}),
@@ -468,7 +449,7 @@ def provision(site: str, compose: Compose) -> bool:
 	if stopped:
 		say(f"frappe-nix: starting {', '.join(stopped)}")
 	began = time.monotonic()
-	compose.start(stopped)
+	stack.start(stopped)
 	if stopped:
 		say(f"frappe-nix: started in {time.monotonic() - began:.0f} s")
 	return rc == 0
