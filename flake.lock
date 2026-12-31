@@ -266,11 +266,11 @@
     "marketplace": {
       "flake": false,
       "locked": {
-        "lastModified": 1798062051,
-        "narHash": "sha256-0cf8RjJewZ036LXVzD60c5VikWQ+og43j+AqIpcWlsI=",
+        "lastModified": 1798145145,
+        "narHash": "sha256-D2laZPy0yW8z0Mj5Edx6t4av1vu1gKMh6dvSU8ViFT8=",
         "owner": "frappe",
         "repo": "marketplace",
-        "rev": "a1da6338ea122ab19fddabfa5d913ed05cdc5d58",
+        "rev": "01e146c0d5a803b38dbc35a6a92dde9c7c14b676",
         "type": "github"
       },
       "original": {
