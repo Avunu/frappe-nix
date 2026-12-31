@@ -23,6 +23,12 @@
 #                           and before the migrate, installs the stand-in new app
 #                           and uninstalls the old one inside the snapshot, and
 #                           does nothing to the apps on a second run.
+#   standards-install-apps  services.frappe-nix.sites.<site>.installApps, on the
+#                           same stubs: installs what sites/apps.txt names and
+#                           the site lacks, after the migrate and inside the
+#                           snapshot, but not `except` or a replaced app; runs
+#                           once on a build already migrated to; a failed
+#                           install or an unreadable app list rolls back.
 #   standards-rename-devenv  frappe-nix.{renamedApps,replacedApps}: reconcile-apps
 #                           (the script and the devenv-up task) renames before it
 #                           installs anything, and replaces after.
@@ -78,16 +84,21 @@ let
   # A bench whose `bench` and `python` log every call and keep the site's
   # installed apps in $STATE/installed, and a database whose clients succeed.
   # STUB_FAIL_RENAME=1 fails frappe_rename_app.py, STUB_FAIL_INSTALL=<app> that
-  # app's install-app, and STUB_INSTALL_DELAY makes install-app take that long.
+  # app's install-app, STUB_FAIL_LIST=1 list-apps, STUB_DECLINE_INSTALL=<app> has
+  # that app's install-app exit 0 without installing it, and STUB_INSTALL_DELAY
+  # makes install-app take that long.
   stubEnv = pkgs.runCommand "stub-bench-env" { } ''
     mkdir -p "$out/bin"
     cat > "$out/bin/bench" <<'EOF'
     #!${lib.getExe pkgs.bash}
     echo "bench $*" >> "$STATE/log"
     case "$*" in
-      *" list-apps --format json") printf '{"%s": [' "$2"; sed 's/.*/"&"/' "$STATE/installed" | paste -sd, | tr -d '\n'; printf ']}\n' ;;
+      *" list-apps --format json")
+        [ -z "''${STUB_FAIL_LIST:-}" ] || exit 1
+        printf '{"%s": [' "$2"; sed 's/.*/"&"/' "$STATE/installed" | paste -sd, | tr -d '\n'; printf ']}\n' ;;
       *" install-app "*)
         [ "''${STUB_FAIL_INSTALL:-}" != "''${4}" ] || exit 1
+        [ "''${STUB_DECLINE_INSTALL:-}" != "''${4}" ] || exit 0
         sleep "''${STUB_INSTALL_DELAY:-0}"
         echo "''${4}" >> "$STATE/installed" ;;
       *" uninstall-app "*) grep -vx "''${4}" "$STATE/installed" > "$STATE/installed.new"; mv "$STATE/installed.new" "$STATE/installed" ;;
@@ -125,7 +136,8 @@ let
         chmod +x "$out/bin/"*
       '';
 
-  nixos =
+  nixosWith =
+    siteOptions:
     (import (pkgs.path + "/nixos/lib/eval-config.nix") {
       inherit system;
       modules = [
@@ -140,15 +152,50 @@ let
             sites.${site} = {
               enable = true;
               siteDir = "@SITEDIR@";
-              renamedApps.esign = "esign_webforms";
-              replacedApps.old_app = "new_app";
-            };
+            }
+            // siteOptions;
           };
         }
       ];
     }).config;
-  migrateScript = nixos.systemd.services."frappe-migrate-${site}".serviceConfig.ExecStart;
+  nixos = nixosWith {
+    renamedApps.esign = "esign_webforms";
+    replacedApps.old_app = "new_app";
+  };
+  migrateScriptOf = config: config.systemd.services."frappe-migrate-${site}".serviceConfig.ExecStart;
+  migrateScript = migrateScriptOf nixos;
+  installScript = migrateScriptOf (nixosWith {
+    replacedApps.old_app = "new_app";
+    installApps = {
+      enable = true;
+      except = [ "unwanted" ];
+    };
+  });
+  plainScript = migrateScriptOf (nixosWith { });
   dbName = nixos.services.frappe-nix.sites.${site}.database.name;
+
+  # `unit <ExecStart> <file>`: a migrate unit's command, runnable in the sandbox.
+  # It is nix-devops's migrate flow, whose JSON configuration names this
+  # module's steps: each of those, and the configuration, with the site
+  # directory filled in.
+  unitSetup = ''
+    export STATE="$PWD/state"
+    mkdir -p "$STATE" site/bench/sites "site/sites/${site}"
+    echo '{"db_password": "x"}' > "site/sites/${site}/site_config.json"
+    unit() {
+      local flow step
+      flow="$(grep -o '/nix/store/[^"]*\.json' "$1" | head -1)"
+      sed "s|@SITEDIR@|$PWD/site|g" "$flow" > "$2.json"
+      mkdir "$2.steps"
+      for step in $(${lib.getExe pkgs.jq} -r '.check, .migrate, .onSuccess, .onFailure, .snapshot.dump, .snapshot.restore' "$flow"); do
+        sed "s|@SITEDIR@|$PWD/site|g" "$step" > "$2.steps/''${step##*/}"
+        chmod +x "$2.steps/''${step##*/}"
+        sed -i "s|$step|$PWD/$2.steps/''${step##*/}|" "$2.json"
+      done
+      sed "s|$flow|$PWD/$2.json|" "$1" > "$2"
+      chmod +x "$2"
+    }
+  '';
 
   # --- devenv -----------------------------------------------------------------
 
@@ -365,22 +412,8 @@ in
   standards-rename-nixos = checks.script "standards-rename-nixos" { } ''
     set -euo pipefail
     fail() { echo "FAIL $*" >&2; exit 1; }
-    export STATE="$PWD/state"
-    mkdir -p "$STATE" site/bench/sites "site/sites/${site}"
-    echo '{"db_password": "x"}' > "site/sites/${site}/site_config.json"
-    # The unit's command is nix-devops's migrate flow, whose JSON
-    # configuration names this module's steps. Each of those, and the
-    # configuration, with the site directory filled in.
-    flow="$(grep -o '/nix/store/[^"]*\.json' ${migrateScript} | head -1)"
-    sed "s|@SITEDIR@|$PWD/site|g" "$flow" > flow.json
-    mkdir steps
-    for step in $(${lib.getExe pkgs.jq} -r '.check, .migrate, .onSuccess, .onFailure, .snapshot.dump, .snapshot.restore' "$flow"); do
-      sed "s|@SITEDIR@|$PWD/site|g" "$step" > "steps/''${step##*/}"
-      chmod +x "steps/''${step##*/}"
-      sed -i "s|$step|$PWD/steps/''${step##*/}|" flow.json
-    done
-    sed "s|$flow|$PWD/flow.json|" ${migrateScript} > migrate
-    chmod +x migrate
+    ${unitSetup}
+    unit ${migrateScript} migrate
     printf '%s\n' frappe esign old_app > "$STATE/installed"
 
     ./migrate
@@ -427,6 +460,71 @@ in
     failed "a failed install-app new_app" STUB_FAIL_INSTALL=new_app
     grep -q 'install-app new_app' "$STATE/log" || fail "the install was not tried"
     cp ${migrateScript} "$out"
+  '';
+
+  standards-install-apps = checks.script "standards-install-apps" { } ''
+    set -euo pipefail
+    fail() { echo "FAIL $*" >&2; cat "$STATE/log" >&2; exit 1; }
+    ${unitSetup}
+    unit ${plainScript} plain
+    unit ${installScript} migrate
+    marker=site/.frappe-migrate-build
+    # No newline after the last name, and a blank line.
+    printf 'frappe\nerpnext\nold_app\nnew_a\n\nunwanted\nnew_b' > site/bench/sites/apps.txt
+    installed() { sort "$STATE/installed" | tr '\n' ' '; }
+    line() { grep -nF -- "$1" "$STATE/log" | head -1 | cut -d: -f1; }
+
+    printf '%s\n' frappe erpnext > "$STATE/installed"
+    ./plain
+    [ "$(installed)" = "erpnext frappe " ] || fail "off by default, yet installed: $(installed)"
+    [ "$(cat "$marker")" = ${stubBench} ] || fail "off, the marker is not the build alone: $(cat "$marker")"
+    echo "ok   off by default, and the marker is the build as before"
+
+    # The same build, now with installApps.
+    : > "$STATE/log"
+    ./migrate
+    [ "$(installed)" = "erpnext frappe new_a new_b " ] || fail "installed: $(installed)"
+    snap="$(line mysqldump)" on="$(line 'set-maintenance-mode on')" mig="$(line ' migrate')"
+    a="$(line 'install-app new_a')" b="$(line 'install-app new_b')" off="$(line 'set-maintenance-mode off')"
+    for v in snap on mig a b off; do [ -n "''${!v}" ] || fail "no $v step"; done
+    [ "$snap" -lt "$on" ] && [ "$on" -lt "$mig" ] && [ "$mig" -lt "$a" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$off" ] \
+      || fail "order: snapshot $snap, maintenance $on, migrate $mig, new_a $a, new_b $b, off $off"
+    echo "ok   turned on for a migrated build: the missing apps, in order, after the migrate; not except, not the replaced app"
+
+    : > "$STATE/log"
+    ./migrate
+    ! grep -q 'install-app\| migrate' "$STATE/log" || fail "a restart ran again"
+    rm -f "$marker"
+    ./migrate
+    grep -q ' migrate' "$STATE/log" || fail "a new build did not migrate"
+    ! grep -q 'install-app' "$STATE/log" || fail "a new build installed an app again"
+    echo "ok   a restart does nothing, and the next build installs nothing twice"
+
+    failed() { # <label> <env…>
+      local label="$1" rc=0
+      shift
+      rm -f "$marker"
+      printf '%s\n' frappe erpnext > "$STATE/installed"
+      : > "$STATE/log"
+      env "$@" ./migrate || rc=$?
+      [ "$rc" != 0 ] || fail "$label: the migrate unit exited 0"
+      ! grep -q 'install-app new_b' "$STATE/log" || fail "$label: went on to the next app"
+      ! grep -q 'set-maintenance-mode off' "$STATE/log" || fail "$label: maintenance mode went off"
+      grep -q "CONCAT('DROP " "$STATE/log" || fail "$label: no rollback"
+      [ ! -e "$marker" ] || fail "$label: wrote the marker"
+      echo "ok   $label: exit $rc, rolled back, maintenance left on"
+    }
+    failed "a failed install-app" STUB_FAIL_INSTALL=new_a
+    grep -q 'install-app new_a' "$STATE/log" || fail "the install was not tried"
+    failed "an unreadable app list" STUB_FAIL_LIST=1
+    ! grep -q 'install-app' "$STATE/log" || fail "installed without knowing what the site has"
+
+    printf '%s\n' frappe erpnext > "$STATE/installed"
+    STUB_DECLINE_INSTALL=new_a ./migrate 2> err || fail "a declined install failed the migrate"
+    grep -q 'warning: new_a is still not installed' err || fail "no warning: $(cat err)"
+    ! grep -q 'new_b is still' err || fail "warned of an installed app: $(cat err)"
+    echo "ok   an app that declines its install is a warning"
+    touch "$out"
   '';
 
   standards-rename-devenv =
