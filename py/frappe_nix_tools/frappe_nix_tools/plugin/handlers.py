@@ -5,7 +5,7 @@ own handlers do not serve, each over frappe-nix-tools' Frappe-only code.
 - ``gitignore``, ``init-py``, ``readme``: the legacy ``# >>> frappe-nix >>>`` blocks;
 - ``pyproject``, ``package-json``, ``stylelint``: the merged files' key groups;
 - ``uv-lock``, ``yarn-lock``: the locks and their floors;
-- ``release-please-manifest``, ``semgrep-baseline``: the seeds sync checks.
+- ``release-please-manifest``: the seed sync checks.
 """
 
 import contextlib
@@ -32,7 +32,7 @@ from standards_core.scaffold.handlers import (
 from standards_core.scaffold.manifest import Entry
 
 from frappe_nix_tools.common import data_path
-from frappe_nix_tools.listing import baseline, readme
+from frappe_nix_tools.listing import readme
 from frappe_nix_tools.scaffold import blocks, engine, jsonfmt, package_json, tomlmerge
 
 
@@ -128,7 +128,7 @@ class InitPyHandler(BlocksHandler):
 					entry,
 					path,
 					current,
-					"only comments may sit outside the version block (marketplace rule); move this code to"
+					"only comments may sit outside the version block (the version is read as written); move this code to"
 					f" {plan.checkout.name}/api.py: {offending[0].strip()}",
 					DRIFT,
 				)
@@ -345,16 +345,6 @@ class ReleasePleaseManifestHandler(SeedHandler):
 		return []
 
 
-class SemgrepBaselineHandler(SeedHandler):
-	name = "semgrep-baseline"
-
-	def validate(self, plan: Plan, entry: Entry, path: str, current: str) -> list[Item]:
-		# N5's marketplace/semgrep-baseline.json (§2.21): its shape here, its counts in L7.
-		return [
-			Item(path, "seed", current, current, problem, INVALID) for problem in baseline.problems(current)
-		]
-
-
 HANDLERS = MappingProxyType(
 	{
 		h.name: h
@@ -369,7 +359,6 @@ HANDLERS = MappingProxyType(
 			ToolsUvLockHandler(),
 			YarnLockHandler(),
 			ReleasePleaseManifestHandler(),
-			SemgrepBaselineHandler(),
 		)
 	}
 )

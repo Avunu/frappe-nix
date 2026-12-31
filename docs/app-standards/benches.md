@@ -38,7 +38,7 @@ The app has every key of the bench's table and may override it, except what says
 
 One app per bench is on the standards. More source apps can be in the tree, without a table: they get no checks.
 
-A bench is deployed, not published, so the Marketplace, README, icon, screenshot, demo and docs-site modules are off under every profile. A profile's own `[bench]` table changes what its benches get.
+A bench is deployed, not published, so the listing, README, icon, screenshot, demo and docs-site modules are off under every profile. A profile's own `[bench]` table changes what its benches get.
 
 ## Bringing an app in
 

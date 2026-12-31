@@ -1,4 +1,4 @@
-"""``frappe-nix gate lint|typecheck|marketplace`` on the fixture app, outside GitHub Actions
+"""``frappe-nix gate lint|typecheck`` on the fixture app, outside GitHub Actions
 (spec S43, §4.2, §7 N4 "gate commands").
 
 The fixture (tests/fixtures/standards-app) is copied into a git repository of its own.
@@ -491,12 +491,7 @@ class TestRelockDoctypes(GateCase):
 		self.assertFalse(any("gen-registry" in c for c in self.calls()))
 
 
-class TestMarketplace(GateCase):
-	def test_listing_off_is_skipped(self) -> None:
-		code, report, out = self.gate("marketplace")
-		self.assertEqual(code, 0, out)
-		self.assertEqual(self.steps(report)["listing"]["status"], "skipped")
-
+class TestGateNames(GateCase):
 	def test_unknown_gate_is_exit_2(self) -> None:
 		code, _out, _err = run_cli("gate", "test", cwd=self.root)
 		self.assertEqual(code, 2)

@@ -46,7 +46,6 @@ enable = true
 
 [listing]
 enable = true
-registry-fork = "example-org/marketplace"
 
 [readme]
 enable = true

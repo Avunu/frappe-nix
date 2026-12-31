@@ -11,7 +11,7 @@ from frappe_nix_tools.product import PRODUCT
 from standards_core.common import config, repo_policy, schema
 from standards_core.common.report import ConfigError
 
-ALL_GATES = ["pr-policy", "lint", "typecheck", "test", "marketplace"]
+ALL_GATES = ["pr-policy", "lint", "typecheck", "test"]
 
 
 def cfg(**over) -> tuple[dict, dict]:
@@ -107,9 +107,9 @@ class TestRepoPolicy(unittest.TestCase):
 		c, m = cfg(**{"repo-policy": {"required-checks": ["lint"]}})
 		policy = repo_policy.for_target(PRODUCT, c, m, ["lint", "test"], phase="full", release_branch="")
 		self.assertEqual(contexts(policy), ["ci / lint"])
-		c, m = cfg(**{"repo-policy": {"required-checks": ["marketplace"]}})
+		# The retired registry gate is no longer one of the gates a ruleset can name.
 		with self.assertRaises(ConfigError):
-			repo_policy.for_target(PRODUCT, c, m, ["lint"], phase="full", release_branch="")
+			cfg(**{"repo-policy": {"required-checks": ["marketplace"]}})
 
 	def test_values_from_the_profile(self):
 		c, m = cfg(**{"repo-policy": {"required-approvals": 0, "merge-methods": ["rebase", "squash"]}})

@@ -116,7 +116,6 @@ PINS = Pins(
 	engine_pinned=MappingProxyType(
 		{
 			"frappe-semgrep-rules": ("frappe", "semgrep-rules"),
-			"marketplace": ("frappe", "marketplace"),
 			"pilot": ("frappe", "pilot"),
 		}
 	),
@@ -191,7 +190,7 @@ HELP = MappingProxyType(
 		"pin-path": (
 			"Print a directory holding the tree flake.lock pins for <input>: the app's own input "
 			"(frappe, erpnext, standards-profile, …) or one frappe-nix pins (frappe-semgrep-rules, "
-			"marketplace, pilot). It is the Nix store path when present, else "
+			"pilot). It is the Nix store path when present, else "
 			".dev-dist/pins/<name>-<rev>/, fetched (github, gitlab and git inputs) and verified "
 			"against the lock's narHash (exit 3 on a mismatch). FRAPPE_NIX_FETCH_TOKEN "
 			"authenticates the fetch of a private repository. --writable never prints the store path, "

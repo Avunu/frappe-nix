@@ -1,6 +1,5 @@
 # Releases (docs: ci.md, S13): release-please, CI on the release PR, the fast-forward of the
-# release branch (develop+version) and, when enabled, the registry PR.
-{% set publish = modules.listing and cfg.listing.publish %}
+# release branch (develop+version).
 {# The locked frappe-nix revision. A lock without one (a path: override, as frappe-nix's own self-tests
    lock it) keeps the file's pin: this workflow's, else the one the file's lint job calls. #}
 {% macro uses(workflow) %}
@@ -44,20 +43,11 @@ jobs:
       runs-on: {{ cfg.ci["runs-on"] | yaml_json }}
 {% endif %}
       release-branch: "{{ branches.release or "" }}"
-{% if publish %}
-      publish: {% raw %}${{ vars.MARKETPLACE_PUBLISH == 'true' }}{% endraw %}
-
-      registry-fork: {{ cfg.listing["registry-fork"] }}
-{% endif %}
       pilot-assets: {{ "true" if modules["pilot-assets"] else "false" }}
 {% if (frappe_nix.owner ~ "/" ~ frappe_nix.name) | lower != "avunu/frappe-nix" %}
       frappe-nix-repo: {{ frappe_nix.owner }}/{{ frappe_nix.name }}
 {% endif %}
     secrets:
-{% if publish %}
-      REGISTRY_TOKEN: {% raw %}${{ secrets.REGISTRY_TOKEN }}{% endraw %}
-
-{% endif %}
       FETCH_TOKEN: {% raw %}${{ secrets.FRAPPE_NIX_FETCH_TOKEN }}{% endraw %}
 
 {% if cfg.ci["github-app"] is defined %}

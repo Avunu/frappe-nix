@@ -7,9 +7,8 @@ adoption PR is the one that sets each starting value.
 R1  [tests.coverage]       ``fail_under(head) ≥ fail_under(base)``
 R2  [python-types]         ``ty: ignore`` count(head) ≤ count(base), and each one names a rule
                            and gives a reason of at least 10 characters
-R3  [listing]              per semgrep baseline key ``count(head) ≤ count(base)``; no new key
 R4  [tests.testmap]        ``[[tool.frappe-nix.untested]]`` targets(head) ⊆ targets(base)
-R5  [semgrep or listing]   every ``nosemgrep`` names a rule, and the same or the previous line
+R5  [semgrep]                every ``nosemgrep`` names a rule, and the same or the previous line
                            carries a justification comment (a format rule, on head only)
 R6  [typescript.check-js]  ``[[tool.frappe-nix.unchecked-js]]`` paths(head) ⊆ paths(base)
 R7  [tests.coverage]       ``[[tool.frappe-nix.coverage-omit]]`` globs(head) ⊆ globs(base)
@@ -21,11 +20,9 @@ renamed entry is not a new one. Exit 0, or 1 listing each violation.
 """
 
 import argparse
-import json
 import re
 import sys
 import tomllib
-from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -38,7 +35,6 @@ _NOSEMGREP = re.compile(r"(?:#|//)\s*nosemgrep\b(?P<rest>.*)$")
 _NOSEMGREP_RULE = re.compile(r"^:\s*(?P<rules>[\w.-]+(?:\s*,\s*[\w.-]+)*)(?P<tail>.*)$")
 _COMMENT_LINE = re.compile(r"^\s*(#|//)\s*\S")
 SOURCE = re.compile(r"\.(py|js|mjs|cjs|ts|tsx|vue)$")
-BASELINE = "marketplace/semgrep-baseline.json"
 
 
 def _show(root: Path, sha: str, path: str) -> str | None:
@@ -106,20 +102,6 @@ def _ty_lines(root: Path, ref: str | None) -> list[str]:
 
 def _ty_count(lines: list[str]) -> int:
 	return sum(len(_TY_ANY.findall(line)) for line in lines)
-
-
-def _baseline(text: str | None) -> Counter:
-	if not text:
-		return Counter()
-	try:
-		doc = json.loads(text)
-	except json.JSONDecodeError:
-		return Counter()
-	out: Counter = Counter()
-	for e in doc.get("findings", []) if isinstance(doc, dict) else []:
-		if isinstance(e, dict):
-			out[(e.get("rule"), e.get("path"), e.get("line_sha1"))] += int(e.get("count", 1) or 1)
-	return out
 
 
 def nosemgrep_problems(root: Path) -> list[str]:
@@ -232,23 +214,13 @@ def violations(root: Path, base: str) -> tuple[list[str], list[str]]:
 			h, b = _ty_count(lines), _ty_count(_ty_lines(root, base))
 			if h > b:
 				out.append(f"R2: {h} `ty: ignore` comments, the base has {b} (it only goes down)")
-	if both(lambda m, _c: m.get("listing")):
-		hb = _baseline((root / BASELINE).read_text() if (root / BASELINE).is_file() else None)
-		bb: Counter = Counter()
-		for (rule, path, sha), count in _baseline(_show(root, base, BASELINE)).items():
-			bb[(rule, ren(path), sha)] += count
-		for key, count in sorted(hb.items(), key=lambda kv: tuple(str(k) for k in kv[0])):
-			if key not in bb:
-				out.append(f"R3 {BASELINE}: new entry {key[0]} in {key[1]} (the baseline only shrinks)")
-			elif count > bb[key]:
-				out.append(f"R3 {BASELINE}: {key[0]} in {key[1]}: count {bb[key]} → {count}")
 	if both(_testmap_on):
 		new = _items(head_doc, "untested", "target") - base_items("untested", "target")
 		out += [f"R4 pyproject.toml: new [[tool.frappe-nix.untested]] target {t!r}" for t in sorted(new)]
 	if both(_checkjs_on):
 		new = _items(head_doc, "unchecked-js", "path") - base_items("unchecked-js", "path")
 		out += [f"R6 pyproject.toml: new [[tool.frappe-nix.unchecked-js]] path {p!r}" for p in sorted(new)]
-	if hm.get("semgrep") or hm.get("listing"):
+	if hm.get("semgrep"):
 		out += nosemgrep_problems(root)
 	return out, notices
 

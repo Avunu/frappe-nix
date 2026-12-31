@@ -47,9 +47,7 @@
 			"uses": [
 				"ci.schedules.release",
 				"ci.runs-on",
-				"ci.github-app",
-				"listing.publish",
-				"listing.registry-fork"
+				"ci.github-app"
 			],
 			"header": "yaml"
 		},
@@ -96,7 +94,6 @@
 				"dependabot.auto-merge",
 				"dependabot.auto-merge-policy",
 				"repo-policy.merge-methods",
-				"listing.publish",
 				"test-utils.hooks"
 			],
 			"header": "yaml"

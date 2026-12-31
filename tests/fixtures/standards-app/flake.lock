@@ -307,7 +307,6 @@
         "devenv": "devenv",
         "flake-parts": "flake-parts_2",
         "frappe-semgrep-rules": "frappe-semgrep-rules",
-        "marketplace": "marketplace",
         "nix-oci": "nix-oci",
         "nix2container": "nix2container_2",
         "nixpkgs": "nixpkgs_4",
@@ -483,22 +482,6 @@
       "original": {
         "owner": "vic",
         "repo": "import-tree",
-        "type": "github"
-      }
-    },
-    "marketplace": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1791259786,
-        "narHash": "sha256-fV91xkCIaq1tVLMGjZqbaObqGYPUjk+6CsPfbEyH8A0=",
-        "owner": "frappe",
-        "repo": "marketplace",
-        "rev": "2dd4be42eec1bbedc16a91c95a2c7e7e8728df7e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "frappe",
-        "repo": "marketplace",
         "type": "github"
       }
     },

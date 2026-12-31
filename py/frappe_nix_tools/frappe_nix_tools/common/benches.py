@@ -30,7 +30,7 @@ FIXED = ("schema", "profile", "frappe-major", "frappe-branch", "repo", "integrat
 #: The bench's keys that say nothing about its app.
 OWN = ("kind", "site")
 
-#: What a bench has under any profile: no Marketplace, README, icon, screenshot, demo or docs
+#: What a bench has under any profile: no listing, README, icon, screenshot, demo or docs
 #: modules (it is deployed, not published), and a release branch production follows.
 DEFAULTS: dict[str, Any] = {
 	**{m: {"enable": False} for m in ("listing", "readme", "icons", "screenshots", "demo")},

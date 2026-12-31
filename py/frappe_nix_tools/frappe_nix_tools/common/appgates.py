@@ -2,8 +2,7 @@
 
 The CI steps (``frappe-nix ci …``), ``frappe-nix gate`` and the ``repo`` group all need the
 same two answers sync renders the callers from: the resolved configuration (§8.4) and the
-list of enabled gates, in the order ``pr-policy``, ``lint``, ``typecheck``, ``test``,
-``marketplace``. They are computed exactly as sync computes them, so a ruleset's required
+list of enabled gates, in the order ``pr-policy``, ``lint``, ``typecheck``, ``test``. They are computed exactly as sync computes them, so a ruleset's required
 contexts and a rendered ``ci.yml`` can never disagree.
 """
 

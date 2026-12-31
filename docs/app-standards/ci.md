@@ -1,12 +1,12 @@
 ---
 title: CI
-description: "The gate commands and the reusable workflows behind ci / lint, typecheck, test, marketplace and pr-policy, and the files that call them."
+description: "The gate commands and the reusable workflows behind ci / lint, typecheck, test and pr-policy, and the files that call them."
 order: 5
 tags: [app-standards, ci, workflows]
 updated: 2026-12-18
 ---
 
-An opted-in app with the `ci` module on gets small caller workflows in `.github/workflows/`, rendered by `frappe-init --sync`. Each one calls a reusable workflow in frappe-nix, pinned to the frappe-nix revision the app's `flake.lock` locks. The gates are commands, not YAML: every step of `lint`, `typecheck` and `marketplace` is `frappe-nix gate <gate>`, and `test` is `frappe-test --ci`, so any CI, or a laptop, runs exactly what GitHub runs.
+An opted-in app with the `ci` module on gets small caller workflows in `.github/workflows/`, rendered by `frappe-init --sync`. Each one calls a reusable workflow in frappe-nix, pinned to the frappe-nix revision the app's `flake.lock` locks. The gates are commands, not YAML: every step of `lint` and `typecheck` is `frappe-nix gate <gate>`, and `test` is `frappe-test --ci`, so any CI, or a laptop, runs exactly what GitHub runs.
 
 Nothing here reaches an app that has not opted in, and within an opted-in app a workflow or job exists only while its module is on. Turning a module off and running `frappe-init --sync` deletes what it rendered.
 
@@ -20,11 +20,10 @@ Each gate is one required check with a fixed name. The caller job that runs it i
 | `ci / lint` | `app-lint.yml` | `ci` | `frappe-nix gate lint` |
 | `ci / typecheck` | `app-typecheck.yml` | `ci` and `typescript` (with a TypeScript project), or `tests.js-unit` with unit tests | `frappe-nix gate typecheck` |
 | `ci / test` | `app-test.yml` | `ci` and any of `tests`, `python-types`, `nix-lint` or a non-empty `shell-checks` | `frappe-test --ci` in one Nix dev-shell entry |
-| `ci / marketplace` | `app-marketplace.yml` | `ci` and `listing` | `frappe-nix gate marketplace` |
 
 `pr-policy` has a caller of its own so that retitling a PR re-runs only that check. If `ci.yml` re-ran on `edited` and skipped `test`, the skipped run would replace an earlier failure, and GitHub counts a skipped check as passing.
 
-The shipped form is one reusable workflow per gate, each called from a job named `ci`. `selftest-ci.yml` asserts on every run that GitHub reports these jobs as `ci / lint`, `ci / typecheck` and `ci / marketplace`.
+The shipped form is one reusable workflow per gate, each called from a job named `ci`. `selftest-ci.yml` asserts on every run that GitHub reports these jobs as `ci / lint` and `ci / typecheck`.
 
 `app-test.yml` also comments its report on the pull request, from a job of its own, `ci / test-report`, which is not a gate and is never required: one comment per app, edited on every run, holding frappe-test's `summary.md`. That is the verdict, the stage table, each failed test with the end of its traceback, and the coverage, total and per module. It is the only job in the gates with `pull-requests: write`, so the caller grants `test` that and every other gate `read`. A fork's pull request gets no comment, because its token is read-only.
 
@@ -44,7 +43,7 @@ A script or `frappe-types` step runs through the app's package manager: `yarn -s
 | prek | (when `.pre-commit-config.yaml` is live) | `uv run --frozen --project tools prek run --all-files --show-diff-on-failure`. A hook that rewrites a file fails. |
 | customizations | `test-utils` | `frappe-nix minibench --mode customizations`, then `validate_customizations` and `clean_customized_doctypes` from the mini-bench. |
 | semgrep | `semgrep` | frappe's semgrep rules at the revision frappe-nix pins, frappe-nix's test-correctness rules over `test_*.py`, and the app's own `semgrep/` rules. |
-| ratchet | (each rule its module) | `frappe-nix ratchet --base <merge-base>`: coverage floor, `ty: ignore` count, semgrep baseline, exemption lists. Skipped on pushes and schedules. |
+| ratchet | (each rule its module) | `frappe-nix ratchet --base <merge-base>`: coverage floor, `ty: ignore` count, exemption lists. Skipped on pushes and schedules. |
 | ci-lint | | `yarn -s ci:lint`, when `package.json` has that script. |
 
 ### `frappe-nix gate typecheck`
@@ -61,10 +60,6 @@ A script or `frappe-types` step runs through the app's package manager: `yarn -s
 | audit-consumer | `typescript` | `frappe-types audit-consumer`: `--strict` with `typescript.audit-consumer = true`, otherwise an advisory notice. |
 | ci-typecheck | | `yarn -s ci:typecheck`, when present. |
 
-### `frappe-nix gate marketplace`
-
-One step: `frappe-nix listing check` (see [Marketplace](marketplace.md)).
-
 ### Running a gate anywhere
 
 The gate needs the app's tools installed, which is what the reusable workflow does before it. On any other CI, or locally:
@@ -77,7 +72,6 @@ uv tool install --python 3.14 "frappe-nix-tools @ git+https://github.com/Avunu/f
 
 frappe-nix gate lint --base "$(git merge-base origin/develop HEAD)"
 frappe-nix gate typecheck
-frappe-nix gate marketplace
 FRAPPE_NIX_CI=1 nix develop --no-pure-eval -c frappe-test --ci   # the test gate
 ```
 
@@ -89,7 +83,7 @@ Each gate writes `.dev-dist/gate/<gate>.json` with every step's status. `--forma
 |---|---|---|---|
 | `release.yml` | `app-release.yml` | `ci` and `releases` | release-please on the integration branch, CI on its release PR, and the fast-forward of the release branch (see [GitHub settings](github.md)) |
 | `deps.yml` | `app-deps.yml` | `ci` and `dependabot` | Relock and sync after a flake bump, auto-merge by the decision table, the sweep, and the weekly Python relock |
-| `nightly.yml` | `app-nightly.yml` | `ci` with `ci.nightly` | The integration suites, screenshots, the listing's links, code duplication, and the drift reminders |
+| `nightly.yml` | `app-nightly.yml` | `ci` with `ci.nightly` | The integration suites, screenshots, code duplication, and the drift reminders |
 | `assets.yml` | pilot's `app-assets.yml` | `pilot-assets` | pilot's release assets, dispatched by the release workflow |
 
 ### Dependency PRs (`deps.yml`)
@@ -140,9 +134,7 @@ A fork's branch isn't the token's to push to, and Dependabot's and release-pleas
 |---|---|---|
 | integration | `tests` | `frappe-test --ci --keep-up`, `bench build`, then each `nightly-suites` command against the running site |
 | shots | `screenshots` | `frappe-shots --update`; screenshots that changed by at least `screenshots.change-threshold` go to a `standards/screenshots` PR, merged automatically only under `dependabot.auto-merge-policy = "all"` |
-| links | `listing` | The listing's website and documentation answer 200; with `icons`, the raster icon checks |
 | duplication | `test-utils` with `check_code_duplication` | Informational |
-| registry-refresh | `listing.publish` | Rebuilds the open registry PR on upstream `main` |
 | drift | always | Keeps the "frappe-nix vX.Y.Z available" and "standards profile update available" issues, which name the `frappe-nix repo rollout` command |
 
 ## Schedules
@@ -190,7 +182,7 @@ The jobs expect a plain Linux machine with Nix, not GitHub's Ubuntu image. On su
 - **Nix** with `nix-command` and `flakes`, the daemon running, and the runner's user in `trusted-users`: the jobs pass `access-tokens` through `NIX_CONFIG` and a binary cache's substituters through the user's configuration, where a hosted runner would edit `/etc/nix/nix.conf` with `sudo`. The local `/nix/store` persists between jobs and is the cache.
 - **Tools on `PATH`**: bash, coreutils, git, gnutar, gzip and zstd (checkout and `actions/cache`), and gh, jq, curl, unzip, xz, findutils, gnugrep, gnused, gawk, diffutils, which and nodejs for the job scripts and the setup actions.
 - **nix-ld** (`programs.nix-ld.enable = true` on NixOS): `setup-node`, `setup-uv` and the Python uv downloads are binaries built for a standard Linux, which run only through it.
-- **No `sudo` and no `apt`**: the `marketplace` job builds mysqlclient with gcc, pkg-config and the MariaDB client headers from nixpkgs, and `lint` and `typecheck` install yarn classic with npm when the runner has none.
+- **No `sudo` and no `apt`**: `lint` and `typecheck` install yarn classic with npm when the runner has none.
 
 A runner takes one job at a time, so one runner per repository runs that repository's jobs in turn. Its home directory outlives the job and is shared by every runner of the same user, so the jobs keep uv's tools (`tool-dir`, `tool-bin-dir`) and a binary cache's credentials (`XDG_CONFIG_HOME`) in the job's `$RUNNER_TEMP`. The runner's own cleanup of `$RUNNER_TEMP` skips read-only files (copies out of the Nix store), so each job's first step, on a self-hosted runner only, clears what an earlier job left there. The workspace outlives the job too, and a job that was interrupted leaves read-only files in it (such as `.frappe-nix/bench/.apps.new`) that checkout then fails to remove with `EACCES`, so the same step makes the workspace's existing contents writable and leaves the cleaning to checkout.
 

@@ -1,4 +1,4 @@
-"""``frappe-nix gate lint|typecheck|marketplace``: a no-Nix gate's steps, on any CI (spec S43, §4.2).
+"""``frappe-nix gate lint|typecheck``: a no-Nix gate's steps, on any CI (spec S43, §4.2).
 
 The reusable workflows only check out, install node, uv and frappe-nix-tools (and, for
 ``lint``, the ``tools/`` project and the app's ``node_modules``), and then run this
@@ -52,9 +52,6 @@ typecheck
 In a bench (spec §11) the gate runs in the in-tree app, ``apps/<app>``: the first four lint steps
 cover the bench's root as well.
 
-marketplace
-  listing        [listing] ``EIO_BACKEND=posix frappe-nix listing check``
-
 The ratchet base: ``--base``, else from ``GITHUB_EVENT_NAME``: on ``pull_request`` the
 merge-base of ``$BASE_SHA`` and ``HEAD``; on ``workflow_dispatch`` the merge-base of
 ``origin/<integration>`` and ``HEAD``; on ``push`` and ``schedule`` (and with no event) the
@@ -86,7 +83,7 @@ from frappe_nix_tools.common.report import CLEAN, DRIFT, ConfigError, EnvError, 
 from frappe_nix_tools.scaffold import context, discover, globs
 from frappe_nix_tools.scaffold import hooks as app_hooks
 
-GATES = ("lint", "typecheck", "marketplace")
+GATES = ("lint", "typecheck")
 TOOLS_PYTHON = "3.14"
 DOCTYPES = "types/doctypes.d.ts"
 CUSTOMIZATION_HOOKS = ("validate_customizations", "clean_customized_doctypes")
@@ -609,25 +606,9 @@ def typecheck(g: Gate) -> None:
 		g.skip("ci-typecheck", "", "package.json has no ci:typecheck script")
 
 
-# ── marketplace ───────────────────────────────────────────────────────────────
-
-
-def marketplace(g: Gate) -> None:
-	if not g.on("listing"):
-		g.skip("listing", "listing", "module listing is off")
-		return
-	fmt = "github" if g.fmt == "github" else "text"
-	g.step(
-		"listing",
-		"listing",
-		lambda: ok(g.run(*frappe_nix("listing", "check", "--format", fmt), env={"EIO_BACKEND": "posix"})),
-	)
-
-
 RUNNERS: dict[str, Callable[[Gate], None]] = {
 	"lint": lint,
 	"typecheck": typecheck,
-	"marketplace": marketplace,
 }
 
 
@@ -678,11 +659,11 @@ def run(args: argparse.Namespace) -> int:
 def register(subparsers: argparse._SubParsersAction) -> None:
 	p = subparsers.add_parser(
 		"gate",
-		help="run a no-Nix CI gate's steps: lint, typecheck or marketplace (S43)",
+		help="run a no-Nix CI gate's steps: lint or typecheck (S43)",
 		description=__doc__,
 		formatter_class=argparse.RawDescriptionHelpFormatter,
 	)
-	p.add_argument("gate", help="lint, typecheck or marketplace")
+	p.add_argument("gate", help="lint or typecheck")
 	p.add_argument("--base", help="the ratchet's base commit (default: from GITHUB_EVENT_NAME)")
 	p.add_argument("--expect-rev", default="", help="lint: passed to sync --check --expect-rev")
 	p.add_argument("--format", choices=("text", "github"), default="text")

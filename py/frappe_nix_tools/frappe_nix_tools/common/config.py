@@ -37,6 +37,9 @@ from frappe_nix_tools.common.pins import pin_path
 from frappe_nix_tools.common.report import ConfigError, EnvError
 
 PROFILE_SCHEMA = "profile.schema.json"
+# The listing keys of the retired frappe/marketplace registry. They are accepted for one release,
+# do nothing, and each set one gets a notice; the next release refuses them (renames warn, then refuse).
+RETIRED_LISTING_KEYS = ("publish", "registry-upstream", "registry-fork", "getapp-check")
 APP_SCHEMA = "tool-frappe-nix.schema.json"
 
 # The modules of §8.2, in the spec's order.
@@ -554,6 +557,13 @@ def resolve_doc(
 		cfg["repo"] = repo_path
 
 	notices: list[str] = []
+	for key in RETIRED_LISTING_KEYS:
+		where = f"listing.{key}"
+		label = sources.get(where, "")
+		if label and not label.startswith("builtin:"):
+			notices.append(
+				f"{where} (set in {label}) does nothing: the frappe/marketplace registry is retired; remove it"
+			)
 	github = host in (None, "github.com") if on_github is None else on_github
 	modules = _modules(cfg, app, github, notices, provisional=provisional)
 	return Resolved(

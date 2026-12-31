@@ -9,7 +9,7 @@ name: selftest-ci
 #               fixture's callers rendered under recommended, the example-org profile and the
 #               gate matrix (tests/standards/ci_render.py), each through actionlint and zizmor;
 #               fleet-audit.yml has no trigger but workflow_call.
-#   lint, typecheck, marketplace
+#   lint, typecheck
 #               the reusable gates themselves, from caller jobs named `ci`, so the checks
 #               read `ci / lint` and so on (S3, S39). Every PR touching them runs these.
 #   contexts    asserts those check-run names on this run's head (§4.2's fallback otherwise).
@@ -135,23 +135,8 @@ jobs:
       # The self-hosted NixOS runner (a fork's PR still runs on ubuntu-latest).
       runs-on: '["self-hosted","nixos"]'
 
-  marketplace:
-    name: ci
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: ./.github/workflows/app-marketplace.yml # zizmor: ignore[self-repository]
-    with:
-      app: standards_fixture
-      app-root: tests/fixtures/standards-app
-      # frappe-nix's own integration branch: the ratchet base of a dispatched run.
-      integration-branch: main
-      frappe-nix-override: .
-      # The self-hosted NixOS runner (a fork's PR still runs on ubuntu-latest).
-      runs-on: '["self-hosted","nixos"]'
-
   contexts:
-    needs: [lint, typecheck, marketplace]
+    needs: [lint, typecheck]
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","nixos"]') }}
     timeout-minutes: 5
     permissions:
@@ -168,7 +153,7 @@ jobs:
           set -euo pipefail
           names="$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" --paginate --jq '.check_runs[].name')"
           echo "$names"
-          for gate in lint typecheck marketplace; do
+          for gate in lint typecheck; do
             if ! grep -qx "ci / $gate" <<<"$names"; then
               echo "::error::no check run named 'ci / $gate' on $SHA: the caller job's name is not what the check reports"
               exit 1

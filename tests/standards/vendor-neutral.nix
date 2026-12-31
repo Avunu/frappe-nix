@@ -8,8 +8,8 @@
 #                             templates/app/**, the repo-policy defaults and the
 #                             reusable app-*.yml and fleet-audit.yml workflows.
 #                             Not data/frappe-apps.json: the generated catalog of
-#                             every vendor's public Marketplace apps, which names
-#                             their publishers as data, not as defaults.
+#                             every vendor's public apps, which names their
+#                             publishers as data, not as defaults.
 #                             Then each planted variant must fail, naming its file
 #                             and line, so the scan can't go blind unnoticed.
 #   standards-docs            the docs index is titled "App standards and quality
@@ -63,7 +63,7 @@ let
     }
     {
       file = ".github/workflows/app-release.yml";
-      line = ''registry-fork: { default: "Avunu/marketplace" }'';
+      line = ''# Maintained by Avunu LLC'';
     }
     # lib/** is in scope whole, its tests/ and fixtures/ directories included.
     {

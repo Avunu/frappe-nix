@@ -32,7 +32,7 @@ A table without `profile` means `minimal`. Without the table, nothing changes: `
 | Profile | What it turns on |
 |---|---|
 | `minimal` | The dev shell only: `flake.nix`, `.envrc` and the `.gitignore` block. |
-| `recommended` | Vendor-neutral defaults: EditorConfig, packaging metadata, ruff, ty, oxlint and oxfmt, TypeScript, stylelint, frappe-test with coverage, semgrep, workflow and shell linting, Nix linting, the basic git hygiene hooks, conventional commits, release-please, Dependabot and the CI callers. Nothing that needs an organisation's values or repository admin: repo policy, marketplace listing, README blocks, icons, screenshots, the demo, test_utils, a docs site and pilot assets are off, and so is Claude Code's commit hook (`claude-code`), one vendor's tool. |
+| `recommended` | Vendor-neutral defaults: EditorConfig, packaging metadata, ruff, ty, oxlint and oxfmt, TypeScript, stylelint, frappe-test with coverage, semgrep, workflow and shell linting, Nix linting, the basic git hygiene hooks, conventional commits, release-please, Dependabot and the CI callers. Nothing that needs an organisation's values or repository admin: repo policy, the listing, README blocks, icons, screenshots, the demo, test_utils, a docs site and pilot assets are off, and so is Claude Code's commit hook (`claude-code`), one vendor's tool. |
 
 `frappe-nix profile list` prints them. `recommended` moves with the release channel: when a frappe-nix bump changes one of its defaults, `frappe-init --sync` prints each default that changed, so the bump PR says in its own log what moved. A named snapshot, such as `recommended@1.0`, still resolves, to `recommended`, with a warning that lists the defaults that differ. To keep a default the profile has changed, set it in the app's table or in an org profile.
 
@@ -129,4 +129,4 @@ which checks the schema, the `extends`, that no app-only key is set (such as `li
 
 ## Org values
 
-frappe-nix itself carries no organisation's values. Publisher, e-mail, copyright holder, licence, brand colours, URL templates, GitHub owner, registry fork, README badges and links come from `[org]` in a profile or the app's `[tool.frappe-nix.org]`. The built-in profiles leave them empty, so `package.json` gets no `author` or `license` from sync unless a profile sets them, and a module that needs an empty value is exit 2 naming the key.
+frappe-nix itself carries no organisation's values. Publisher, e-mail, copyright holder, licence, brand colours, URL templates, GitHub owner, README badges and links come from `[org]` in a profile or the app's `[tool.frappe-nix.org]`. The built-in profiles leave them empty, so `package.json` gets no `author` or `license` from sync unless a profile sets them, and a module that needs an empty value is exit 2 naming the key.

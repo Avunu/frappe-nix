@@ -1,9 +1,9 @@
 """Reading ``flake.lock``: nodes, ``follows`` paths and the pins they lock.
 
-A pin is a ``github``, ``gitlab`` or ``git`` lock node (spec §5.2, S43). An app reaches frappe-nix's own pinned inputs (marketplace, pilot, frappe-semgrep-rules)
+A pin is a ``github``, ``gitlab`` or ``git`` lock node (spec S43). An app reaches frappe-nix's own pinned inputs (pilot, frappe-semgrep-rules)
 through its lock's ``frappe-nix`` node (spec S20), so a name is looked up first among the
-root's inputs and then among frappe-nix's. Those three are the exception: CI runs the
-registry checks and the semgrep rules from them, so they are read only through the
+root's inputs and then among frappe-nix's. Those two are the exception: CI runs the
+semgrep rules from one and the pilot checks from the other, so they are read only through the
 ``frappe-nix`` node (or the root of frappe-nix's own lock) and must name the repository
 frappe-nix pins (``FRAPPE_NIX_PINS``). A lock that retargets one, or shadows it with a root
 input of the same name, is a ``ConfigError`` rather than a different set of rules.
@@ -27,7 +27,6 @@ _REV = re.compile(r"[0-9a-f]{40}")
 # The inputs frappe-nix pins for every app (spec S20), and the repository each must lock.
 FRAPPE_NIX_PINS: dict[str, tuple[str, str]] = {
 	"frappe-semgrep-rules": ("frappe", "semgrep-rules"),
-	"marketplace": ("frappe", "marketplace"),
 	"pilot": ("frappe", "pilot"),
 }
 

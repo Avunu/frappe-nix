@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 from scaffold_helpers import AppCase, flake_lock
 
-# Every gate on: listing (marketplace) and repo-policy need an org profile's values.
+# Every gate on: listing and repo-policy need an org profile's values.
 EVERYTHING = """schema = 1
 name = "everything"
 description = "Every gate and workflow on (a test fixture)"
@@ -40,8 +40,6 @@ enable = true
 
 [listing]
 enable = true
-publish = true
-registry-fork = "example-org/marketplace"
 """
 
 TS = "export const answer: number = 42;\n"
@@ -84,7 +82,7 @@ class TestGates(CallerCase):
 	def test_every_gate_is_a_caller_job_named_ci(self) -> None:
 		files = self.render()
 		ci = files[f"{WORKFLOWS}/ci.yml"]
-		self.assertEqual(list(ci["jobs"]), ["lint", "typecheck", "test", "marketplace"])
+		self.assertEqual(list(ci["jobs"]), ["lint", "typecheck", "test"])
 		for gate, job in ci["jobs"].items():
 			self.assertEqual(job["name"], "ci", gate)
 			self.assertRegex(
@@ -108,7 +106,7 @@ class TestGates(CallerCase):
 
 	def test_turning_a_gate_off_removes_exactly_its_job(self) -> None:
 		full = self.render()
-		for module, gate in (("typescript", "typecheck"), ("listing", "marketplace")):
+		for module, gate in (("typescript", "typecheck"),):
 			with self.subTest(module=module):
 				off = self.render(f"[tool.frappe-nix.{module}]\nenable = false\n")
 				expected = copy.deepcopy(full[f"{WORKFLOWS}/ci.yml"])
@@ -182,8 +180,9 @@ class TestGates(CallerCase):
 		release = files[f"{WORKFLOWS}/release.yml"]["jobs"]["release"]
 		self.assertEqual(release["with"]["release-branch"], "version-16")
 		self.assertIs(release["with"]["pilot-assets"], True)
-		self.assertEqual(release["with"]["registry-fork"], "example-org/marketplace")
-		self.assertIn("REGISTRY_TOKEN", release["secrets"])
+		self.assertNotIn("registry-fork", release["with"])
+		self.assertNotIn("publish", release["with"])
+		self.assertNotIn("REGISTRY_TOKEN", release["secrets"])
 		files = self.render('[tool.frappe-nix.releases]\nbranching = "main+tags"\n')
 		release = files[f"{WORKFLOWS}/release.yml"]["jobs"]["release"]
 		self.assertEqual(release["with"]["release-branch"], "")
