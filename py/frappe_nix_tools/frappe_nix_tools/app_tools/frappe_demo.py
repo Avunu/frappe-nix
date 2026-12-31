@@ -158,9 +158,9 @@ def bring_up(repo: str, bench: Path, compose: Compose) -> None:
 	if compose.up():
 		say("frappe-demo: the bench is already up")
 	else:
-		say("frappe-demo: starting the bench (devenv up -d)")
+		say("frappe-demo: starting the bench (devenv up -D)")
 		if devshell.devenv_up(cwd=repo) != 0:
-			raise Fail("devenv up -d failed")
+			raise Fail("devenv up -D failed")
 	# Counted, not timed, as frappe-shots waits for the web server; one count
 	# for both.
 	tries = devshell.up_tries()

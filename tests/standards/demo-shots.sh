@@ -153,9 +153,9 @@ ok "frappe-demo: a malformed --date or --seed is 10"
 # Up, provision, run: the bench is down and the site does not exist.
 reset
 run 0 "frappe-demo on a bench that is down" "$DEMO"
-has 'starting the bench (devenv up -d)' "bench down"
+has 'starting the bench (devenv up -D)' "bench down"
 has 'dev.localhost, date 2026-01-15, seed 1, erpnext demo off' "the summary line"
-logged '^devenv up -d' "bench down"
+logged '^devenv up -D' "bench down"
 logged '^bench provision created dev.localhost' "no site"
 logged "^python [^ ]*frappe_demo.py --site dev.localhost --sites-path $root/bench/sites --app standards_fixture --date 2026-01-15 --seed 1 --demo {.*} --password admin FAKETIME= " "the demo script"
 not_logged ' down' "the bench is left up"
@@ -221,7 +221,7 @@ ok "frappe-demo: --no-up starts nothing; --site, --date, --seed and --[no-]erpne
 # The bench does not start; the site cannot be provisioned; the demo hook raises.
 reset
 STUB_DEVENV_RC=1 run 10 "devenv up fails" env STUB_DEVENV_RC=1 "$DEMO"
-has 'devenv up -d failed' "devenv up fails"
+has 'devenv up -D failed' "devenv up fails"
 reset
 printf 'web\nworker\n' > "$STATE/procs"
 run 10 "bench provision fails" env STUB_PROVISION_RC=1 "$DEMO" --no-up
@@ -296,7 +296,7 @@ ok "frappe-shots: outside CI an existing site is 64 without a terminal and on a 
 reset
 run 2 "a fresh run" "$SHOTS" --only nosuch
 has 'the demo data is made from 2026-01-15 09:00 America/New_York (2026-01-15 14:00:00 UTC, libfaketime)' "the demo clock"
-logged '^devenv up -d' "a fresh run"
+logged '^devenv up -D' "a fresh run"
 logged '^bench provision created dev.localhost' "a fresh run"
 logged "^python .* --site dev.localhost .* --date 2026-01-15 --seed 1 --demo .* --password admin FAKETIME=@2026-01-15 14:00:00 TZ=UTC PRELOAD=.*/libfaketime.so.1" "the demo on the fake clock"
 logged '^bench build' "bench build"

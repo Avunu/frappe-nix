@@ -946,10 +946,10 @@ in
         began="$SECONDS"
         STUB_PC_DOWN=1 run 10 "devenv up fails" --no-coverage --no-composition --reuse-site
         [ $((SECONDS - began)) -lt 60 ] || fail "a failed devenv up waited"
-        grep -q 'FRAPPE_NIX_PORT_OFFSET' run.log && grep -q 'devenv up -d failed' run.log || fail "devenv up's message is lost: $(cat run.log)"
+        grep -q 'FRAPPE_NIX_PORT_OFFSET' run.log && grep -q 'devenv up -D failed' run.log || fail "devenv up's message is lost: $(cat run.log)"
         [ "$(stage up)" = error ] || fail "no report with up=error: $(cat out/frappe-test-report.json)"
         ! grep -q 'mariadb-admin' "$STATE/log" || fail "it waited for the database after devenv up failed"
-        echo "ok   a failed devenv up -d exits 10 at once, with devenv's message"
+        echo "ok   a failed devenv up -D exits 10 at once, with devenv's message"
 
         run 0 "--site other.localhost" --no-coverage --no-composition --site other.localhost
         grep -qx 'bench provision created other.localhost' "$STATE/log" || fail "--site: provisioned $(grep created "$STATE/log")"

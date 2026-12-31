@@ -7,7 +7,7 @@ FRAPPE_SITE, DEVENV_ROOT, PC_SOCKET_PATH, `devenv`, `process-compose`,
 
 Stages, in order; every stage after 3 runs even when an earlier one failed:
 
-  1 up            devenv up -d unless process-compose is already listening   (exit 10)
+  1 up            devenv up -D unless process-compose is already listening   (exit 10)
   2 site          the assets if sites/assets/assets.json is missing (in CI mode the
                   pinned apps' from Nix and `bench build --app A`, else bench-build),
                   bench provision, allow_tests, the [tool.frappe-nix.tests] setup (exit 10)
@@ -572,7 +572,7 @@ class Run:
 		if self.compose.up():
 			say("frappe-test: the bench is already up")
 		else:
-			say("frappe-test: starting the bench (devenv up -d)")
+			say("frappe-test: starting the bench (devenv up -D)")
 			rc = devshell.devenv_up()
 			if rc != 0:
 				# Its own message (a taken port and the FRAPPE_NIX_PORT_OFFSET
@@ -582,7 +582,7 @@ class Run:
 					self.compose.down()
 				self.endgroup()
 				raise self.environment_failure(
-					f"::error::frappe-test: devenv up -d failed (exit {rc}); see its output above", "up"
+					f"::error::frappe-test: devenv up -D failed (exit {rc}); see its output above", "up"
 				)
 			self.stop_bench = not self.args.keep_up
 
