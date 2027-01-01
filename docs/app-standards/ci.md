@@ -57,7 +57,7 @@ A script or `frappe-types` step runs through the app's package manager: `yarn -s
 | unchecked-js | `typescript` with `check-js` | `frappe-nix unchecked-js --stale`, while `[[tool.frappe-nix.unchecked-js]]` lists anything. |
 | js-unit | `tests` with `js-unit` | At least one `test/unit/**/*.test.ts` is tracked, then `yarn -s test:unit`. |
 | nested | | `yarn install` and `typecheck` in each nested frontend that has that script. |
-| doctypes | `typescript` | When `types/doctypes.d.ts` is tracked: a doctypes mini-bench, then `frappe-types gen-registry … --check`, with the siblings `hooks.required_apps` names typed in full. To refresh the file, run the same command without `--check`: `frappe-nix ci relock-doctypes` does (after `yarn install`), and so does a nix bump's relock. |
+| doctypes | `typescript` | When `types/doctypes.d.ts` is tracked: a doctypes mini-bench, then `frappe-types gen-registry … --check`, with the siblings `hooks.required_apps` names typed in full. To refresh the file, run the same command without `--check`: `frappe-nix ci relock-doctypes` does (after `yarn install`), and so do a nix bump's relock and [autofix](#autofix-autofixyml). |
 | audit-consumer | `typescript` | `frappe-types audit-consumer`: `--strict` with `typescript.audit-consumer = true`, otherwise an advisory notice. |
 | ci-typecheck | | `yarn -s ci:typecheck`, when present. |
 
@@ -129,6 +129,8 @@ No workflow ever pushes a change to `.github/workflows/`: GitHub refuses that fr
 ### Autofix (`autofix.yml`)
 
 Off by default; `ci.autofix = true` turns it on, in an org profile or the app's table. `app-autofix.yml` runs the prek hooks over each pull request from a branch of the repository, with the tools `gate lint` runs them with, and pushes what they rewrite as a `style:` commit, so a clone without `prek install` doesn't need a second round trip. `ci / lint` stays the gate.
+
+Before the hooks, an app that tracks `types/doctypes.d.ts` (with `typescript` on) has it regenerated with `frappe-nix ci relock-doctypes`, the doctypes check's command less `--check`, and the same commit carries it; `ci / typecheck` stays its gate. If regenerating fails, the committed file stays and the run has a warning. In a bench, that is the app `autofix.yml` names in `app-root`, which is the one `ci.yml` checks.
 
 It is two jobs. `fix` runs the hooks on `ci.runs-on` with `contents: read` and uploads their fixes as a patch. `push` runs none of the pull request's code, on `ubuntu-latest`: it checks the patch (changes to file contents only, nothing under `.github/`), pushes it and comments. With `ci.github-app` it pushes with the App's token, so the checks start by themselves; without, it pushes with `GITHUB_TOKEN`, which starts no workflow, and dispatches `ci.yml` and `pr-policy.yml`. It never pushes a fix on top of its own.
 

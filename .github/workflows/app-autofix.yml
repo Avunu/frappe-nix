@@ -1,11 +1,11 @@
 name: app-autofix
 
-# Pushes what the prek hooks would rewrite to the pull request's branch (docs/app-standards/ci.md,
+# Pushes what the prek hooks would rewrite, and a stale types/doctypes.d.ts, to the pull request's branch (docs/app-standards/ci.md,
 # "Autofix"), reusable: an app's autofix.yml calls it while [tool.frappe-nix.ci] autofix is on.
 # The gate stays `ci / lint`; this makes it pass.
 #
 #   fix   app-lint.yml's setup, so the hooks run with the tools the gate runs them with; writes
-#         their fixes to a patch. Runs the pull request's code, with contents: read.
+#         their fixes, and a regenerated types/doctypes.d.ts, to a patch. Runs the pull request's code, with contents: read.
 #   push  checks the patch and pushes it (nix-devops's pre-commit-autofix-push). Runs none of
 #         the pull request's code, on ubuntu-latest, so it may hold the CI App's key.
 #
@@ -275,10 +275,16 @@ jobs:
           fi
 
       # From the repository's root, as `frappe-nix gate lint` runs prek. LOCK_ROOT is set above.
+      # First, a stale types/doctypes.d.ts, which no hook writes, is regenerated with the typecheck
+      # gate's own command; it does nothing for an app that does not track the file, and a failure
+      # keeps the committed file and is a warning (ci / typecheck reports it).
       - id: fix
         if: steps.files.outputs.tools == 'true'
         uses: Avunu/nix-devops/.github/actions/pre-commit-autofix@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
+        env:
+          APP_ROOT: ${{ inputs.app-root }}
         with:
+          fixers: cd "$APP_ROOT" && frappe-nix ci relock-doctypes
           prek: uv run --frozen --project "$LOCK_ROOT/tools" prek
           patch: ${{ runner.temp }}/autofix/fix.patch
 
