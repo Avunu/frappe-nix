@@ -658,6 +658,11 @@ class Leak:
 		return f"{self.table}.{self.column}: {self.kind} ({self.rows} value(s))"
 
 
+def _hashed(cur, doctype: str) -> bool:
+	rows = _query(cur, "SELECT istable, coalesce(autoname, '') FROM tabDocType WHERE name = %s", (doctype,))
+	return bool(rows) and (bool(rows[0][0]) or rows[0][1].lower() in ("hash", "uuid"))
+
+
 def find_leaks(cur, plan: Plan, known: Known) -> list[Leak]:
 	"""Where a kept column repeats a real value."""
 	shipped = {}
@@ -687,11 +692,6 @@ def find_leaks(cur, plan: Plan, known: Known) -> list[Leak]:
 			if kind := known.find(text):
 				found["tabSingles", "value", kind] += 1
 	return [Leak(*key, rows) for key, rows in sorted(found.items())]
-
-
-def _hashed(cur, doctype: str) -> bool:
-	rows = _query(cur, "SELECT istable, coalesce(autoname, '') FROM tabDocType WHERE name = %s", (doctype,))
-	return bool(rows) and (bool(rows[0][0]) or rows[0][1].lower() in ("hash", "uuid"))
 
 
 # --- The work --------------------------------------------------------------------

@@ -139,18 +139,6 @@ class Site:
 		return out
 
 
-def shop():
-	"""The site of `make_shop`, as it was made."""
-	global SHOP
-	if SHOP is None:
-		SHOP = make_shop()
-		SHOP.conn.commit()
-		SHOP.save()
-	else:
-		SHOP.reset()
-	return SHOP
-
-
 SHOP = None
 
 
@@ -341,6 +329,18 @@ def make_shop():
 	s.sql("CREATE TABLE `tabGone Doctype` (name varchar(140), secret text)")
 	s.sql("INSERT INTO `tabGone Doctype` VALUES ('x', 'Ada Quackenbush')")
 	return s
+
+
+def shop():
+	"""The site of `make_shop`, as it was made."""
+	global SHOP
+	if SHOP is None:
+		SHOP = make_shop()
+		SHOP.conn.commit()
+		SHOP.save()
+	else:
+		SHOP.reset()
+	return SHOP
 
 
 REAL = re.compile(
