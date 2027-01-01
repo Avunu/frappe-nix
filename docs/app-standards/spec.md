@@ -3935,6 +3935,10 @@ enable = false
 
 [listing]
 enable = false
+publish = false
+registry-upstream = "frappe/marketplace"
+registry-fork = ""
+getapp-check = true
 
 [readme]
 enable = false

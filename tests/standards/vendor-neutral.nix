@@ -63,7 +63,7 @@ let
     }
     {
       file = ".github/workflows/app-release.yml";
-      line = ''# Maintained by Avunu LLC'';
+      line = "# Maintained by Avunu LLC";
     }
     # lib/** is in scope whole, its tests/ and fixtures/ directories included.
     {
