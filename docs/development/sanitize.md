@@ -15,6 +15,8 @@ bench sanitize           # do it
 bench backup             # hand on its *-database.sql.gz, and nothing else
 ```
 
+To *get* a copy that was sanitized on the server, without production's data on your machine at all, see [`bench pull`](restore-from-production.md#pull-a-sanitized-copy).
+
 > [!CAUTION]
 > It destroys data and cannot be undone. It refuses a site that is not neutralized (the scheduler on, or an Email Account that sends or receives), because that may be production.
 

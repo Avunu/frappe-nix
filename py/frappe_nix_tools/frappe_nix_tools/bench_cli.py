@@ -34,7 +34,7 @@ def build_cli():
 
 		sys.exit(restore_main(list(args)))
 
-	# The apps commands (frappe_nix_tools.apps): each takes its arguments as the
+	# The apps commands (frappe_nix_tools.apps), and `pull`: each takes its arguments as the
 	# bash did, so `--help` and every flag reach its own parser.
 	def passthrough(name: str, module: str, help_text: str) -> None:
 		@cli.command(
@@ -53,6 +53,11 @@ def build_cli():
 			os.environ["_FRAPPE_BENCH_RAW"] = "1"
 			sys.exit(importlib.import_module(module).main(list(args)))
 
+	passthrough(
+		"pull",
+		"frappe_nix_tools.restore.pull",
+		"Replace the site with a sanitized copy of production, by signing in (bench pull --help).",
+	)
 	passthrough(
 		"get-app", "frappe_nix_tools.apps.get_app", "Add an app as a submodule (bench get-app --help)."
 	)

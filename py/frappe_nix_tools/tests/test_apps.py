@@ -57,6 +57,7 @@ RESTORE = {
 	"neutralize": False,
 	"requireDevguard": True,
 	"devguard": True,
+	"devData": {"command": "/bin/dev-data", "url": None, "project": "acme"},
 }
 
 
