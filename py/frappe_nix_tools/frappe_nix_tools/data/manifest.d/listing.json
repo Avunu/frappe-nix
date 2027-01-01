@@ -1,5 +1,5 @@
 {
-	"$comment": "N5's marketplace files (docs/app-standards/spec.md §2.19, §2.21): the listing seed, the semgrep baseline, the screenshot types and the README blocks. The format is in frappe_nix_tools/scaffold/manifest.py; an entry whose template ends in / renders several templates under it (the README blocks), each overridable by an org profile.",
+	"$comment": "N5's listing files (docs/app-standards/spec.md §2.19): the listing seed, the screenshot types and the README blocks. The format is in frappe_nix_tools/scaffold/manifest.py; an entry whose template ends in / renders several templates under it (the README blocks), each overridable by an org profile.",
 	"entries": [
 		{
 			"path": "marketplace/listing.toml",
@@ -7,15 +7,11 @@
 			"strategy": "seed",
 			"module": "listing",
 			"when": "'init_listing' in options and options.init_listing",
-			"uses": ["org.website-url?", "org.docs-url?"],
+			"uses": [
+				"org.website-url?",
+				"org.docs-url?"
+			],
 			"overridable": true
-		},
-		{
-			"path": "marketplace/semgrep-baseline.json",
-			"template": "marketplace/semgrep-baseline.json.j2",
-			"strategy": "seed",
-			"module": "listing",
-			"handler": "semgrep-baseline"
 		},
 		{
 			"path": "marketplace/shots.d.ts",

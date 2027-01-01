@@ -16,7 +16,6 @@ The CI gates and the release flow need a few repository settings to work, and ru
 2. **dispatch-ci**, without an App only, runs `ci.yml` and `pr-policy.yml` on the release PR, because a push made with `GITHUB_TOKEN` starts no workflow. It checks each required check on the PR's head separately, so a run that failed or was cancelled is retried by the next one.
 3. **fast-forward** (`develop+version` only) moves the release branch, `version-<major>`, to the commit of the new tag with a REST `PATCH` that GitHub refuses unless it is a fast-forward (or creates the branch on the first release). It then reads the branch back and fails unless it equals the tag. Under `frappe-major` the tag must also start with `<tag-prefix><major>.`.
 4. **assets** dispatches `assets.yml` on the release branch (or on the tag under `main+tags`) when `pilot-assets` is on.
-5. **publish** opens the Frappe marketplace registry PR when `listing.publish` is on and the repository variable `MARKETPLACE_PUBLISH` is `true`, using the `REGISTRY_TOKEN` secret, and appends the PR's link to the release notes.
 
 Merging the release PR is the decision to ship. Nothing merges it automatically.
 
@@ -27,7 +26,6 @@ Merging the release PR is the decision to ship. Nothing merges it automatically.
 | GitHub Actions may update `version-*` (the release-branch ruleset's bypass, or no ruleset there) | the fast-forward |
 | Auto-merge allowed, and a ruleset or branch protection requiring every enabled `ci / <gate>` | Dependabot auto-merge, and with `dependabot.auto-merge-policy = "all"` the screenshots PR |
 | Workflows write for the `ci.github-app` App (optional) | `dependabot.update-branches` updating a bot PR across a change to `.github/workflows/` |
-| `REGISTRY_TOKEN` secret and `listing.registry-fork` | publishing to the registry |
 | `FRAPPE_NIX_FETCH_TOKEN` secret (Actions, and Dependabot) | a private org profile, frappe fork or sibling |
 
 ## `frappe-nix repo doctor`
@@ -51,7 +49,7 @@ The templates live in frappe-nix's `repo-policy/` (shipped in frappe-nix-tools, 
 | `rulesets/tags.json` | `--phase full`, with `releases` | Release tags are never moved or deleted |
 | `repo-settings.json` | always | Merge methods, auto-merge, delete-branch-on-merge, squash commit title and message, secret scanning, Actions' default token permissions, vulnerability alerts, and the labels the enabled modules use |
 
-The required checks are one `ci / <gate>` per enabled gate, in the order `pr-policy`, `lint`, `typecheck`, `test`, `marketplace`, so a gate that is off is never required. `repo-policy.required-checks` may instead name a subset of the gates.
+The required checks are one `ci / <gate>` per enabled gate, in the order `pr-policy`, `lint`, `typecheck` and `test`, so a gate that is off is never required. `repo-policy.required-checks` may instead name a subset of the gates.
 
 An org profile may replace any of these files with `templates/repo-policy/<same path>` (see [Profiles](profiles.md)).
 
@@ -93,7 +91,7 @@ frappe-nix repo audit --repo example-org/my_app --format json
 frappe-nix repo audit --all --fleet fleet.json --issue --issue-repo example-org/standards-profile
 ```
 
-The scorecard: for each repository, a shallow clone of the integration branch and rows A1 to A18 (the default branch, the release branch and tags, settings and rulesets, `sync --check`, CI and nightly status, ty, TypeScript, coverage and testmap, legacy tooling, Dependabot and drift, releases, README, icons, the listing, screenshots, the registry and the docs site). Each row is `green`, `amber`, `red`, `n/a` (its module is off) or `unknown` (unreadable, usually for lack of admin). It exits 1 on any amber or red.
+The scorecard: for each repository, a shallow clone of the integration branch and rows A1 to A18, without A14 and A16 (the default branch, the release branch and tags, settings and rulesets, `sync --check`, CI and nightly status, ty, TypeScript, coverage and testmap, legacy tooling, Dependabot and drift, releases, README, icons, screenshots and the docs site). Each row is `green`, `amber`, `red`, `n/a` (its module is off) or `unknown` (unreadable, usually for lack of admin). It exits 1 on any amber or red.
 
 frappe-nix ships `.github/workflows/fleet-audit.yml` as a reusable workflow only. An organisation calls it on a schedule from its own repository, with the fleet file and a read-only token:
 

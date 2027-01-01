@@ -152,8 +152,8 @@ def groups(ctx: Any) -> dict[str, list[tuple[tuple[str, ...], Any]]]:
 			(("project", "requires-python"), f">={py}"),
 			(("tool", "bench", "frappe-dependencies"), deps),
 		],
-		# The listing's one-line tagline is the package's description too: the registry summary
-		# and the repository description come from it, so the wheel must carry the same text.
+		# The listing's one-line tagline is the package's description too: the repository's About text
+		# comes from it, so the wheel must carry the same text.
 		"listing": [(("project", "description"), ctx.tagline)] if ctx.tagline else [],
 		"build-system": [
 			(("build-system", "requires"), ["flit_core >=3.4,<4"]),

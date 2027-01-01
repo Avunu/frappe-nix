@@ -67,7 +67,7 @@
 #                           id-token: write, which every caller of theirs here grants; besides
 #                           them, cache-populate.yml's job fills frappe-nix's own cache, from
 #                           main alone
-#   standards-ci-gate       `frappe-nix gate lint|typecheck|marketplace` on the fixture with
+#   standards-ci-gate       `frappe-nix gate lint|typecheck` on the fixture with
 #                           no GITHUB_* variables (test_gate.py, which the package build
 #                           skips: its source is py/frappe_nix_tools alone)
 {

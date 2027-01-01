@@ -1,6 +1,6 @@
 """The ``[tool.bench.frappe-dependencies]`` rules: compat C4 and frappe-listing L3 (spec §5.2).
 
-One implementation for both, so the prek hook and the marketplace gate never disagree.
+One implementation for both, so the prek hook and the lint gate never disagree.
 """
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet

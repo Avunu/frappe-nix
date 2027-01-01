@@ -1,6 +1,5 @@
 # Nightly (docs: ci.md, §4.6): the integration suites, and the reminders that the pinned
 # frappe-nix or standards profile is behind. Never a required check.
-{% set publish = modules.listing and cfg.listing.publish %}
 {# dependabot.auto-merge-policy = "all" covers the bot's own maintenance PRs: the screenshots PR too. #}
 {% set shots_merge = modules.screenshots and modules.dependabot and cfg.dependabot["auto-merge"] and cfg.dependabot["auto-merge-policy"] == "all" %}
 {# The locked frappe-nix revision. A lock without one (a path: override, as frappe-nix's own self-tests
@@ -49,15 +48,10 @@ jobs:
 
       run-integration: {{ "true" if modules.tests else "false" }}
       run-shots: {{ "true" if modules.screenshots else "false" }}
-      run-links: {{ "true" if modules.listing else "false" }}
       run-duplication: {{ "true" if modules["test-utils"] and "check_code_duplication" in cfg["test-utils"].hooks else "false" }}
 {% if shots_merge %}
       auto-merge: true
       merge-method: {{ cfg["repo-policy"]["merge-methods"][0] }}
-{% endif %}
-{% if publish %}
-      publish: {% raw %}${{ vars.MARKETPLACE_PUBLISH == 'true' }}{% endraw %}
-
 {% endif %}
 {% if (frappe_nix.owner ~ "/" ~ frappe_nix.name) | lower != "avunu/frappe-nix" %}
       frappe-nix-repo: {{ frappe_nix.owner }}/{{ frappe_nix.name }}
@@ -75,10 +69,6 @@ jobs:
 {% set gh_app = cfg.ci["github-app"] %}
       APP_ID: {{ "${{ vars." ~ gh_app["app-id"] ~ " || secrets." ~ gh_app["app-id"] ~ " }}" }}
       APP_PRIVATE_KEY: {{ "${{ secrets." ~ gh_app["private-key"] ~ " }}" }}
-{% endif %}
-{% if publish %}
-      REGISTRY_TOKEN: {% raw %}${{ secrets.REGISTRY_TOKEN }}{% endraw %}
-
 {% endif %}
 {% if cfg.get("maintenance-branches") %}
   # GitHub runs a schedule on the default branch only: start it on the others.

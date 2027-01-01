@@ -263,22 +263,6 @@
         "type": "github"
       }
     },
-    "marketplace": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1798145145,
-        "narHash": "sha256-D2laZPy0yW8z0Mj5Edx6t4av1vu1gKMh6dvSU8ViFT8=",
-        "owner": "frappe",
-        "repo": "marketplace",
-        "rev": "01e146c0d5a803b38dbc35a6a92dde9c7c14b676",
-        "type": "github"
-      },
-      "original": {
-        "owner": "frappe",
-        "repo": "marketplace",
-        "type": "github"
-      }
-    },
     "nix": {
       "inputs": {
         "flake-compat": [
@@ -570,7 +554,6 @@
         "agenix-shell": "agenix-shell",
         "flake-parts": "flake-parts",
         "frappe-semgrep-rules": "frappe-semgrep-rules",
-        "marketplace": "marketplace",
         "nix-devops": "nix-devops",
         "nix2container": "nix2container",
         "nixpkgs": "nixpkgs_2",

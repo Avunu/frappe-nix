@@ -1,6 +1,6 @@
 // What a release-please release PR does to an app's extra files: run release-please's own
 // generic updater (the one `"type": "generic"` names) over each extra file the app's
-// release-please-config.json lists, at a new version. run.sh's `listing` suite then checks that
+// release-please-config.json lists, at a new version. run.sh's `readme` suite then checks that
 // `frappe-nix listing readme --check` still passes (docs/app-standards/spec.md §7 N5, §2.19).
 //
 //   node release-please-bump.cjs <release-please package dir> <app dir> <version>

@@ -63,12 +63,7 @@
     # flake.lock, where `frappe-nix pin-path <name>` finds them under the
     # frappe-nix node, and Dependabot's `nix` entry moves them here.
     #
-    # frappe/marketplace: the registry's own semgrep rules and add_release.py.
-    marketplace = {
-      url = "github:frappe/marketplace";
-      flake = false;
-    };
-    # frappe/pilot: the get-app validator (and app-assets.yml).
+    # frappe/pilot: the pilot-assets build (app-assets.yml).
     pilot = {
       url = "github:frappe/pilot/develop";
       flake = false;

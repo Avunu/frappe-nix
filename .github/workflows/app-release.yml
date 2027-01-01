@@ -1,15 +1,14 @@
 name: app-release
 
 # Releases (docs/app-standards/ci.md, spec §4.4, S13), reusable. release-please runs on the
-# integration branch with GITHUB_TOKEN, or with a GitHub App's token when the caller passes
-# APP_ID and APP_PRIVATE_KEY (ci.github-app); `dispatch-ci` runs ci.yml and pr-policy.yml on
-# its release PR when there is no App (a GITHUB_TOKEN push raises no event); `fast-forward`
-# derives a pnpm app's yarn.lock on the release commit (`derive-yarn-lock`, hosted, no secrets);
-# `fast-forward` moves the release branch to the new tag by a REST PATCH and checks it (D8), or
-# for a pnpm app to a commit on the tag that adds that yarn.lock; `publish` opens
-# the registry PR. The two jobs that can hold the App's key (release-please, fast-forward) run
-# on ubuntu-latest whatever `runs-on` says: a self-hosted runner is shared with other
-# repositories' jobs.
+# integration branch with GITHUB_TOKEN, or with a GitHub App's token when the caller passes APP_ID
+# and APP_PRIVATE_KEY (ci.github-app); `dispatch-ci` runs ci.yml and pr-policy.yml on its release PR
+# when there is no App (a GITHUB_TOKEN push raises no event); `fast-forward` derives a pnpm app's
+# yarn.lock on the release commit (`derive-yarn-lock`, hosted, no secrets); `fast-forward` moves the
+# release branch to the new tag by a REST PATCH and checks it (D8), or for a pnpm app to a commit on
+# the tag that adds that yarn.lock. The two jobs that can hold the App's key (release-please,
+# fast-forward) run on ubuntu-latest whatever `runs-on` says: a self-hosted runner is shared with
+# other repositories' jobs.
 
 on:
   workflow_call:
@@ -24,17 +23,9 @@ on:
         description: branches.release ("version-16"), or "" under main+tags
         type: string
         default: ""
-      publish:
-        description: listing.publish, and the repository variable MARKETPLACE_PUBLISH is "true"
-        type: boolean
-        default: false
       pilot-assets:
         type: boolean
         default: false
-      registry-fork:
-        description: listing.registry-fork; required when publish is true
-        type: string
-        default: ""
       frappe-nix-repo:
         description: >-
           The repository frappe-nix-tools is installed from in the jobs that can hold the GitHub
@@ -54,8 +45,6 @@ on:
         type: string
         default: '["ubuntu-latest"]'
     secrets:
-      REGISTRY_TOKEN:
-        required: false
       FETCH_TOKEN:
         required: false
       APP_ID:
@@ -328,71 +317,3 @@ jobs:
           REPO: ${{ github.repository }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: gh workflow run assets.yml --repo "$REPO" --ref "$TAG"
-
-  publish:
-    needs: [release-please, fast-forward]
-    if: always() && inputs.publish && needs.release-please.outputs.releases_created == 'true' && (needs.fast-forward.result == 'success' || (inputs.release-branch == '' && needs.fast-forward.result == 'skipped'))
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON(inputs.runs-on) }}
-    timeout-minutes: 30
-    permissions:
-      contents: write # append the registry PR to the release notes
-    steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          tool-dir: ${{ runner.temp }}/uv-tool-dir
-          tool-bin-dir: ${{ runner.temp }}/uv-tool-bin-dir
-
-      - name: Install frappe-nix-tools at the frappe-nix revision flake.lock pins
-        env:
-          OVERRIDE: ${{ inputs.frappe-nix-override }}
-          FETCH_TOKEN: ${{ secrets.FETCH_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -n "$FETCH_TOKEN" ]; then
-            echo "FRAPPE_NIX_FETCH_TOKEN=$FETCH_TOKEN" >> "$GITHUB_ENV"
-          fi
-          if [ -n "$OVERRIDE" ]; then
-            uv tool install --python 3.14 "$GITHUB_WORKSPACE/$OVERRIDE/py/frappe_nix_tools"
-            echo "FRAPPE_NIX_ALLOW_SKEW=1" >> "$GITHUB_ENV"      # self-test only (spec §3.7)
-            echo "FRAPPE_NIX_EXPECT_REV=" >> "$GITHUB_ENV"
-          else
-            node="$(jq -c '.nodes[.nodes.root.inputs["frappe-nix"]].locked' flake.lock)"
-            rev="$(jq -r .rev <<<"$node")"
-            src="$(jq -r '"\(.owner)/\(.repo)"' <<<"$node")"   # the frappe-nix repository the app locks, or a fork
-            uv tool install --python 3.14 "frappe-nix-tools @ git+https://github.com/${src}@${rev}#subdirectory=py/frappe_nix_tools"
-            echo "FRAPPE_NIX_EXPECT_REV=$rev" >> "$GITHUB_ENV"
-          fi
-
-      - name: The registry pull request
-        env:
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-          FORK: ${{ inputs.registry-fork }}
-          TAG: ${{ needs.release-please.outputs.tag_name }}
-          VB: ${{ inputs.release-branch }}
-          INTEGRATION: ${{ inputs.integration-branch }}
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          if [ -z "$REGISTRY_TOKEN" ]; then
-            echo "::error::publish is on, but the REGISTRY_TOKEN secret is empty"
-            exit 1
-          fi
-          if [ -z "$FORK" ]; then
-            echo "::error::publish is on, but listing.registry-fork is empty"
-            exit 1
-          fi
-          out="$(GH_TOKEN="$REGISTRY_TOKEN" frappe-nix listing registry --yes --tag "$TAG" --branch "${VB:-$INTEGRATION}" --fork "$FORK")"
-          echo "$out"
-          url="$(grep -Eo 'https://github\.com/[^ ]+/pull/[0-9]+' <<<"$out" | tail -n 1 || true)"
-          if [ -n "$url" ]; then
-            notes="$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)"
-            printf '%s\n\nMarketplace: %s\n' "$notes" "$url" > "$RUNNER_TEMP/notes.md"
-            gh release edit "$TAG" --repo "$REPO" --notes-file "$RUNNER_TEMP/notes.md"
-          fi

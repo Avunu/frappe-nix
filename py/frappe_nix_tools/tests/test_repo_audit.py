@@ -25,7 +25,6 @@ class TestRepoAudit(RepoCase):
 		patches = [
 			mock.patch.object(audit, "run_tool", side_effect=self._tool),
 			mock.patch.object(fleet, "download_report", return_value=None),
-			mock.patch.object(fleet, "fetch_url", return_value=None),
 		]
 		for p in patches:
 			p.start()
@@ -53,8 +52,9 @@ class TestRepoAudit(RepoCase):
 
 	def test_every_row_and_n_a_for_modules_that_are_off(self):
 		_, rows = self.rows()
-		self.assertEqual(list(rows), [f"A{i}" for i in range(1, 19)])
-		for rid in ("A1", "A3", "A12", "A13", "A14", "A15", "A16", "A17", "A18"):
+		# A14 and A16 were the registry's checks; the scorecard has no rows for them.
+		self.assertEqual(list(rows), [f"A{i}" for i in range(1, 19) if i not in (14, 16)])
+		for rid in ("A1", "A3", "A12", "A13", "A15", "A17", "A18"):
 			self.assertEqual(rows[rid]["status"], "n/a", rid)
 		self.assertEqual(rows["A4"]["status"], "green")
 

@@ -1,6 +1,5 @@
 """``frappe-nix ratchet`` (spec §5.9 R1-R7, S24, §7 N4 "ratchet")."""
 
-import json
 import unittest
 
 from scaffold_helpers import AppCase, git
@@ -171,52 +170,6 @@ class TestR2Off(RatchetCase):
 	def test_skipped_when_off(self) -> None:
 		self.write("demo_app/other.py", "y = g()  # ty: ignore\n")
 		git(self.root, "add", "-A")
-		self.assert_passes()
-
-
-def baseline(*findings: tuple[str, str, int]) -> str:
-	return json.dumps(
-		{
-			"schema": 1,
-			"findings": [{"rule": r, "path": p, "line_sha1": "a" * 40, "count": c} for r, p, c in findings],
-		}
-	)
-
-
-class TestR3(RatchetCase):
-	base_extra = "\n[tool.frappe-nix.listing]\nenable = true\n"
-
-	def base_setup(self) -> None:
-		self.write(
-			"marketplace/semgrep-baseline.json", baseline(("frappe-manual-commit", "demo_app/api.py", 2))
-		)
-
-	def test_count_up_fails(self) -> None:
-		self.write(
-			"marketplace/semgrep-baseline.json", baseline(("frappe-manual-commit", "demo_app/api.py", 3))
-		)
-		self.assert_fails("R3")
-
-	def test_new_key_fails(self) -> None:
-		self.write(
-			"marketplace/semgrep-baseline.json",
-			baseline(("frappe-manual-commit", "demo_app/api.py", 2), ("other-rule", "demo_app/api.py", 1)),
-		)
-		self.assert_fails("R3")
-
-	def test_count_down_passes(self) -> None:
-		self.write(
-			"marketplace/semgrep-baseline.json", baseline(("frappe-manual-commit", "demo_app/api.py", 1))
-		)
-		self.assert_passes()
-
-
-class TestR3Off(RatchetCase):
-	def base_setup(self) -> None:
-		self.write("marketplace/semgrep-baseline.json", baseline(("r", "demo_app/api.py", 1)))
-
-	def test_skipped_when_listing_off(self) -> None:
-		self.write("marketplace/semgrep-baseline.json", baseline(("r", "demo_app/api.py", 5)))
 		self.assert_passes()
 
 

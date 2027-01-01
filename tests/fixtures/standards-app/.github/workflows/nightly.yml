@@ -26,7 +26,6 @@ jobs:
       nix-cache-key: ${{ vars.FRAPPE_NIX_CACHE_KEY || '' }}
       run-integration: true
       run-shots: false
-      run-links: false
       run-duplication: false
     secrets:
       NIX_CACHE_TOKEN: ${{ secrets.FRAPPE_NIX_CACHE_TOKEN }}

@@ -2,16 +2,10 @@
 # The N5 self-test (docs/app-standards/spec.md §7 "N5: product tools"), run by
 # .github/workflows/selftest-product.yml and by hand the same way:
 #
-#   run.sh listing        no Nix: frappe-nix-tools from this checkout (uv tool install), then
-#                         `frappe-nix listing check` on the fixture with the example-org profile,
-#                         L9 (pinned pilot, dependency apps on the bench) included and timed
-#                         (a cold run under 25 minutes: no uv cache, and an import the bench
-#                         lacks, so ImportCheck installs frappe from source); a planted manual
-#                         commit fails L7; and
-#                         `registry --dry-run --onboard` writes the apps/<app>.json entry that
-#                         the pinned tools/add_release.py writes, byte for byte; and under
-#                         main+tags, release-please's generic updater bumps __version__ and
-#                         README.md together and `listing readme --check` still passes
+#   run.sh readme         no Nix: frappe-nix-tools from this checkout (uv tool install), then
+#                         under main+tags, release-please's generic updater bumps __version__
+#                         and README.md together and `frappe-nix listing readme --check` still
+#                         passes
 #   run.sh shots          frappe-demo twice on one site leaves every record count unchanged;
 #                         outside CI neither drops that site unasked (exit 64);
 #                         frappe-shots from two fresh sites is pixel-identical (maxDiffRatio 0),
@@ -23,7 +17,7 @@
 # Each works on a copy of tests/fixtures/standards-app under $WORK (default
 # $RUNNER_TEMP/standards-n5) on the example-org profile (in-repo, every module on). The Nix
 # suites lock it against this checkout (`--override-input frappe-nix path:<checkout>`), as
-# selftest-runtime does. Needs git, jq, curl and python3, uv and node (npm) for `listing`, nix
+# selftest-runtime does. Needs git, jq, curl and python3, uv and node (npm) for `readme`, nix
 # for the others, and the network.
 set -euo pipefail
 
@@ -32,7 +26,7 @@ FN="$(git -C "$HERE" rev-parse --show-toplevel)"
 WORK="${WORK:-${RUNNER_TEMP:-/tmp}/standards-n5}"
 SITE=standards-fixture.localhost
 NIXFLAGS=(--no-pure-eval --override-input frappe-nix "path:$FN")
-# The release-please whose generic updater the listing suite runs, fixed so a run is repeatable.
+# The release-please whose generic updater the readme suite runs, fixed so a run is repeatable.
 RELEASE_PLEASE=17.11.2
 
 fail() {
@@ -85,70 +79,14 @@ job_port_offset() {
   fi
 }
 
-# ── listing (no Nix) ─────────────────────────────────────────────────────────────────
+# ── readme (no Nix) ─────────────────────────────────────────────────────────────────
 
-cmd_listing() {
-  local app="$WORK/listing" start elapsed
+cmd_readme() {
   group "frappe-nix-tools from this checkout, and the fixture on example-org"
   uv tool install --force --quiet "$FN/py/frappe_nix_tools"
   PATH="$(uv tool dir --bin):$PATH"
   export PATH
-  prepare "$app"
-  (cd "$app" && FRAPPE_NIX_OFFLINE=1 frappe-nix sync --write > /dev/null)
-  commit "$app" synced
-  # A dependency of the app's own, which the validation bench lacks: pilot's ImportCheck then
-  # installs frappe from source and the app into a throwaway venv (mysqlclient is built
-  # there), the expensive path the 25-minute budget and the job's apt packages are for.
-  sed -i 's/^dependencies = \[\]$/dependencies = ["pyfiglet"]/' "$app/pyproject.toml"
-  grep -q '^dependencies = \["pyfiglet"\]$' "$app/pyproject.toml" || fail "the fixture's [project] dependencies did not take pyfiglet"
-  printf '%s\n' '"""A third-party import the bench lacks (selftest-product)."""' '' 'import pyfiglet' '' 'BANNER = pyfiglet.figlet_format' > "$app/standards_fixture/banner.py"
-  commit "$app" "a dependency the bench lacks"
   endgroup
-
-  group "frappe-nix listing check (L9 with the pinned pilot)"
-  start=$SECONDS
-  (cd "$app" && EIO_BACKEND=posix frappe-nix listing check --format github) | tee "$WORK/check.log" || fail "frappe-nix listing check fails on the fixture"
-  elapsed=$((SECONDS - start))
-  endgroup
-  grep -q 'pilot ImportCheck passes' "$app/.dev-dist/marketplace/report.json" || fail "L9 did not run pilot's ImportCheck"
-  grep -q 'pilot-app-validate-' "$app/.dev-dist/marketplace/getapp.log" ||
-    fail "ImportCheck made no throwaway venv, so frappe was not installed from source (getapp.log)"
-  jq -e '.status == "pass"' "$app/.dev-dist/marketplace/report.json" > /dev/null || fail "report.json does not say pass"
-  [ "$elapsed" -lt 1500 ] || fail "the cold check took ${elapsed}s, over 25 minutes"
-  ok "listing check passes on the fixture with example-org, L9 included, cold in ${elapsed}s (< 1500)"
-
-  group "a planted manual commit fails L7"
-  printf '\n\n@frappe.whitelist()\ndef planted() -> None:\n\tfrappe.db.commit()\n' >> "$app/standards_fixture/api.py"
-  expect 1 "$WORK/l7.log" bash -c "cd '$app' && frappe-nix listing check --no-getapp"
-  grep -q 'L7 error: standards_fixture/api.py: new frappe-manual-commit finding' "$WORK/l7.log" || fail "L7 does not name the planted finding: $(cat "$WORK/l7.log")"
-  git -C "$app" checkout -q -- standards_fixture/api.py
-  endgroup
-  ok "a planted frappe.db.commit() is a new L7 finding (exit 1)"
-
-  group "registry --dry-run --onboard against the pinned add_release.py"
-  # publish needs to be on for the registry command; the fork is example-org's (fictitious, so
-  # its branch is never found and only the new release is pending).
-  sed -i 's#^registry-fork = "example-org/marketplace"$#registry-fork = "example-org/marketplace"\npublish = true#' "$app/.standards-profile/profile.toml"
-  commit "$app" publish
-  git init -q --bare "$WORK/origin.git"
-  git -C "$app" remote add origin "$WORK/origin.git"
-  git -C "$app" push -q origin HEAD:refs/heads/version-16
-  git -C "$app" fetch -q origin
-  git -C "$app" tag v16.0.0
-  rm -rf "$WORK/ours"
-  (cd "$app" && frappe-nix listing registry --dry-run --onboard --no-check --keep "$WORK/ours") | tee "$WORK/registry.log"
-  grep -q 'frappe/marketplace main ← example-org/marketplace:example-org/standards_fixture' "$WORK/registry.log" || fail "the dry run does not name the fork and its branch"
-  grep -q 'nothing was pushed' "$WORK/registry.log" || fail "the dry run did not stop before the push"
-  marketplace="$(cd "$app" && frappe-nix pin-path marketplace)"
-  rm -rf "$WORK/direct"
-  git clone -q --depth 1 --branch main https://github.com/frappe/marketplace "$WORK/direct"
-  printf '{\n  "name": "standards_fixture",\n  "releases": []\n}\n' > "$WORK/direct/apps/standards_fixture.json"
-  APP=standards_fixture BRANCH=version-16 COMMIT="$(git -C "$app" rev-parse v16.0.0)" CHANNEL=stable \
-    uv run --no-project --with packaging python "$marketplace/tools/add_release.py" --app-dir "$app" --registry "$WORK/direct"
-  cmp "$WORK/ours/apps/standards_fixture.json" "$WORK/direct/apps/standards_fixture.json" ||
-    fail "registry --dry-run --onboard's apps/standards_fixture.json differs from add_release.py's: $(diff "$WORK/ours/apps/standards_fixture.json" "$WORK/direct/apps/standards_fixture.json")"
-  endgroup
-  ok "registry --dry-run --onboard writes the apps/<app>.json entry the pinned add_release.py writes, byte for byte"
 
   group "release-please's generic updater on README.md under main+tags, then readme --check"
   # What a release PR does to the extra files (release-please's own updater, not a stand-in):
@@ -347,7 +285,7 @@ PY
 
 mkdir -p "$WORK"
 case "${1:-}" in
-  listing) cmd_listing ;;
+  readme) cmd_readme ;;
   shots)
     job_port_offset shots
     cmd_shots
@@ -357,7 +295,7 @@ case "${1:-}" in
     cmd_demo_erpnext
     ;;
   *)
-    echo "usage: $0 listing|shots|demo-erpnext" >&2
+    echo "usage: $0 readme|shots|demo-erpnext" >&2
     exit 2
     ;;
 esac

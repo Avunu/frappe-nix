@@ -39,7 +39,7 @@ FRAPPE_NIX_OWNER, FRAPPE_NIX_NAME = FRAPPE_NIX_REPO.split("/")
 RELEASE_BRANCH = "release"
 
 # The gates of §4, in the order the context lists them (§2.3).
-GATES = ("pr-policy", "lint", "typecheck", "test", "marketplace")
+GATES = ("pr-policy", "lint", "typecheck", "test")
 
 # Modules the compat hook runs rules for (§2.14): any of them puts it in the pre-commit config.
 COMPAT_MODULES = ("metadata", "releases", "vite-register", "tests", "typescript", "hygiene")
@@ -230,7 +230,6 @@ def gates(modules: dict, cfg: dict, facts: dict) -> list[str]:
 			or modules.get("nix-lint", False)
 			or bool(cfg.get("shell-checks"))
 		),
-		"marketplace": ci and modules.get("listing", False),
 	}
 	return [g for g in GATES if on[g]]
 

@@ -95,22 +95,6 @@ class TestRepoDoctor(RepoCase):
 		self.assertIn(code, (0, 1), err)
 		return code, json.loads(out)
 
-	def test_listing_publish_needs_the_registry_token_and_fork(self):
-		"""frappe-nix's rows (``hooks.doctor_rows``), after the core's."""
-		listing = '\n[tool.frappe-nix.listing]\nenable = true\npublish = true\nregistry-fork = "example/marketplace"\n'
-		self.gh.routes[("GET", f"repos/{R}/actions/organization-secrets")] = {"secrets": []}
-		code, doc = self.doctor_with(listing)
-		self.assertEqual(code, 1)
-		rows = {r["setting"]: (r["module"], r["status"]) for r in doc["rows"]}
-		self.assertEqual(rows["secret REGISTRY_TOKEN"], ("listing", "missing"))
-		self.assertEqual(rows["registry fork example/marketplace"], ("listing", "missing"))
-		self.assertEqual(doc["rows"][-1]["setting"], "registry fork example/marketplace")
-		self.gh.routes[("GET", f"repos/{R}/actions/secrets/REGISTRY_TOKEN")] = {"name": "REGISTRY_TOKEN"}
-		self.gh.routes[("GET", "repos/example/marketplace")] = {}
-		_, doc = self.doctor_with(listing)
-		rows = {r["setting"]: r["status"] for r in doc["rows"] if r["module"] == "listing"}
-		self.assertEqual(rows, {"secret REGISTRY_TOKEN": "ok", "registry fork example/marketplace": "ok"})
-
 	def test_a_ci_schedule_off_under_auto_merge_is_a_notice(self):
 		_, doc = self.doctor_with('\n[tool.frappe-nix.ci.schedules]\nci = ""\n')
 		self.assertEqual(len(doc["notices"]), 1)

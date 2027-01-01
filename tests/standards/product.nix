@@ -1,9 +1,7 @@
-# N5's checks (docs/app-standards/spec.md §7, "N5: product tools"), offline. The rule-by-rule
-# cases of frappe-listing (L1 to L12, the multiset baseline, the registry dry run), the README
+# N5's checks (docs/app-standards/spec.md §7, "N5: product tools"), offline. The README
 # blocks and frappe-icon's structural rules are py/frappe_nix_tools/tests/test_listing.py and
-# test_icon.py, which run in the package build every check here depends on. What needs the
-# network (L7's registry semgrep, L9's pilot bench, the registry clone) or a running bench
-# (frappe-demo, frappe-shots) is .github/workflows/selftest-product.yml.
+# test_icon.py, which run in the package build every check here depends on. What needs a
+# running bench (frappe-demo, frappe-shots) is .github/workflows/selftest-product.yml.
 #
 #   standards-product-tools  frappe-listing, frappe-icon, frappe-demo and frappe-shots build
 #   standards-demo-shots     tests/standards/demo-shots.sh: frappe-demo's and frappe-shots'
@@ -29,12 +27,6 @@
 #                            example-org's support override and its org.docs-url as the
 #                            header's documentation badge; `frappe-listing readme --check`
 #                            passes; a removed marker is exit 2 naming its block
-#   standards-listing-mysqlclient
-#                            the frappe-listing wrapper exports MYSQLCLIENT_CFLAGS and
-#                            MYSQLCLIENT_LDFLAGS (L9's ImportCheck builds frappe's
-#                            mysqlclient), as defaults a caller's value overrides; with only
-#                            those and no pkg-config, mysqlclient's sdist builds offline and
-#                            MySQLdb imports without LD_LIBRARY_PATH
 {
   pkgs,
   checks,
@@ -179,47 +171,6 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
     echo "ok   an empty org.brand.tile-color is exit 2 naming it"
     touch "$out"
   '';
-
-  standards-listing-mysqlclient =
-    let
-      python = pkgs.python3.withPackages (ps: [
-        ps.pip
-        ps.setuptools
-      ]);
-    in
-    pkgs.runCommandCC (checks.checkName "standards-listing-mysqlclient")
-      { nativeBuildInputs = [ python ]; }
-      ''
-        set -euo pipefail
-        fail() { echo "FAIL $*" >&2; exit 1; }
-        export HOME="$TMPDIR"
-        wrapper=${tools.frappe-listing}/bin/frappe-listing
-        grep '^export MYSQLCLIENT_' "$wrapper" > flags.sh || fail "the wrapper exports no MYSQLCLIENT_* flags"
-
-        MYSQLCLIENT_CFLAGS=-Icaller bash -c '. ./flags.sh; [ "$MYSQLCLIENT_CFLAGS" = -Icaller ]' ||
-          fail "a caller's MYSQLCLIENT_CFLAGS does not win over the wrapper's default"
-        echo "ok   a caller's MYSQLCLIENT_CFLAGS wins over the wrapper's default"
-
-        unset MYSQLCLIENT_CFLAGS MYSQLCLIENT_LDFLAGS LD_LIBRARY_PATH PKG_CONFIG_PATH
-        . ./flags.sh
-        [ -n "$MYSQLCLIENT_CFLAGS" ] && [ -n "$MYSQLCLIENT_LDFLAGS" ] || fail "the wrapper's flags are empty"
-        ! command -v pkg-config > /dev/null || fail "pkg-config is on PATH, so the flags are not what is tested"
-        # nixpkgs' src is an sdist tarball for some versions and an unpacked
-        # tree (fetchFromGitHub) for others; pip builds a tree in place, so a
-        # read-only store copy fails with "Permission denied" on build/.
-        src=${pkgs.python3.pkgs.mysqlclient.src}
-        if [ -d "$src" ]; then
-          cp -r --no-preserve=mode "$src" mysqlclient-src
-          src=./mysqlclient-src
-        fi
-        python -m pip install -q --no-index --no-build-isolation --no-deps --target site \
-          "$src" > pip.log 2>&1 || { cat pip.log; fail "mysqlclient does not build with the wrapper's flags"; }
-        echo "ok   mysqlclient ${pkgs.python3.pkgs.mysqlclient.version} builds from its source with only the wrapper's flags"
-        PYTHONPATH=site python -c 'import MySQLdb; print(MySQLdb._mysql.get_client_info())' > info ||
-          fail "MySQLdb does not import without LD_LIBRARY_PATH"
-        echo "ok   MySQLdb imports without LD_LIBRARY_PATH (client $(cat info))"
-        touch "$out"
-      '';
 
   standards-readme = checks.script "standards-readme" { tools = nativeBuildInputs; } ''
     set -euo pipefail

@@ -6,8 +6,7 @@
 - ``documentation_url``: ``{documentation}`` in the repository settings is the listing's
   ``documentation`` (``marketplace/listing.toml``) when ``listing`` is on, else the fleet
   entry's (spec §4.9).
-- ``doctor_rows``: ``listing.publish``'s ``REGISTRY_TOKEN`` secret and registry fork, and the
-  catch-up caveat of §4.7 while auto-merge is on and a CI schedule is off.
+- ``doctor_rows``: the catch-up caveat of §4.7 while auto-merge is on and a CI schedule is off.
 - ``AUDIT_ROWS``: the scorecard rows only frappe-nix has (A6-A8, A12-A17, and A9's legacy
   tooling), and frappe-nix's own words for A2, A10 and A11; A5 follows the app's
   ``ci.nightly``.
@@ -15,8 +14,7 @@
   branch first (``leave_frozen_release``), and ``ROLLOUT_STEPS`` relocks the bench before
   the sync.
 
-``download_report`` and ``fetch_url`` are the seams the tests replace, like the core's
-``audit.run_tool``.
+``download_report`` is the seam the tests replace, like the core's ``audit.run_tool``.
 """
 
 import dataclasses
@@ -24,7 +22,6 @@ import json
 import re
 import tempfile
 import tomllib
-import urllib.request
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
@@ -83,11 +80,10 @@ def description(t: Target) -> str:
 
 
 def doctor_rows(r: str, rc: Any) -> tuple[list[Row], list[str]]:
-	"""``listing.publish``'s secret and registry fork, and the §4.7 catch-up notice."""
+	"""The §4.7 catch-up notice."""
 	cfg, modules = rc.cfg, rc.modules
 	rows: list[Row] = []
 	notices: list[str] = []
-	settings = f"https://github.com/{r}/settings"
 	auto_merge = modules.get("dependabot") and cfg.get("dependabot", {}).get("auto-merge", True)
 	schedules = cfg.get("ci", {}).get("schedules", {})
 	if auto_merge and modules.get("ci") and (not schedules.get("ci") or not schedules.get("release")):
@@ -96,38 +92,10 @@ def doctor_rows(r: str, rc: Any) -> tuple[list[Row], list[str]]:
 			" auto-merge raises no push, so the integration branch's CI status and the release PR"
 			" catch up only on the next human push (§4.7)"
 		)
-	listing = cfg.get("listing", {})
-	if modules.get("listing") and listing.get("publish"):
-		rows.append(
-			Row(
-				"listing",
-				"secret REGISTRY_TOKEN",
-				doctor._secret(r, "REGISTRY_TOKEN"),
-				f"{settings}/secrets/actions",
-			)
-		)
-		fork = listing.get("registry-fork", "")
-		rows.append(
-			Row(
-				"listing",
-				f"registry fork {fork or '(listing.registry-fork is empty)'}",
-				doctor._status(lambda: bool(fork) and github.get_or_none(f"repos/{fork}") is not None),
-				"listing.registry-fork in the profile",
-			)
-		)
 	return rows, notices
 
 
 # --- repo audit: the seams tests replace -----------------------------------------------
-
-
-def fetch_url(url: str) -> str | None:
-	"""The body of ``url`` over https, or ``None`` on any failure."""
-	try:
-		with urllib.request.urlopen(url, timeout=30) as resp:
-			return resp.read().decode("utf-8", errors="replace")
-	except Exception:
-		return None
 
 
 def download_report(r: str, run_id: int) -> dict | None:
@@ -266,25 +234,6 @@ def a13(a: Audit) -> tuple[str, str]:
 	return (GREEN, "") if code == 0 else (RED, "icon check --structural failed")
 
 
-def a14(a: Audit) -> tuple[str, str]:
-	problems = []
-	if a.t.entry.get("list", True):
-		code, _ = audit.tool(a, "listing", "check", "--links-only")
-		if code != 0:
-			problems.append("links")
-	code, _ = audit.tool(a, "listing", "check")
-	if code != 0:
-		problems.append("listing check")
-	base = a.root / "marketplace" / "semgrep-baseline.json"
-	try:
-		findings = json.loads(base.read_text()).get("findings", [])
-	except (OSError, json.JSONDecodeError):
-		findings = []
-	if findings:
-		problems.append(f"{len(findings)} baseline finding(s)")
-	return (RED, "; ".join(problems)) if problems else (GREEN, "")
-
-
 def a15(a: Audit) -> tuple[str, str]:
 	run = audit.latest_run(a, "nightly.yml")
 	if not run:
@@ -305,28 +254,6 @@ def a15(a: Audit) -> tuple[str, str]:
 		and audit._days_since(p.get("created_at")) > 7
 	]
 	return (AMBER, f"screenshots PR #{old[0]} older than 7 days") if old else (GREEN, "")
-
-
-def a16(a: Audit) -> tuple[str, str]:
-	if not a.t.cfg.get("listing", {}).get("publish") or not a.t.entry.get("list", True):
-		return NA, "not published"
-	upstream = a.t.cfg["listing"].get("registry-upstream", "frappe/marketplace")
-	app = a.t.config.name if a.t.config else a.t.entry.get("app", "")
-	index = fetch_url(f"https://raw.githubusercontent.com/{upstream}/main/apps.json")
-	if index is None:
-		return UNKNOWN, "apps.json not readable"
-	if app not in index:
-		return RED, f"{app} is not in {upstream} apps.json"
-	newest = audit.release_tags(a)
-	doc = fetch_url(f"https://raw.githubusercontent.com/{upstream}/main/apps/{app}.json")
-	try:
-		version = (json.loads(doc or "{}").get("releases") or [{}])[0].get("version")
-	except json.JSONDecodeError:
-		version = None
-	want = str(newest[0][0]) if newest else None
-	return (
-		(GREEN, version or "") if version and version == want else (RED, f"registry {version}, latest {want}")
-	)
 
 
 def a17(a: Audit) -> tuple[str, str]:
@@ -353,9 +280,7 @@ AUDIT_ROWS: Mapping[str, RowSpec] = MappingProxyType(
 		"A11": RowSpec("a release cut by release-please", "releases", audit.a11),
 		"A12": RowSpec("README blocks in sync", "readme", a12),
 		"A13": RowSpec("icons pass", "icons", a13),
-		"A14": RowSpec("listing check clean, empty semgrep baseline", "listing", a14),
 		"A15": RowSpec("screenshots refreshed by nightly", "screenshots", a15),
-		"A16": RowSpec("registry index at the newest tag", "listing", a16),
 		"A17": RowSpec("docs site served over https", "docs-site", a17),
 	}
 )
@@ -430,7 +355,9 @@ Exit codes: 0 applied or already matching; 1 some repository failed (the rest co
 2 a configuration error.
 """
 
-AUDIT_DESCRIPTION = """``frappe-nix repo audit``: the scorecard, rows A1-A17 (spec §5.7).
+AUDIT_DESCRIPTION = """``frappe-nix repo audit``: the scorecard, rows A1-A13, A15 and A17 (spec §5.7).
+
+A14 and A16 were the registry's checks and are gone.
 
 For each repository: a shallow clone of the integration branch (resolved as ``repo apply``
 resolves it, §5.6), the app's configuration, and the rows below, each ``green``, ``amber``,
@@ -453,9 +380,7 @@ A10   dependabot                  the last nix bump auto-merged with relock; fra
 A11   releases                    a release tag exists, released by a bot (github-actions[bot], or the ci.github-app App)
 A12   readme                      README blocks in sync, the dev-docs link present
 A13   icons                       ``icon check --structural``
-A14   listing                     ``listing check`` (and ``--links-only`` for a listed app); empty baseline
 A15   screenshots                 the nightly shots job green; no screenshots PR older than 7 days
-A16   listing.publish             the registry index has the app at the newest tag
 A17   docs-site                   Pages with a CNAME and https enforced; DOCS_SITE_ENABLED
 ====  ==========================  ==================================================================
 
@@ -475,7 +400,6 @@ with this token), with where to change it:
   ``ci / <gate>`` context required on the integration branch (otherwise deps.yml labels
   instead of merging, §4.5);
 - ``screenshots`` and ``dependabot``: their labels;
-- ``listing.publish``: the ``REGISTRY_TOKEN`` secret and the registry fork;
 - an org profile in a private repository: ``FRAPPE_NIX_FETCH_TOKEN`` (Actions, and
   Dependabot with ``dependabot`` on).
 
