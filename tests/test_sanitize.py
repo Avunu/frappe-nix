@@ -453,6 +453,18 @@ class RefusalTest(unittest.TestCase):
 			s.conn.commit()
 			self.refused(s, "tabReport.query: ")
 
+	def test_a_phone_number_without_its_country_code(self):
+		s = shop()
+		s.row("Report", name="Mine", report_name="Mine", is_standard="No", query="tel (555) 010-7788")
+		self.refused(s, "tabReport.query: phone number")
+
+	def test_a_real_value_in_a_site_wide_default(self):
+		s = shop()
+		s.row("DefaultValue", name="d3", parent="__global", defkey="notify", defvalue="ada@real.test")
+		self.refused(s, "tabDefaultValue.defvalue: email")
+		fs.sanitize(s.conn, [fs.builtin_rules(), fs.Rules.parse('clear = ["DefaultValue.notify"]', "app")])
+		self.assertEqual(s.sql("SELECT defkey FROM tabDefaultValue"), (("currency",),))
+
 	def test_a_replacement_the_database_refuses(self):
 		s = shop()
 		s.sql("ALTER TABLE tabContact ADD CONSTRAINT short CHECK (name LIKE '%-%')")
@@ -473,6 +485,45 @@ class RefusalTest(unittest.TestCase):
 		s.row("Report", name="Mine", report_name="Sales Person Summary", is_standard="No", query="select 2")
 		s.conn.commit()
 		self.assertEqual(fs.sanitize(s.conn, [fs.builtin_rules()])[1], [])
+
+
+class CustomizedTest(unittest.TestCase):
+	"""What people changed or made on the site itself."""
+
+	def test_a_setting_copied_to_the_defaults(self):
+		s = shop()
+		s.row("DefaultValue", name="d3", parent="__default", defkey="contact", defvalue="ada@real.test")
+		s.row("DefaultValue", name="d4", parent="__default", defkey="enable_scheduler", defvalue="0")
+		s.conn.commit()
+		fs.sanitize(s.conn, [fs.builtin_rules()])
+		self.assertEqual(
+			s.sql("SELECT defkey FROM tabDefaultValue ORDER BY 1"), (("currency",), ("enable_scheduler",))
+		)
+
+	def test_folders(self):
+		s = shop()
+		for name in ("Home/Attachments", "Home/Ada Quackenbush"):
+			s.row("File", name=name, is_folder=1, file_name=name.split("/")[1])
+		s.conn.commit()
+		fs.sanitize(s.conn, [fs.builtin_rules()])
+		self.assertEqual(s.sql("SELECT name FROM tabFile ORDER BY 1"), (("Home",), ("Home/Attachments",)))
+
+	def test_a_naming_rule_changed_in_customize_form(self):
+		# To a name, and from one: the records from before still have theirs.
+		for old, new in (("hash", "field:visitor"), ("field:visitor", "hash")):
+			s = shop()
+			self.addCleanup(s.sql, "DROP TABLE IF EXISTS tabVisit")
+			s.sql("DROP TABLE IF EXISTS tabVisit")
+			s.doctype("Visit", "visitor", ("after", "Link", "Visit"), autoname=old)
+			s.row("Property Setter", name="v", doc_type="Visit", property="autoname", value=new)
+			s.row("Visit", name="Cy Wobbleton", visitor="Cy Wobbleton")
+			s.row("Visit", name="0a1b2c3d4e", visitor="Cy Wobbleton", after="Cy Wobbleton")
+			s.conn.commit()
+			fs.sanitize(s.conn, [fs.builtin_rules()])
+			name, visitor = s.one("SELECT name, visitor FROM tabVisit WHERE after IS NULL")
+			self.assertEqual(visitor, name)
+			self.assertEqual(s.one("SELECT after FROM tabVisit WHERE after IS NOT NULL"), name)
+			self.assertNotIn("Wobbleton", repr(s.sql("SELECT * FROM tabVisit")))
 
 
 class RulesTest(unittest.TestCase):

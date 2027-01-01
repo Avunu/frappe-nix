@@ -30,12 +30,12 @@ Text is blanked unless a rule keeps it or replaces it, so a field nobody has tho
 
 | Data                                                    | What happens                                                                   |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Numbers, dates, choices and check boxes                 | Stay, except for birth dates and locations.                                    |
+| Numbers, dates, choices and check boxes                 | Stay, except for birth dates, blood groups and locations.                      |
 | Names, emails, phone numbers, addresses                 | Replaced with made-up ones. The same value gets the same replacement everywhere. |
 | Other text: notes, descriptions, tax numbers            | Blanked.                                                                       |
 | Settings: roles, print formats, accounts, items, reports | Stay.                                                                          |
 | Messages, logs, versions, sessions, tokens, webhooks    | Every row goes.                                                                |
-| Uploaded files                                          | Their records go. The files themselves stay on disk.                            |
+| Uploaded files                                          | Their records and folders go. The files themselves stay on disk.                |
 
 A Frappe record is often named after a person, and the name is its key: the customer `Ada Birch`, or a user's email address. Those records are renamed, together with every link, dynamic link and child row that points at them. Records with a numbered name, such as `ACC-SINV-2026-00001`, keep it.
 
@@ -69,7 +69,7 @@ allow = ["Test Customer"]                  # made-up values that may be left
 "Parking Zone" = "is_standard = 1"
 ```
 
-Patterns are `DocType.fieldname` with `*` and `?`. The kinds of `[fake]` are `name`, `first`, `last`, `email`, `phone`, `street`, `city`, `zip`, `code` and `blank`. Text in `[shipped]` rows is nobody's name, so it is not searched, and the same phrase elsewhere is not reported.
+Patterns are `DocType.fieldname` with `*` and `?`. A site-wide default is `DefaultValue.<key>`: `clear` drops it, and `keep` keeps one that would have gone. The kinds of `[fake]` are `name`, `first`, `last`, `email`, `phone`, `street`, `city`, `zip`, `code` and `blank`. Text in `[shipped]` rows is nobody's name, so it is not searched, and the same phrase elsewhere is not reported.
 
 ## What it does not promise
 

@@ -64,8 +64,9 @@ empty = [
   "Webhook Request Log",
 ]
 
-# Gone whatever the type: they locate or identify a person as well as a name does.
-clear = ["*.*birth*", "*.*geolocation*", "*.*latitude*", "*.*longitude*"]
+# Gone whatever the type: they locate or identify a person as well as a name does,
+# or are about their health.
+clear = ["*.*birth*", "*.blood_group", "*.*geolocation*", "*.*latitude*", "*.*longitude*"]
 
 keep = [
   "*.account_currency", "*.brand", "*.conversion_*", "*.item_group", "*.item_name",

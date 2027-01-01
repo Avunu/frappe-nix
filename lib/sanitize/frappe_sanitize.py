@@ -51,6 +51,10 @@ BUILTIN_RULES = Path(__file__).with_name("sanitize.toml")
 DEV_PASSWORD = "admin"
 #: The users Frappe itself looks up by name.
 SYSTEM_USERS = ("Administrator", "Guest")
+#: The folders Frappe makes. Anybody else's may be called after a customer.
+SYSTEM_FOLDERS = ("Home", "Home/Attachments")
+#: Naming rules that give a record a name nobody chose.
+RANDOM_NAMES = frozenset(("hash", "autoincrement", "uuid"))
 
 KINDS = ("name", "first", "last", "email", "phone", "street", "city", "zip", "code", "blank")
 #: Field types that hold what somebody wrote. The others are choices, links,
@@ -207,6 +211,10 @@ class Plan:
 	allow: list[str]
 	#: table -> SQL that is true of the rows an app shipped.
 	shipped: dict[str, str]
+	#: Record types whose names are random, which there is no point in searching.
+	random: frozenset[str]
+	#: The site's defaults (tabDefaultValue) that go, by key.
+	defaults: list[str]
 
 
 def _query(cur, statement: str, args: Any = None) -> list[tuple]:
@@ -233,6 +241,16 @@ class Site:
 				cur, "SELECT name, issingle, istable, autoname FROM tabDocType"
 			)
 		}
+		#: doctype -> its naming rules. Customize Form can change one, and the
+		#: records from before keep the names the old one gave them: both count.
+		self.naming: dict[str, set[str]] = {
+			name: {autoname.lower()} for name, (_single, _child, autoname) in self.doctypes.items()
+		}
+		for doctype, autoname in _query(
+			cur, "SELECT doc_type, value FROM `tabProperty Setter` WHERE property = 'autoname'"
+		):
+			if doctype in self.naming:
+				self.naming[doctype].add((autoname or "").strip().lower())
 		#: doctype -> fieldname -> [fieldtype, options, fetch_from]
 		self.fields: dict[str, dict[str, list[str]]] = collections.defaultdict(dict)
 		for doctype, name, *rest in _query(
@@ -258,6 +276,10 @@ class Site:
 
 	def is_child(self, doctype: str) -> bool:
 		return self.doctypes.get(doctype, (False, False, ""))[1]
+
+	def is_random(self, doctype: str) -> bool:
+		"""Whether every name of a DOCTYPE record is a random one."""
+		return self.is_child(doctype) or self.naming[doctype] <= RANDOM_NAMES
 
 	def with_children(self, doctypes: set[str]) -> set[str]:
 		"""DOCTYPES, and each child table that belongs to nothing else."""
@@ -289,12 +311,11 @@ class Planner:
 		self.empty = site.with_children(empty)
 		self.plain = frozenset(
 			doctype
-			for doctype, (single, child, autoname) in site.doctypes.items()
+			for doctype, (single, _child, _autoname) in site.doctypes.items()
 			if doctype in self.config
 			# A Single's record is named after it, and a child row by a hash.
 			or single
-			or child
-			or autoname.lower() in ("hash", "autoincrement", "uuid")
+			or site.is_random(doctype)
 			or any(fnmatchcase(doctype, p) for source in self.rules for p in source.numbered)
 		)
 
@@ -323,8 +344,7 @@ class Planner:
 		if fieldtype == "Password":
 			return BLANK
 		# A record that takes its name from this field has the same one in it.
-		autoname = self.site.doctypes.get(doctype, (False, False, ""))[2]
-		if autoname.lower() == f"field:{fieldname}".lower():
+		if f"field:{fieldname}".lower() in self.site.naming.get(doctype, ()):
 			return self.link(doctype)
 		if fieldtype and fieldtype not in WRITTEN:
 			return KEEP
@@ -378,7 +398,8 @@ def make_plan(cur, rules: Iterable[Rules]) -> Plan:
 		)
 		if (m := re.fullmatch(r"json_valid\(`(.+)`\)", clause))
 	}
-	plan = Plan([], {}, [], {}, planner.plain, [], [a for r in rules for a in r.allow], {})
+	random = frozenset(d for d in site.doctypes if site.is_random(d))
+	plan = Plan([], {}, [], {}, planner.plain, [], [a for r in rules for a in r.allow], {}, random, [])
 	for table, name, data_type, nullable, limit, key, generated in _query(
 		cur,
 		"SELECT table_name, column_name, data_type, is_nullable, character_maximum_length, "
@@ -418,6 +439,17 @@ def make_plan(cur, rules: Iterable[Rules]) -> Plan:
 		else:
 			action = planner.field(doctype, name)
 		plan.singles[doctype, name] = BLANK if action.kind in ("pointer", "clear") else action
+	# System Settings copies each of its fields to the site's defaults, under the
+	# field's name. What goes there goes here too; the rest stays, and is searched.
+	kept = {name for (_doctype, name), action in plan.singles.items() if action == KEEP}
+	for (key,) in _query(cur, "SELECT DISTINCT defkey FROM tabDefaultValue WHERE defkey IS NOT NULL"):
+		rule = planner.rule("DefaultValue", key)
+		copied = key not in kept and any(name == key for _doctype, name in plan.singles)
+		if rule != KEEP if rule else copied:
+			plan.defaults.append(key)
+	plan.keep += [
+		Column("tabDefaultValue", name, True, None, False, False) for name in ("defkey", "defvalue")
+	]
 	plan.series = sorted(
 		{s for (s,) in _query(cur, "SELECT name FROM tabSeries") if s and SERIES.fullmatch(s)}
 	)
@@ -552,7 +584,8 @@ WORD = "one word of a name"
 
 
 def _digits(text: str) -> str:
-	return re.sub(r"\D", "", text)
+	# The last ten: with or without a country code is the same number.
+	return re.sub(r"\D", "", text)[-10:]
 
 
 class Known:
@@ -658,11 +691,6 @@ class Leak:
 		return f"{self.table}.{self.column}: {self.kind} ({self.rows} value(s))"
 
 
-def _hashed(cur, doctype: str) -> bool:
-	rows = _query(cur, "SELECT istable, coalesce(autoname, '') FROM tabDocType WHERE name = %s", (doctype,))
-	return bool(rows) and (bool(rows[0][0]) or rows[0][1].lower() in ("hash", "uuid"))
-
-
 def find_leaks(cur, plan: Plan, known: Known) -> list[Leak]:
 	"""Where a kept column repeats a real value."""
 	shipped = {}
@@ -673,8 +701,7 @@ def find_leaks(cur, plan: Plan, known: Known) -> list[Leak]:
 			shipped[table] = where
 		except Exception:  # A column this version of Frappe does not have.
 			continue
-	# A child row's name is a hash, and so is that of a type named by one.
-	columns = [c for c in plan.keep if not (c.name == "name" and _hashed(cur, c.table.removeprefix("tab")))]
+	columns = [c for c in plan.keep if not (c.name == "name" and c.table.removeprefix("tab") in plan.random)]
 	for column in columns:
 		if where := shipped.get(column.table):
 			for text in _texts(cur, column.table, column.name, where):
@@ -748,7 +775,10 @@ def _special(cur, plan: Plan, faker: Faker) -> None:
 		cur.execute(f"UPDATE tabSingles SET value = {value} WHERE (doctype, field) IN ({', '.join(keys)})")
 	# A user's own defaults; the site's stay.
 	cur.execute("DELETE FROM tabDefaultValue WHERE parent NOT IN ('__default', '__global')")
-	cur.execute("DELETE FROM tabFile WHERE is_folder = 0")
+	for key in plan.defaults:
+		cur.execute("DELETE FROM tabDefaultValue WHERE defkey = %s", (key,))
+	folders = ", ".join(map(literal, SYSTEM_FOLDERS))
+	cur.execute(f"DELETE FROM tabFile WHERE is_folder = 0 OR name NOT IN ({folders})")
 	cur.execute("UPDATE tabFile SET owner = 'Administrator', modified_by = 'Administrator'")
 	names = [s for (s,) in _query(cur, "SELECT name FROM tabSeries") if s and s not in plan.series]
 	for name in names:
@@ -834,6 +864,8 @@ def describe(plan: Plan) -> Iterator[str]:
 	for (doctype, name), action in sorted(plan.singles.items()):
 		if action != KEEP:
 			yield f"{doctype}.{name}: {action.kind}"
+	for key in plan.defaults:
+		yield f"DefaultValue.{key}: clear"
 	for column in plan.keep:
 		yield f"{column.table}.{column.name}: kept"
 
