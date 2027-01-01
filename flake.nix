@@ -169,6 +169,9 @@
           } config;
 
         overrides = import ./lib/overrides.nix;
+
+        # `bench sanitize` for a server: lib/sanitize/copy.nix.
+        sanitizeCopy = import ./lib/sanitize/copy.nix;
       };
 
       # `nix run github:Avunu/frappe-nix` scaffolds a new bench (bench-init style).

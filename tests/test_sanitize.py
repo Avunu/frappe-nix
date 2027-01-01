@@ -2,18 +2,20 @@
 Frappe's own tables: what is renamed, faked, blanked, emptied and kept, what is
 refused, and that a refusal changes nothing.
 
-Run: python -I tests/test_sanitize.py <lib/sanitize> <MariaDB socket>
+Run: python -I tests/test_sanitize.py <lib/sanitize> <MariaDB socket> <frappe-sanitize-copy>
 """
 
 import importlib
 import json
 import re
+import subprocess
 import sys
 import unittest
 
 import MySQLdb
 
 sys.path.insert(0, sys.argv[1])
+COPY = sys.argv.pop(3)
 SOCKET = sys.argv.pop(2)
 sys.argv.pop(1)
 
@@ -148,6 +150,11 @@ def make_shop():
 	s.doctype(
 		"Email Account", ("enable_outgoing", "Check"), ("enable_incoming", "Check"), ("password", "Password")
 	)
+	s.doctype(
+		"Installed Applications", ("installed_applications", "Table", "Installed Application"), issingle=1
+	)
+	s.doctype("Installed Application", "app_name", istable=1)
+	s.row("Installed Application", name="ia1", parent="Installed Applications", app_name="club")
 	s.doctype("System Settings", ("enable_scheduler", "Check"), ("contact", "Data", "Email"), issingle=1)
 	s.doctype(
 		"User",
@@ -524,6 +531,60 @@ class CustomizedTest(unittest.TestCase):
 			self.assertEqual(visitor, name)
 			self.assertEqual(s.one("SELECT after FROM tabVisit WHERE after IS NOT NULL"), name)
 			self.assertNotIn("Wobbleton", repr(s.sql("SELECT * FROM tabVisit")))
+
+
+class CopyTest(unittest.TestCase):
+	"""`frappe-sanitize-copy` (lib/sanitize/sanitize_copy.py), as a server runs it, on a site that
+	is as production left it. tests/sanitize.nix's bench has an app `club` with a rule."""
+
+	def setUp(self):
+		self.site = s = shop()
+		s.sql("UPDATE tabSingles SET value = '1' WHERE field = 'enable_scheduler'")
+		s.row("Email Account", name="Sales", enable_outgoing=1, enable_incoming=1)
+		s.conn.commit()
+
+	def run_copy(self, *args):
+		self.site.conn.commit()
+		done = subprocess.run(
+			[COPY, *args, "--socket", SOCKET, "--user", "root"], capture_output=True, text=True, check=False
+		)
+		self.site.conn.commit()
+		self.assertNotRegex(done.stdout + done.stderr, REAL)
+		return done
+
+	def test_it_neutralizes_and_sanitizes(self):
+		done = self.run_copy(DB, "--yes")
+		self.assertEqual(done.returncode, 0, done.stderr)
+		for table, rows in self.site.dump().items():
+			for row in rows:
+				self.assertNotRegex(row, REAL, table)
+		self.assertEqual(self.site.one("SELECT value FROM tabSingles WHERE field = 'enable_scheduler'"), "0")
+		self.assertEqual(self.site.one("SELECT count(*) FROM `tabEmail Account`"), 0)
+
+	def test_the_rules_of_the_benchs_apps(self):
+		self.assertEqual(self.run_copy(DB, "--yes").returncode, 0)
+		self.assertEqual(self.site.one("SELECT max(shoe_size) FROM `tabClub Member`"), 0)
+
+	def test_a_refusal_leaves_it_live(self):
+		self.site.row("Report", name="Mine", report_name="Mine", is_standard="No", query="ada@real.test")
+		self.site.conn.commit()
+		before = self.site.dump()
+		done = self.run_copy(DB, "--yes")
+		self.assertEqual(done.returncode, 1)
+		self.assertIn("tabReport.query: email", done.stderr)
+		self.assertEqual(self.site.dump(), before)
+
+	def test_it_has_to_be_told(self):
+		before = self.site.dump()
+		done = self.run_copy(DB)
+		self.assertEqual(done.returncode, 2)
+		self.assertIn("--yes", done.stderr)
+		self.assertEqual(self.site.dump(), before)
+
+	def test_a_database_that_is_not_there(self):
+		done = self.run_copy("ada@real.test", "--yes")
+		self.assertEqual(done.returncode, 1)
+		self.assertRegex(done.stderr, r"\(error 1049\)")
 
 
 class RulesTest(unittest.TestCase):

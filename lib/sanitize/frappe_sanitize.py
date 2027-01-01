@@ -736,6 +736,14 @@ def is_neutralized(cur) -> bool:
 	return not any(str(v) not in ("0", "", "None") for (v,) in paused) and not mail[0][0]
 
 
+def neutralize(cur) -> None:
+	"""What `bench restore` does to a copy, in the caller's transaction."""
+	cur.execute(
+		"UPDATE tabSingles SET value = '0' WHERE doctype = 'System Settings' AND field = 'enable_scheduler'"
+	)
+	cur.execute("UPDATE `tabEmail Account` SET enable_outgoing = 0, enable_incoming = 0")
+
+
 def password_hash(password: str) -> str:
 	"""passlib's pbkdf2_sha256, which Frappe checks passwords with."""
 
@@ -800,18 +808,26 @@ def _users(cur, password: str) -> None:
 
 
 def sanitize(
-	conn, rules: Iterable[Rules], say=lambda _message: None, *, strict: bool = False
+	conn,
+	rules: Iterable[Rules],
+	say=lambda _message: None,
+	*,
+	strict: bool = False,
+	known_copy: bool = False,
 ) -> tuple[Plan, list[Leak]]:
 	"""Sanitize the site's database CONN is connected to, or leave it as it was.
 
 	Refuses one that is not neutralized. That is what a copy is and production is
-	not, so it is also what stands between this and the wrong database. Returns
-	the plan, and where one word of a name is in what was kept: that is too often
-	a coincidence to refuse for.
+	not, so it is also what stands between this and the wrong database: with
+	KNOWN_COPY the caller vouches for it, and it is neutralized here. Returns the
+	plan, and where one word of a name is in what was kept: that is too often a
+	coincidence to refuse for.
 	"""
 	cur = conn.cursor()
 	conn.rollback()
 	try:
+		if known_copy:
+			neutralize(cur)
 		if not is_neutralized(cur):
 			raise SanitizeError(
 				"this site is not neutralized, so it may be production. Sanitizing destroys data: "
@@ -873,6 +889,15 @@ def describe(plan: Plan) -> Iterator[str]:
 # --- The command -----------------------------------------------------------------
 
 
+def open_database(**where: Any):
+	"""A connection, by whichever driver the bench has."""
+	try:
+		import MySQLdb as driver  # Frappe 16
+	except ImportError:
+		import pymysql as driver  # Frappe 15
+	return driver.connect(charset="utf8mb4", **where)
+
+
 def connect(sites: Path, site: str):
 	"""The site's own database, as its own user."""
 	config = {}
@@ -883,21 +908,16 @@ def connect(sites: Path, site: str):
 		raise SanitizeError("only MariaDB sites can be sanitized")
 	if not config.get("db_name"):
 		raise SanitizeError(f"no site {site} in {sites}")
-	try:
-		import MySQLdb as driver  # Frappe 16
-	except ImportError:
-		import pymysql as driver  # Frappe 15
 	socket = os.environ.get("FRAPPE_DB_SOCKET") or config.get("db_socket")
 	where = (
 		{"unix_socket": socket}
 		if socket
 		else {"host": config.get("db_host") or "127.0.0.1", "port": int(config.get("db_port") or 3306)}
 	)
-	return driver.connect(
+	return open_database(
 		user=config.get("db_user") or config["db_name"],
 		password=config.get("db_password") or "",
 		database=config["db_name"],
-		charset="utf8mb4",
 		**where,
 	)
 

@@ -71,6 +71,19 @@ allow = ["Test Customer"]                  # made-up values that may be left
 
 Patterns are `DocType.fieldname` with `*` and `?`. A site-wide default is `DefaultValue.<key>`: `clear` drops it, and `keep` keeps one that would have gone. The kinds of `[fake]` are `name`, `first`, `last`, `email`, `phone`, `street`, `city`, `zip`, `code` and `blank`. Text in `[shipped]` rows is nobody's name, so it is not searched, and the same phrase elsewhere is not reported.
 
+## On a server
+
+`bench sanitize` needs a bench. Where a server makes the copy, [`lib.sanitizeCopy`](../reference/README.md#libsanitizecopy) builds `frappe-sanitize-copy`, which needs only a MariaDB server that has one:
+
+```bash
+frappe-sanitize-copy erp_example_com --socket /run/copy/db.sock --user copier --yes
+```
+
+It follows the same rules, those of the bench's apps included, and refuses for the same reasons. Two things differ:
+
+- It neutralizes the copy too, in the same transaction, since nothing has done so yet. So it cannot tell a copy from production: give it a throwaway server on a copy of the files, never the site's own. It does not run without `--yes`.
+- What it prints is fit for a log. A database error is given by its number, because MariaDB's own words can quote a row.
+
 ## What it does not promise
 
 - The company itself is not hidden: its name, products, price lists, accounts and departments are settings, and stay.
