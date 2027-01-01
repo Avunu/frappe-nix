@@ -50,6 +50,7 @@ HANDED_OVER = {
 	"remove-app": "bench-remove-app",
 	"rename-app": "bench-rename-app",
 	"restore": "bench-restore",
+	"sanitize": "bench-sanitize",
 	"migrate": "bench-migrate",
 	"console": "bench-console",
 	"clear-cache": "bench-clear-cache",
