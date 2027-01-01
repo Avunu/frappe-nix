@@ -1,15 +1,14 @@
 name: apps-catalog
 
-# The weekly refresh of py/frappe_nix_tools/frappe_nix_tools/data/frappe-apps.json, the apps
+# A manual refresh of py/frappe_nix_tools/frappe_nix_tools/data/frappe-apps.json, the apps
 # `bench ui`'s store offers (frappe_nix_tools.apps_catalog): the marketplace registry's
 # listings and releases, the frappe organisation's unlisted apps, and every app's release
 # branches. A change is a pull request on standards/apps-catalog, with check.yml and
 # pr-policy.yml dispatched on it (a pull request opened with the workflow token starts no
-# workflow of its own).
+# workflow of its own). The weekly schedule is stopped: the registry is archived, so the
+# refresh would only re-read frozen data.
 
 on:
-  schedule:
-    - cron: "0 7 * * 1"
   workflow_dispatch:
 
 permissions: {}
