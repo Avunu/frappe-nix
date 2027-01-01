@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.0.0](https://github.com/Avunu/frappe-nix/compare/v3.6.1...v4.0.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **app-standards:** retire the frappe/marketplace registry ([#458](https://github.com/Avunu/frappe-nix/issues/458))
+
+### Features
+
+* **app-standards:** retire the frappe/marketplace registry ([#458](https://github.com/Avunu/frappe-nix/issues/458)) ([0668764](https://github.com/Avunu/frappe-nix/commit/0668764444f40a540be7b245e641025aef0b58e3))
+* **devenv:** run the bench on devenv's native process manager ([#452](https://github.com/Avunu/frappe-nix/issues/452)) ([d85987e](https://github.com/Avunu/frappe-nix/commit/d85987ea4ccb6f8db2c31ae702b61c8b68d76576))
+* **nixos:** install an app added to the bench on deploy ([#454](https://github.com/Avunu/frappe-nix/issues/454)) ([869ff6c](https://github.com/Avunu/frappe-nix/commit/869ff6c94dad3ac45ff39e62b1d7fb6144999eaf))
+
+
+### Bug Fixes
+
+* **ci:** render autofix.yml without a trailing blank line ([#453](https://github.com/Avunu/frappe-nix/issues/453)) ([37d0aec](https://github.com/Avunu/frappe-nix/commit/37d0aec5fbe95cb678ed4b7b97d14ad0613d7ba4))
+* **deps:** bump Avunu/site-docs/.github/workflows/check-docs.yml ([#457](https://github.com/Avunu/frappe-nix/issues/457)) ([4a36966](https://github.com/Avunu/frappe-nix/commit/4a369667868a5dbce81eba5bf75b683836b976c1))
+* **deps:** bump marketplace from `a1da633` to `01e146c` in the nix group ([#456](https://github.com/Avunu/frappe-nix/issues/456)) ([7205e25](https://github.com/Avunu/frappe-nix/commit/7205e25a1f593436684be8290b61cd12891ca24c))
+
 ## [3.6.1](https://github.com/Avunu/frappe-nix/compare/v3.6.0...v3.6.1) (2026-12-31)
 
 
