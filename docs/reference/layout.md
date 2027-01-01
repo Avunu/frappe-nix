@@ -34,7 +34,7 @@ frappe-nix/
 │   ├── journald/             # frappe_journald: journald priorities, no log files (dev and prod, acts only under systemd)
 │   ├── nodebuild/            # frappe_nodebuild: hands Frappe's asset builds the esbuild preload (dev and prod builds)
 │   ├── benchcli/             # frappe_benchcli: the virtualenv's `bench` hands every command the wrapper redirects to a script (`update`, `build`, `remove-app`, …) to that script (dev only)
-│   ├── sanitize/             # `bench sanitize`: frappe_sanitize.py, on the bench's interpreter, and its rules (sanitize.toml)
+│   ├── sanitize/             # `bench sanitize`: frappe_sanitize.py, on the bench's interpreter, and its rules (sanitize.toml); `lib.sanitizeCopy`: the same for a server (sanitize_copy.py, copy.nix)
 │   ├── init.nix              # `nix run` entry point: builds frappe-init from sh/*
 │   ├── sh/                   # the scaffolder and migrator, concatenated into one script
 │   │   ├── common.sh         #   presets, naming, output helpers

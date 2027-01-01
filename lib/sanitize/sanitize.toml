@@ -16,12 +16,12 @@ config = [
   "Address Template", "Client Script", "Custom DocPerm", "Custom Field", "Custom Role",
   "Dashboard", "Dashboard Chart", "Dashboard Chart Source", "Desktop Icon", "DocPerm",
   "DocType", "DocType Layout", "DocType Settings Map", "Document Naming Rule", "Domain",
-  "Email Template", "Form Tour", "Installed Application", "Kanban Board", "Language",
+  "Email Template", "Flow Tool", "Form Tour", "Installed Application", "Kanban Board", "Language",
   "Letter Head", "List Filter", "Module Def", "Module Onboarding", "Module Profile",
   "Notification", "Notification Type", "Number Card", "Onboarding Step", "Page",
   "Patch Log", "Permission Type", "Print Format", "Print Heading", "Print Style",
   "Property Setter", "Report", "Role", "Role Profile", "Scheduled Job Type",
-  "Server Script", "Sidebar", "Success Action", "Translation", "User Type", "Web Form",
+  "Server Script", "Sidebar", "Sidebar Item Type", "Success Action", "Translation", "User Type", "Web Form",
   "Web Template", "Website Theme", "Workflow", "Workflow Action Master",
   "Workflow State", "Workspace", "Workspace Sidebar",
   # Reference data.
@@ -29,6 +29,8 @@ config = [
   "UOM Category", "UOM Conversion Factor", "UTM Medium", "UTM Source",
   # ERPNext and HRMS: how a company is set up, and what it sells.
   "Account", "Account Category", "Accounting Dimension", "Activity Type",
+  "Appointment Letter Template", "Expense Claim Type", "Job Applicant Source",
+  "Offer Term", "Vehicle Service Item",
   "Bank Account Type", "Brand", "Company", "Cost Center", "Customer Group",
   "Department", "Designation", "Dock", "Employment Type", "Finance Book",
   "Financial Report Template", "Fiscal Year", "Holiday List", "Issue Priority",

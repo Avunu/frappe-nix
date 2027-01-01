@@ -26,6 +26,7 @@ The `frappe-nix` flake itself provides:
 | `flakeModules.default`                     | The flake-parts module. Import it and configure `perSystem.frappe-nix`.                                                                           |
 | `nixosModules.default`                     | The standalone NixOS module that exposes `services.frappe-nix`, for multi-tenant production with systemd.                                             |
 | `lib.mkFlake`                              | A `flake-parts.lib.mkFlake` wrapper that merges frappe-nix's inputs into the consumer's.                                                          |
+| `lib.sanitizeCopy`                         | `frappe-sanitize-copy`: [`bench sanitize`](../development/sanitize.md#on-a-server) for a server that has a copy of a site's database and no bench.  |
 | `lib.overrides`                            | Composable Python package overrides for native dependencies.                                                                                      |
 | `packages.<system>.default`, `frappe-init` | The scaffolder, run by `nix run github:Avunu/frappe-nix`.                                                                                         |
 | `packages.<system>.backup-fetch`           | The object-store half of `bench restore`, standalone, for a production host that restores too. It prints a JSON manifest and touches no database. |
@@ -69,6 +70,14 @@ frappe-nix.lib.mkFlake { inherit inputs; } flakeConfig
 ```
 
 `lib.mkFlake` calls `flake-parts.lib.mkFlake` with `inputs = frappe-nix.inputs // yourInputs`, so the modules resolve `nixpkgs`, `nix-devops`, `pyproject-nix`, `uv2nix`, `pyproject-build-systems` and `nix2container` from frappe-nix's pins. devenv comes with `nix-devops`, which pins and tests it. Your wrapper only needs to declare `frappe-nix`, and `nixpkgs.follows` for the `perSystem` `pkgs`.
+
+### `lib.sanitizeCopy`
+
+```nix
+frappe-nix.lib.sanitizeCopy { inherit pkgs; package = bench; }
+```
+
+`package` is the site's built bench (`packages.<system>.default`), for its Python environment and its apps' `sanitize.toml`. One built by an older frappe-nix will do: the sanitizer and its own rules come from the frappe-nix you call. See [On a server](../development/sanitize.md#on-a-server).
 
 ### `lib.overrides`
 
