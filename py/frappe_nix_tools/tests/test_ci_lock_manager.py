@@ -87,6 +87,15 @@ def step_script(workflow: str) -> str:
 	raise AssertionError(f"{workflow} has no yarn-lock step")
 
 
+@unittest.skipUnless(WORKFLOWS.is_dir(), "needs the workflows")
+class TestAutofixDoctypes(unittest.TestCase):
+	def test_the_fix_step_regenerates_doctypes_before_the_hooks_in_app_root(self):
+		doc = yaml.safe_load((WORKFLOWS / "app-autofix.yml").read_text())
+		(step,) = [s for s in doc["jobs"]["fix"]["steps"] if s.get("id") == "fix"]
+		self.assertEqual(step["env"]["APP_ROOT"], "${{ inputs.app-root }}")
+		self.assertEqual(step["with"]["fixers"], 'cd "$APP_ROOT" && frappe-nix ci relock-doctypes')
+
+
 @unittest.skipUnless(WORKFLOWS.is_dir() and shutil.which("node"), "needs the workflows and node")
 class TestLockManagerStep(unittest.TestCase):
 	def test_the_three_workflows_run_one_script(self):
