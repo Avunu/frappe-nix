@@ -314,6 +314,49 @@ def restore_file(args: RestoreArgs, site: str) -> None:
 	neutralize(site)
 
 
+def replace_site(
+	site: str, db_path: str, label: str, passthru: Sequence[str], *, neutralized: bool, migrate: bool
+) -> None:
+	"""Restore DB_PATH into SITE, with what has to follow. LABEL names it to the reader."""
+	say(f"  restoring {site} from {label}…")
+	run(
+		[
+			"bench",
+			"--site",
+			site,
+			"restore",
+			db_path,
+			"--db-root-username",
+			"root",
+			"--db-root-password",
+			"",
+			*passthru,
+		]
+	)
+
+	# ── after ────────────────────────────────────────────────────────────
+	if neutralized:
+		neutralize(site)
+
+	missing = missing_apps(site)
+	if missing:
+		print(file=sys.stderr)
+		print(
+			f"  warning: the restored database has apps this bench does not: {' '.join(missing)}",
+			file=sys.stderr,
+		)
+		print("           `bench migrate` will fail on them. Add each with:", file=sys.stderr)
+		for app in missing:
+			print(f"               bench get-app {app}", file=sys.stderr)
+		migrate = False
+
+	if migrate:
+		say("  running bench migrate…")
+		run(["bench-migrate"])
+
+	say(f"✅ restored {site} from {label}")
+
+
 def restore_fetched(args: RestoreArgs, cfg: RestoreConfig, site: str) -> None:
 	if not cfg.enable:
 		fail(
@@ -399,49 +442,6 @@ def restore_fetched(args: RestoreArgs, cfg: RestoreConfig, site: str) -> None:
 		neutralized=args.neutralize if args.neutralize is not None else cfg.neutralize,
 		migrate=args.migrate if args.migrate is not None else cfg.migrate,
 	)
-
-
-def replace_site(
-	site: str, db_path: str, label: str, passthru: Sequence[str], *, neutralized: bool, migrate: bool
-) -> None:
-	"""Restore DB_PATH into SITE, with what has to follow. LABEL names it to the reader."""
-	say(f"  restoring {site} from {label}…")
-	run(
-		[
-			"bench",
-			"--site",
-			site,
-			"restore",
-			db_path,
-			"--db-root-username",
-			"root",
-			"--db-root-password",
-			"",
-			*passthru,
-		]
-	)
-
-	# ── after ────────────────────────────────────────────────────────────
-	if neutralized:
-		neutralize(site)
-
-	missing = missing_apps(site)
-	if missing:
-		print(file=sys.stderr)
-		print(
-			f"  warning: the restored database has apps this bench does not: {' '.join(missing)}",
-			file=sys.stderr,
-		)
-		print("           `bench migrate` will fail on them. Add each with:", file=sys.stderr)
-		for app in missing:
-			print(f"               bench get-app {app}", file=sys.stderr)
-		migrate = False
-
-	if migrate:
-		say("  running bench migrate…")
-		run(["bench-migrate"])
-
-	say(f"✅ restored {site} from {label}")
 
 
 def restore(argv: list[str], cfg: RestoreConfig) -> int:
