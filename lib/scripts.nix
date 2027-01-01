@@ -52,6 +52,8 @@
   # command, lib/backup-fetch.nix), `loadSecrets` (the snippet that decrypts the
   # bench's secrets) and `devguard` (whether this bench's guard rails are on).
   # `enable = false` leaves `bench restore` with its explicit-file behaviour.
+  # Its `devData` is perSystem.frappe-nix.devData plus `command` (nix-devops's
+  # lib.devData.command), for `bench pull`.
   restore ? {
     enable = false;
   },
@@ -369,6 +371,11 @@ let
         neutralize = restore.neutralize or false;
         requireDevguard = restore.requireDevguard or true;
         devguard = restore.devguard or true;
+        devData = {
+          command = restore.devData.command or "frappe-nix-dev-data";
+          url = restore.devData.url or null;
+          project = restore.devData.project or "";
+        };
       };
       # get-app, remove-app, rename-app, new-app and reconcile-apps
       # (frappe_nix_tools/apps/config.py).
@@ -436,6 +443,7 @@ secretScripts
       remove-app)  shift; exec bench-remove-app "$@" ;;
       rename-app)  shift; exec bench-rename-app "$@" ;;
       restore)     shift; exec bench-restore "$@" ;;
+      pull)        shift; exec bench-pull "$@" ;;
       sanitize)    shift; exec bench-sanitize "$@" ;;
       # The menu. Ours alone: a bare `bench` stays upstream's help.
       ui)          shift; ${menu} ;;
@@ -538,6 +546,11 @@ secretScripts
   # how the consuming repos kept their own version while this one was built.
   bench-restore.exec = ''
     FRAPPE_NIX_CLI_CONFIG=${cliConfig} exec ${benchCli} restore "$@"
+  '';
+
+  # A sanitized copy of production instead, by signing in: restore/pull.py.
+  bench-pull.exec = ''
+    FRAPPE_NIX_CLI_CONFIG=${cliConfig} exec ${benchCli} pull "$@"
   '';
 
   # The relock, then `uv sync` and every node app's `yarn install`.

@@ -10,6 +10,8 @@ With backup access declared, `bench restore` fetches a production backup from th
 
 Before you can use it, declare your [secrets](secrets.md) and run `setup-backup-access`.
 
+A developer who may not see production's data, or who should hold no key to it, uses [`bench pull`](#pull-a-sanitized-copy) instead.
+
 ## Commands
 
 ```bash
@@ -78,6 +80,40 @@ Neutralizing stops the copy from acting; everybody in it is still there. To hand
 `bench enable-scheduler` turns the scheduler back on when you want to work on a job. `--no-neutralize`, or `restore.neutralize = false`, leaves the database as production had it.
 
 One consequence worth stating plainly: the backup's site-config copy is **never encrypted**, even when the database beside it is. `backup_encryption()` covers the dump and the two archives, not the config. Anyone who can read your backup bucket can read production's encryption key, so keep the bucket private.
+
+## Pull a sanitized copy
+
+```bash
+bench pull                    # the newest copy, into $FRAPPE_SITE
+bench pull --at 2026-12-29    # an earlier one
+bench pull --list             # what there is
+```
+
+It opens the browser, you sign in, and a copy of production's database is downloaded and restored over the site's, which is created if it does not exist. The copy is then neutralized and migrated like any other restore. There is no key to have: whoever is in the project's group at the identity provider may pull. Every user's password in it is `admin`.
+
+The copies are [sanitized](sanitize.md) where they are made, on the server, so no real data reaches your machine. They have no files, and no stored password or API secret. The last two downloads stay in `.devenv/state/frappe-nix/restore/`.
+
+| Flag            | Effect                                                                                    |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| `--list`        | Show the copies there are and exit.                                                       |
+| `--at <WHEN>`   | The newest copy of this date or time, such as `2026-12-29` or `2026-12-29T07:24`, in UTC. |
+| `--no-force`    | Refuse if the site exists.                                                                |
+| `--no-migrate`  | Skip `bench migrate` afterwards.                                                          |
+| `--port <PORT>` | The loopback port the sign-in comes back to, instead of any free one.                     |
+
+The bench names the service, and itself there when its app has another name:
+
+```nix
+frappe-nix.devData = {
+  url = "https://dev-data.example.com";
+  project = "frappe-acme";   # default: frappe-nix.name
+};
+```
+
+The service is nix-devops's `lib.devData.server`: an OpenID Connect client of any provider that puts its users' groups in the ID token. What makes the copies runs `bench sanitize`'s rules over a copy of production and puts the result, a `.sql.gz`, where the service reads it.
+
+- **Over SSH**, forward the port the sign-in comes back to: `bench pull --port 8765`, with `ssh -L 8765:127.0.0.1:8765`, and open the printed address in your own browser.
+- **A service that cannot be reached, a refused sign-in or a damaged download** changes nothing. A restore that fails after that leaves the site without its old database, as `bench restore` does.
 
 ## Options
 

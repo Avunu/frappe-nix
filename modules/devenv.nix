@@ -1665,6 +1665,29 @@ in
           };
         };
 
+        # `bench pull`: a sanitized copy of production, from a dev-data service
+        # (nix-devops's lib.devData). Neither is a secret: the service asks who
+        # is there.
+        devData = {
+          url = mkOption {
+            type = types.nullOr (types.strMatching "https://[^[:space:]]+");
+            default = null;
+            example = "https://dev-data.example.com";
+            description = ''
+              The service `bench pull` downloads sanitized copies of the
+              production database from. Null: the command says it is not set.
+            '';
+          };
+
+          project = mkOption {
+            type = types.nonEmptyStr;
+            default = config.frappe-nix.name;
+            defaultText = literalExpression "frappe-nix.name";
+            example = "frappe-acme";
+            description = "This bench's name at the service: the name of its app on the cluster.";
+          };
+        };
+
         offlineMigrate = {
           enable = mkOption {
             type = types.bool;
@@ -2578,6 +2601,15 @@ in
             # is unguarded too. A per-command disable is scoped to that command
             # and is nobody's problem.
             devguard = dg.enable;
+            devData = cfg.devData // {
+              command = lib.getExe (
+                inputs.nix-devops.lib.devData.command {
+                  inherit pkgs;
+                  label = "frappe-nix";
+                  python = pkgs.python314;
+                }
+              );
+            };
           };
           # percona-toolkit is in the closure only when it will be used. With
           # `enable` off, a hand-run `bench-offline-migrate` still plans — it

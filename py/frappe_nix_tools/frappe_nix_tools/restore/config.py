@@ -26,6 +26,18 @@ Files = Literal["none", "private", "all"]
 
 
 @dataclass(frozen=True)
+class DevDataConfig:
+	"""``perSystem.frappe-nix.devData``: where `bench pull` gets its copies."""
+
+	# The frappe-nix-dev-data command (nix-devops's lib.devData.command).
+	command: str
+	# devData.url; null when the bench names no service.
+	url: str | None
+	# devData.project: this bench's name there.
+	project: str
+
+
+@dataclass(frozen=True)
 class RestoreConfig:
 	"""``perSystem.frappe-nix.restore``, plus what the dev shell resolved for it."""
 
@@ -51,6 +63,7 @@ class RestoreConfig:
 	require_devguard: bool
 	# devguard.enable, at Nix time: a persistent property of the bench.
 	devguard: bool
+	dev_data: DevDataConfig
 
 
 def parse(data: Any) -> "CliConfig":

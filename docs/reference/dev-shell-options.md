@@ -207,6 +207,15 @@ How `bench restore` fetches a production backup. See [Restore a production backu
 | `restore.migrate`         | bool                       | `true`                                         | Run `bench migrate` after restoring.                                                                                           |
 | `restore.requireDevguard` | bool                       | `true`                                         | Refuse to restore into an unguarded bench (`FRAPPE_NIX_RESTORE_ALLOW_UNGUARDED=1` overrides once).                             |
 
+## Dev data
+
+Where `bench pull` gets its sanitized copies of production. See [Pull a sanitized copy](../development/restore-from-production.md#pull-a-sanitized-copy).
+
+| Option            | Type        | Default           | Notes                                                            |
+| ----------------- | ----------- | ----------------- | ---------------------------------------------------------------- |
+| `devData.url`     | str or null | `null`            | The dev-data service, an `https://` address.                     |
+| `devData.project` | str         | `frappe-nix.name` | This bench's name there: the name of its app on the cluster.     |
+
 ## Offline migrate
 
 Alter large tables online in front of `bench migrate`. See [Migrate large tables online](../development/online-migrations.md).

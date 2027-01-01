@@ -723,6 +723,12 @@
           inherit pkgs checks;
           inherit (inputs) nix-devops;
         }
+        # `bench pull`, against nix-devops's own service, with a stub identity
+        # provider and a stub bench.
+        // import ./tests/bench-pull.nix {
+          inherit self pkgs checks;
+          inherit (inputs) nix-devops;
+        }
         # `bench sanitize`, on a real MariaDB.
         // import ./tests/sanitize.nix { inherit pkgs checks; }
         # `bench-migrate` and `bench-offline-migrate`: the step in front of the

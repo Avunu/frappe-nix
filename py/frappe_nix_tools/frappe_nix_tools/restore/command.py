@@ -116,7 +116,7 @@ def unguarded_allowed() -> bool:
 	return os.environ.get(ALLOW_UNGUARDED) == "1"
 
 
-def require_devguard(cfg: RestoreConfig) -> None:
+def require_devguard(cfg: RestoreConfig, prefix: str = PREFIX) -> None:
 	"""Refuse to put production's data into a bench with its guard rails off.
 
 	Nix-time, not FRAPPE_DEVGUARD_ENABLED: `devguard.enable = false` is a
@@ -127,7 +127,7 @@ def require_devguard(cfg: RestoreConfig) -> None:
 	if cfg.devguard or not cfg.require_devguard or unguarded_allowed():
 		return
 	fail(
-		f"{PREFIX}: refusing to restore into a bench with frappe-nix.devguard.enable = false.",
+		f"{prefix}: refusing to restore into a bench with frappe-nix.devguard.enable = false.",
 		"",
 		"A restored database carries production's customers, its outgoing mail, its",
 		"scheduled jobs and, with its site config, the key that decrypts every stored",
@@ -138,8 +138,18 @@ def require_devguard(cfg: RestoreConfig) -> None:
 		"",
 		"  re-enable devguard, or",
 		"  frappe-nix.restore.requireDevguard = false;   (a considered choice), or",
-		f"  {ALLOW_UNGUARDED}=1 bench restore",
+		f"  {ALLOW_UNGUARDED}=1 {prefix}",
 	)
+
+
+def require_site(site: str, prefix: str = PREFIX) -> None:
+	if not site:
+		fail(
+			f'{prefix}: this bench is multi-tenant (defaultSite = "") and',
+			"FRAPPE_SITE is unset, so there is no site to restore into.",
+			"Set FRAPPE_SITE in .env"
+			+ (", or pass a file to restore explicitly." if prefix == PREFIX else "."),
+		)
 
 
 def secrets_env(cfg: RestoreConfig) -> dict[str, str]:
@@ -314,12 +324,7 @@ def restore_fetched(args: RestoreArgs, cfg: RestoreConfig, site: str) -> None:
 			'      frappe-nix.secrets.recipients.<you> = "ssh-ed25519 …";',
 			"  then: edit-secret backup-access",
 		)
-	if not site:
-		fail(
-			f'{PREFIX}: this bench is multi-tenant (defaultSite = "") and',
-			"FRAPPE_SITE is unset, so there is no site to restore into.",
-			"Set FRAPPE_SITE in .env, or pass a file to restore explicitly.",
-		)
+	require_site(site)
 
 	env = secrets_env(cfg)
 	if args.list_only:
@@ -386,7 +391,21 @@ def restore_fetched(args: RestoreArgs, cfg: RestoreConfig, site: str) -> None:
 	if manifest.get("private_files"):
 		passthru += ["--with-private-files", manifest["private_files"]]
 
-	say(f"  restoring {site} from {folder}…")
+	replace_site(
+		site,
+		db_path,
+		folder,
+		passthru,
+		neutralized=args.neutralize if args.neutralize is not None else cfg.neutralize,
+		migrate=args.migrate if args.migrate is not None else cfg.migrate,
+	)
+
+
+def replace_site(
+	site: str, db_path: str, label: str, passthru: Sequence[str], *, neutralized: bool, migrate: bool
+) -> None:
+	"""Restore DB_PATH into SITE, with what has to follow. LABEL names it to the reader."""
+	say(f"  restoring {site} from {label}…")
 	run(
 		[
 			"bench",
@@ -403,10 +422,9 @@ def restore_fetched(args: RestoreArgs, cfg: RestoreConfig, site: str) -> None:
 	)
 
 	# ── after ────────────────────────────────────────────────────────────
-	if args.neutralize if args.neutralize is not None else cfg.neutralize:
+	if neutralized:
 		neutralize(site)
 
-	do_migrate = args.migrate if args.migrate is not None else cfg.migrate
 	missing = missing_apps(site)
 	if missing:
 		print(file=sys.stderr)
@@ -417,13 +435,13 @@ def restore_fetched(args: RestoreArgs, cfg: RestoreConfig, site: str) -> None:
 		print("           `bench migrate` will fail on them. Add each with:", file=sys.stderr)
 		for app in missing:
 			print(f"               bench get-app {app}", file=sys.stderr)
-		do_migrate = False
+		migrate = False
 
-	if do_migrate:
+	if migrate:
 		say("  running bench migrate…")
 		run(["bench-migrate"])
 
-	say(f"✅ restored {site} from {folder}")
+	say(f"✅ restored {site} from {label}")
 
 
 def restore(argv: list[str], cfg: RestoreConfig) -> int:
