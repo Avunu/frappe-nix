@@ -25,7 +25,7 @@ jobs:
       pull-requests: write # open its PR
       actions: write # dispatch check.yml and pr-policy.yml on it
     steps:
-      - uses: Avunu/nix-devops/.github/actions/clear-runner@53dbf2341482e51f3c7516a9ebf50a6df6c7973c # v1.30.0
+      - uses: Avunu/nix-devops/.github/actions/clear-runner@1efdf4a011ae5eb430b13cf7f6770eb74b8cfb59 # v1.31.1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
