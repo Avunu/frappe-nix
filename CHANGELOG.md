@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.1.0](https://github.com/Avunu/frappe-nix/compare/v4.0.0...v4.1.0) (2027-01-02)
+
+
+### Features
+
+* **bench:** bench pull, a sanitized copy of production by signing in ([#463](https://github.com/Avunu/frappe-nix/issues/463)) ([5f950b0](https://github.com/Avunu/frappe-nix/commit/5f950b0cc3cbffe0dc17118c30ffc18aaa412eb7))
+* **bench:** bench sanitize takes the people out of a restored site ([#459](https://github.com/Avunu/frappe-nix/issues/459)) ([4d22111](https://github.com/Avunu/frappe-nix/commit/4d22111c5ed305cfb482ced182e968bc1b064bf0))
+* **bench:** sanitize a copy on a server, where there is no bench ([#464](https://github.com/Avunu/frappe-nix/issues/464)) ([fa9512f](https://github.com/Avunu/frappe-nix/commit/fa9512fbbafa8d5549cea6701a1774811c4d8df9))
+* **ci:** regenerate a stale doctypes.d.ts in autofix ([#460](https://github.com/Avunu/frappe-nix/issues/460)) ([65fa310](https://github.com/Avunu/frappe-nix/commit/65fa3103d8101cd8dba3c620aa0a2127af3af3d3))
+
+
+### Bug Fixes
+
+* **deps:** nix-devops v1.31.1, for port squash bodies ([#465](https://github.com/Avunu/frappe-nix/issues/465)) ([9fafb42](https://github.com/Avunu/frappe-nix/commit/9fafb421e81025c00da56a8d7b7ef2f2f203c95c))
+
 ## [4.0.0](https://github.com/Avunu/frappe-nix/compare/v3.6.1...v4.0.0) (2027-01-01)
 
 
