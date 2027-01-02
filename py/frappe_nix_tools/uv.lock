@@ -13,7 +13,7 @@ wheels = [
 
 [[package]]
 name = "frappe-nix-tools"
-version = "3.6.1"
+version = "4.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
@@ -32,7 +32,7 @@ requires-dist = [
     { name = "packaging", specifier = ">=24" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "rich", specifier = ">=13" },
-    { name = "standards-core", git = "https://github.com/Avunu/nix-devops?subdirectory=standards&rev=53dbf2341482e51f3c7516a9ebf50a6df6c7973c" },
+    { name = "standards-core", git = "https://github.com/Avunu/nix-devops?subdirectory=standards&rev=1efdf4a011ae5eb430b13cf7f6770eb74b8cfb59" },
     { name = "tomlkit", specifier = ">=0.13" },
 ]
 
@@ -261,8 +261,8 @@ wheels = [
 
 [[package]]
 name = "standards-core"
-version = "1.30.0"
-source = { git = "https://github.com/Avunu/nix-devops?subdirectory=standards&rev=53dbf2341482e51f3c7516a9ebf50a6df6c7973c#53dbf2341482e51f3c7516a9ebf50a6df6c7973c" }
+version = "1.31.1"
+source = { git = "https://github.com/Avunu/nix-devops?subdirectory=standards&rev=1efdf4a011ae5eb430b13cf7f6770eb74b8cfb59#1efdf4a011ae5eb430b13cf7f6770eb74b8cfb59" }
 dependencies = [
     { name = "jinja2" },
     { name = "packaging" },
